@@ -173,7 +173,11 @@ func (s *AnalyticsTelemetry) Execute(ctx context.Context, a domain.AnalyticsAcce
 	if !set.Complete || set.CandidateCount > 100000 || len(set.Points) > 100000 || set.InputBytes > 16<<20 || set.ArchiveBytes > 8<<20 {
 		return fail(atInvalid("incomplete_source"))
 	}
-	var actualBytes int64
+	metadataBytes, err := json.Marshal(set.WellFields)
+	if err != nil || len(metadataBytes) > 16<<20 {
+		return fail(atInvalid("incomplete_source"))
+	}
+	actualBytes := int64(len(metadataBytes))
 	for _, point := range set.Points {
 		raw, err := json.Marshal(point.Measurement)
 		if err != nil {
@@ -512,6 +516,10 @@ func (s *AnalyticsTelemetry) compute(rows []atRow, p domain.AnalyticsPlan, in do
 			return out, e
 		}
 		for _, id := range []string{"lower", "upper", "count", "degenerate"} {
+			unit := ""
+			if id == "lower" || id == "upper" {
+				unit = descriptors[p.Query.Histogram.FieldID].Unit
+			}
 			typ := "number"
 			if id == "degenerate" {
 				typ = "boolean"
@@ -519,7 +527,7 @@ func (s *AnalyticsTelemetry) compute(rows []atRow, p domain.AnalyticsPlan, in do
 			if id == "count" {
 				typ = "integer"
 			}
-			out.Columns = append(out.Columns, domain.AnalyticsResultColumn{ID: id, Label: id, Type: typ, WireEncoding: "json_scalar"})
+			out.Columns = append(out.Columns, domain.AnalyticsResultColumn{ID: id, Label: id, Type: typ, Unit: unit, WireEncoding: "json_scalar"})
 		}
 		for _, bin := range bins {
 			out.Rows = append(out.Rows, []domain.AnalyticsScalar{atScalar(bin.Lower), atScalar(bin.Upper), atScalar(bin.Count), atScalar(bin.Degenerate)})
@@ -567,7 +575,11 @@ func (s *AnalyticsTelemetry) compute(rows []atRow, p domain.AnalyticsPlan, in do
 			if strings.HasPrefix(m.Op, "count") {
 				typ = "integer"
 			}
-			descriptors[m.ID] = domain.AnalyticsResultColumn{ID: m.ID, Label: m.ID, Type: typ, Nullable: !strings.HasPrefix(m.Op, "count"), SemanticRole: "measure", WireEncoding: "json_scalar"}
+			unit := ""
+			if m.Op == "min" || m.Op == "max" || m.Op == "avg" {
+				unit = descriptors[m.FieldID].Unit
+			}
+			descriptors[m.ID] = domain.AnalyticsResultColumn{ID: m.ID, Label: m.ID, Type: typ, Unit: unit, Nullable: !strings.HasPrefix(m.Op, "count"), SemanticRole: "measure", WireEncoding: "json_scalar"}
 		}
 		for key, rs := range groups {
 			r := groupValues[key]

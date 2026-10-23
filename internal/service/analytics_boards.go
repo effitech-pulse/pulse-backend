@@ -136,11 +136,12 @@ func (a *AnalyticsBoards) List(ctx context.Context, page domain.AnalyticsPage) (
 	trusted := domain.AnalyticsBoardListPage{Limit: page.Size}
 	binding := analyticsListBinding(ac)
 	if page.Cursor != "" {
-		key, err := a.tokens.DecodeBoardListCursor(page.Cursor, binding, time.Now())
+		key, expiry, err := a.tokens.DecodeBoardListContinuation(page.Cursor, binding, time.Now())
 		if err != nil {
 			return out, err
 		}
 		trusted.After = &key
+		binding.ExpiresAt = expiry
 	}
 	batch, e := a.store.List(ctx, ac, trusted)
 	if e != nil {
@@ -327,6 +328,11 @@ func (a *AnalyticsBoards) mutate(ctx context.Context, op, id, request, revision 
 	if e = a.current(ctx, ac, true); e != nil {
 		return zero, e
 	}
+	if m.Definition != nil {
+		if e = a.selectors(ctx, ac, *m.Definition, nil); e != nil {
+			return zero, e
+		}
+	}
 	return receipt, nil
 }
 func (a *AnalyticsBoards) Options(ctx context.Context, in domain.AnalyticsOptionRequest) (domain.AnalyticsOptionResponse, error) {
@@ -359,11 +365,12 @@ func (a *AnalyticsBoards) Options(ctx context.Context, in domain.AnalyticsOption
 	binding := domain.AnalyticsOptionsBinding{List: analyticsListBinding(ac), CatalogRevision: c.Revision, RequestDigest: analyticsDigest(q)}
 	page := domain.AnalyticsOptionsPage{Limit: in.Limit}
 	if in.Cursor != "" {
-		key, err := a.tokens.DecodeOptionsCursor(in.Cursor, binding, time.Now())
+		key, expiry, err := a.tokens.DecodeOptionsContinuation(in.Cursor, binding, time.Now())
 		if err != nil {
 			return out, err
 		}
 		page.After = &key
+		binding.List.ExpiresAt = expiry
 	}
 	batch, e := a.query.Options(ctx, ac, q, page)
 	if e != nil {

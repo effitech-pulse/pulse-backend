@@ -146,6 +146,8 @@ func strictArchiveJSON(raw []byte, out any) error {
 	return nil
 }
 func (a AnalyticsArchive) Bounds(ctx context.Context, well string) (domain.TelemetryBounds, error) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
 	raw, e := a.getAnalytics(ctx, "/v1/bounds", url.Values{"well_id": {well}})
 	if e != nil {
 		return domain.TelemetryBounds{}, e
@@ -164,9 +166,14 @@ func (a AnalyticsArchive) Bounds(ctx context.Context, well string) (domain.Telem
 	if b.Start != nil && b.Start.After(*b.End) {
 		return b, archiveIncomplete()
 	}
+	if e = ctx.Err(); e != nil {
+		return domain.TelemetryBounds{}, e
+	}
 	return b, nil
 }
 func (a AnalyticsArchive) ReadComplete(ctx context.Context, in domain.AnalyticsArchiveInput) (domain.AnalyticsTelemetryInputSet, error) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
 	empty := domain.AnalyticsTelemetryInputSet{}
 	if !in.From.Before(in.To) || in.To.Sub(in.From) > 31*24*time.Hour || !in.From.Equal(in.From.Truncate(time.Hour)) || !in.To.Equal(in.To.Truncate(time.Hour)) || in.To.After(time.Now()) {
 		return empty, archiveIncomplete()
@@ -180,6 +187,15 @@ func (a AnalyticsArchive) ReadComplete(ctx context.Context, in domain.AnalyticsA
 	if e != nil {
 		return empty, e
 	}
+
+	return a.decodeComplete(ctx, in, raw)
+}
+
+// decodeComplete keeps non-cancellable JSON work inside the source deadline gate.
+func (a AnalyticsArchive) decodeComplete(ctx context.Context, in domain.AnalyticsArchiveInput, raw []byte) (domain.AnalyticsTelemetryInputSet, error) {
+	empty := domain.AnalyticsTelemetryInputSet{}
+	n, _ := strconv.ParseInt(in.WellID, 10, 64)
+	start := in.From.Add(-time.Hour)
 	var wire struct {
 		Points     json.RawMessage `json:"points"`
 		Truncated  *bool           `json:"truncated"`
@@ -205,6 +221,9 @@ func (a AnalyticsArchive) ReadComplete(ctx context.Context, in domain.AnalyticsA
 		return empty, archiveIncomplete()
 	}
 	out := domain.AnalyticsTelemetryInputSet{Complete: true, ArchiveBytes: int64(len(raw)), CandidateCount: int64(len(points)), From: in.From, To: in.To, SourceVersion: a.SourceVersion(), Points: []domain.AnalyticsTelemetryPoint{}}
+	if e := ctx.Err(); e != nil {
+		return empty, e
+	}
 	var previous time.Time
 	for _, p := range points {
 		if p.WellID == nil || *p.WellID != in.WellID || p.Timestamp == nil || p.Values == nil || len(*p.Values) > 13 {
@@ -233,6 +252,9 @@ func (a AnalyticsArchive) ReadComplete(ctx context.Context, in domain.AnalyticsA
 		}
 		out.InputBytes += int64(len(b))
 		out.Points = append(out.Points, domain.AnalyticsTelemetryPoint{Measurement: measurement, Source: "archive", Units: "engineering"})
+	}
+	if e := ctx.Err(); e != nil {
+		return empty, e
 	}
 	return out, nil
 }

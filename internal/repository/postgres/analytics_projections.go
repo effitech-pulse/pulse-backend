@@ -89,10 +89,16 @@ func analyticsSource(dataset string, a domain.AnalyticsAccess, pin domain.Analyt
 		// Preserve the diagnostic verdict even when risk is unavailable.
 		add("check.verdict", "CASE WHEN jsonb_typeof(c.result->'verdict')='string' THEN c.result->>'verdict' END", "string", true)
 	case "cohort_outcomes":
-		if a.CohortVersion == "" || pin.CohortRunID == nil {
+		if a.CohortVersion == "" {
 			return analyticsSQLSource{}, domain.NewError(domain.Missing, "Сохранённый расчёт недоступен")
 		}
-		q = q.JoinClause("JOIN ml_run_snapshot s ON true").JoinClause("JOIN LATERAL jsonb_array_elements(s.snapshot->'outcomes') o(value) ON o.value->>'app_well_id'=w.id::text").Where(sq.Eq{"s.run_id": *pin.CohortRunID, "s.cohort_version": a.CohortVersion, "s.format_version": 1})
+		runID := "0"
+		if pin.CohortRunID != nil {
+			runID = *pin.CohortRunID
+		} else {
+			q = q.Where("false")
+		}
+		q = q.JoinClause("JOIN ml_run_snapshot s ON true").JoinClause("JOIN LATERAL jsonb_array_elements(s.snapshot->'outcomes') o(value) ON o.value->>'app_well_id'=w.id::text").Where(sq.Eq{"s.run_id": runID, "s.cohort_version": a.CohortVersion, "s.format_version": 1})
 		if pin.CohortAsOf != nil {
 			q = q.Where(sq.Eq{"s.as_of": *pin.CohortAsOf})
 		}

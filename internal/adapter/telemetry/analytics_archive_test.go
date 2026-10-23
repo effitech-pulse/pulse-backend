@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -82,5 +83,23 @@ func TestAnalyticsArchiveReviewedBoundProof(t *testing.T) {
 				t.Fatal("746 proof exceeded")
 			}
 		})
+	}
+}
+func TestAnalyticsArchiveRejectsDecodeAfterBodyDeadline(t *testing.T) {
+	rawBody := `{"points":[{"well_id":"42","timestamp":"2026-10-01T00:00:00Z","values":{"F_out":0}}],"truncated":false,"resolution":"1 час · последнее событие канала"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, rawBody) }))
+	defer srv.Close()
+	a := AnalyticsArchive{BaseURL: srv.URL, AllowedHosts: []string{"127.0.0.1"}, Profile: AnalyticsArchiveProfile}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	raw, e := a.getAnalytics(ctx, "/v1/telemetry", nil)
+	if e != nil || ctx.Err() != nil {
+		t.Fatalf("body was not received before deadline: %v", e)
+	}
+	<-ctx.Done()
+	from := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	out, e := a.decodeComplete(ctx, domain.AnalyticsArchiveInput{WellID: "42", From: from, To: from.Add(time.Hour)}, raw)
+	if !errors.Is(e, context.DeadlineExceeded) || out.Complete || len(out.Points) != 0 {
+		t.Fatalf("late decode accepted complete=%v err=%v", out.Complete, e)
 	}
 }

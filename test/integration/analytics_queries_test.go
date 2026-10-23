@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
+	"github.com/effitech-pulse/pulse-backend/internal/service"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -469,5 +471,132 @@ func TestAnalyticsUnsafeIntegerAggregatesRemainDecimalStrings(t *testing.T) {
 	b := aqRun(t, s, a, p, 50, nil)
 	if len(b.Rows) != 1 || string(b.Rows[0][0]) != `"9999999999999990"` || b.Columns[0].WireEncoding != "decimal_string" {
 		t.Fatal(b)
+	}
+}
+
+func TestReviewEmptyCohortLatest(t *testing.T) {
+	_, s, a := aqFixture(t)
+	a.CohortVersion = "no-snapshot"
+	a.WellIDs = []int64{1}
+	ctx := context.Background()
+	pin, e := s.ResolveExecution(ctx, a, domain.AnalyticsRunRef{Kind: "latest"}, "1")
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := aqPlan("cohort_outcomes", "rows", "well.id", "cohort.latest_risk")
+	p.Grain = []string{"cohort.run_id", "well.id"}
+	b, e := s.Execute(ctx, a, p, pin, domain.AnalyticsQueryPage{Size: 50})
+	if e != nil {
+		t.Fatalf("expected empty successful result without a saved snapshot: %v", e)
+	}
+	if len(b.Rows) != 0 {
+		t.Fatal(b)
+	}
+}
+
+type reviewPostMutationStore struct {
+	service.AnalyticsBoardStore
+	after func()
+}
+
+func (s reviewPostMutationStore) Mutate(ctx context.Context, a domain.AnalyticsAccess, m domain.AnalyticsMutation) (domain.AnalyticsMutationReceipt, error) {
+	out, e := s.AnalyticsBoardStore.Mutate(ctx, a, m)
+	if e == nil {
+		s.after()
+	}
+	return out, e
+}
+func TestReviewRealMutationSelectorRecheck(t *testing.T) {
+	db, qs, _ := aqFixture(t)
+	ac := analyticsAccess(t, db)
+	ac.CanQuery = true
+	ac.CanPreview = true
+	id := *ac.OwnerAccountID
+	principal := domain.Principal{AccountID: &id, Authenticated: true, Mechanism: "session", Role: "technologist", Scope: domain.AccessScope{Funds: []string{"operational"}, NGDUs: ptr([]int64{-900})}}
+	ctx := service.WithAnalyticsIdentity(context.Background(), func(context.Context) (domain.Principal, error) { return principal, nil })
+	st := reviewPostMutationStore{AnalyticsBoardStore: postgres.NewAnalyticsBoardStore(db), after: func() {
+		if _, e := db.Exec(context.Background(), "UPDATE well SET ngdu=1 WHERE id=1"); e != nil {
+			t.Fatal(e)
+		}
+	}}
+	tok, _ := service.NewAnalyticsTokens([]byte("12345678901234567890123456789012"))
+	app := service.NewAnalyticsBoards(st, qs, service.AnalyticsCatalog{}, service.AnalyticsPolicy{Enabled: true}, tok)
+	def := service.NewAnalyticsDashboard("f324ce3b-14d1-4c55-b87a-15438a181201")
+	def.Widgets[0].Query.Where = []domain.AnalyticsPredicate{{Target: domain.AnalyticsTarget{Kind: "field", ID: "well.id"}, Filter: domain.AnalyticsFilter{Op: "eq", Values: []domain.AnalyticsScalar{json.RawMessage(`"1"`)}}}}
+	for range 2 {
+		if _, e := db.Exec(ctx, "UPDATE well SET ngdu=-900 WHERE id=1"); e != nil {
+			t.Fatal(e)
+		}
+		receipt, e := app.Create(ctx, domain.AnalyticsCreateRequest{RequestID: "f324ce3b-14d1-4c55-b87a-15438a181202", Definition: def})
+		var problem *domain.Error
+		if !errors.As(e, &problem) || problem.Kind != "scope_changed" || receipt.BoardID != "" {
+			t.Fatalf("create/replay receipt escaped reauthorization: %v", e)
+		}
+	}
+}
+
+type reviewDeadlineArchive struct{}
+
+func (reviewDeadlineArchive) Bounds(context.Context, string) (domain.TelemetryBounds, error) {
+	return domain.TelemetryBounds{}, nil
+}
+func (reviewDeadlineArchive) ReadComplete(ctx context.Context, _ domain.AnalyticsArchiveInput) (domain.AnalyticsTelemetryInputSet, error) {
+	<-ctx.Done()
+	return domain.AnalyticsTelemetryInputSet{Complete: true}, nil
+}
+func TestReviewArchivePostDecodeDeadline(t *testing.T) {
+	db, _, a := aqFixture(t)
+	ctx := context.Background()
+	if _, e := db.Exec(ctx, "UPDATE well SET unitek_id=42 WHERE id=1"); e != nil {
+		t.Fatal(e)
+	}
+	reader := postgres.NewAnalyticsTelemetryReader(db, reviewDeadlineArchive{})
+	from := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	start := time.Now()
+	out, e := reader.ReadComplete(ctx, a, domain.AnalyticsTelemetryInput{WellID: 1, Profile: "archive_overlay", Timezone: "Europe/Moscow", EvaluatedAt: time.Now().UTC(), Range: domain.AnalyticsTimeRange{Kind: "absolute", From: from.Format(time.RFC3339), To: from.Add(time.Hour).Format(time.RFC3339)}})
+	if !errors.Is(e, context.DeadlineExceeded) || out.Complete || len(out.Points) > 0 {
+		t.Fatalf("complete archive accepted after shared 8s context expired: elapsed=%s complete=%v", time.Since(start), out.Complete)
+	}
+}
+
+type reviewLateBoundsArchive struct{ readCalled *bool }
+
+func (a reviewLateBoundsArchive) Bounds(ctx context.Context, _ string) (domain.TelemetryBounds, error) {
+	<-ctx.Done()
+	end := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	return domain.TelemetryBounds{Start: &end, End: &end}, nil
+}
+func (a reviewLateBoundsArchive) ReadComplete(context.Context, domain.AnalyticsArchiveInput) (domain.AnalyticsTelemetryInputSet, error) {
+	*a.readCalled = true
+	return domain.AnalyticsTelemetryInputSet{Complete: true}, nil
+}
+func TestReviewArchiveLateBoundsCannotStartRead(t *testing.T) {
+	db, _, a := aqFixture(t)
+	if _, e := db.Exec(context.Background(), "UPDATE well SET unitek_id=42 WHERE id=1"); e != nil {
+		t.Fatal(e)
+	}
+	called := false
+	reader := postgres.NewAnalyticsTelemetryReader(db, reviewLateBoundsArchive{&called})
+	out, e := reader.ReadComplete(context.Background(), a, domain.AnalyticsTelemetryInput{WellID: 1, Profile: "archive_overlay", EvaluatedAt: time.Now(), Range: domain.AnalyticsTimeRange{Kind: "latest_available_days", Days: 1}})
+	if !errors.Is(e, context.DeadlineExceeded) || out.Complete || called {
+		t.Fatalf("late bounds accepted complete=%v read=%v err=%v", out.Complete, called, e)
+	}
+}
+func TestReviewEmptyCohortMetricsAndSelectedMissing(t *testing.T) {
+	_, s, a := aqFixture(t)
+	a.CohortVersion = "no-snapshot"
+	ctx := context.Background()
+	pin, e := s.ResolveExecution(ctx, a, domain.AnalyticsRunRef{Kind: "latest"}, "1")
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := aqPlan("cohort_outcomes", "aggregate")
+	p.Query.Metrics = []domain.AnalyticsMetric{{ID: "n", Op: "count_rows"}, {ID: "lo", Op: "min", FieldID: "cohort.latest_risk"}, {ID: "hi", Op: "max", FieldID: "cohort.latest_risk"}, {ID: "avg", Op: "avg", FieldID: "cohort.latest_risk"}}
+	b, e := s.Execute(ctx, a, p, pin, domain.AnalyticsQueryPage{})
+	if e != nil || len(b.Rows) != 1 || string(b.Rows[0][0]) != "0" || string(b.Rows[0][1]) != "null" || string(b.Rows[0][2]) != "null" || string(b.Rows[0][3]) != "null" || b.Meta.CohortRunID != nil || len(b.Columns) != 4 {
+		t.Fatal(b, e)
+	}
+	if _, e = s.ResolveExecution(ctx, a, domain.AnalyticsRunRef{Kind: "selected", RunID: "999"}, "1"); e == nil {
+		t.Fatal("unavailable selected run accepted")
 	}
 }

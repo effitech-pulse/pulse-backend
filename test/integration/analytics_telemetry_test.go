@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -137,5 +138,34 @@ func TestAnalyticsTelemetryPGDeadlineIncludesAcquisition(t *testing.T) {
 	b, e := service.NewAnalyticsTelemetry(postgres.NewAnalyticsTelemetryReader(pool, nil)).WithSchema(atIntegrationSchema()).Execute(ctx, a, atIntegrationPlan("1"), domain.AnalyticsExecutionPin{EvaluatedAt: time.Now()}, domain.AnalyticsQueryPage{})
 	if e == nil || len(b.Rows) > 0 {
 		t.Fatal("cancelled source accepted", b, e)
+	}
+}
+func TestAnalyticsTelemetryMetadataBudgetBeforeTransfer(t *testing.T) {
+	pool, _, a := aqFixture(t)
+	ctx := context.Background()
+	_, e := pool.Exec(ctx, `UPDATE well SET responsible=repeat('x',17*1024*1024) WHERE id=1`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	in := domain.AnalyticsTelemetryInput{WellID: 1, Profile: "local_stored", EvaluatedAt: time.Now(), Range: domain.AnalyticsTimeRange{Kind: "absolute", From: "2026-10-01T00:00:00Z", To: "2026-10-02T00:00:00Z"}}
+	out, e := postgres.NewAnalyticsTelemetryReader(pool, nil).ReadComplete(ctx, a, in)
+	var problem *domain.Error
+	if !errors.As(e, &problem) || problem.Kind != domain.Invalid || problem.Message != "incomplete_source" {
+		t.Fatalf("metadata budget expected incomplete_source; bytes=%d err=%v", out.InputBytes, e)
+	}
+	if len(out.WellFields) != 0 {
+		t.Fatal("partial metadata returned")
+	}
+}
+func TestAnalyticsTelemetryMetadataCountedOnce(t *testing.T) {
+	pool, _, a := aqFixture(t)
+	ctx := context.Background()
+	_, e := pool.Exec(ctx, `UPDATE well SET responsible=repeat('x',4096) WHERE id=1;INSERT INTO telemetry_measurement(well_id,measured_at,values,quality,source_id) SELECT 'pulse:1','2026-10-01'::timestamptz+i*interval '1 second','{"F_out":0}'::jsonb,'','manual' FROM generate_series(0,99)i`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	out, e := postgres.NewAnalyticsTelemetryReader(pool, nil).ReadComplete(ctx, a, domain.AnalyticsTelemetryInput{WellID: 1, Profile: "local_stored", EvaluatedAt: time.Now(), Range: domain.AnalyticsTimeRange{Kind: "absolute", From: "2026-10-01T00:00:00Z", To: "2026-10-02T00:00:00Z"}})
+	if e != nil || len(out.Points) != 100 || out.InputBytes < 4096 || out.InputBytes > 32768 {
+		t.Fatalf("singleton metadata accounting bytes=%d points=%d err=%v", out.InputBytes, len(out.Points), e)
 	}
 }

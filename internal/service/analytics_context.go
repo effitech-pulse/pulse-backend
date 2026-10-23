@@ -22,8 +22,10 @@ type AnalyticsTokens interface {
 	DecodeQueryCursor(string, domain.AnalyticsCursorBinding, time.Time) (domain.AnalyticsKeyset, error)
 	EncodeBoardListCursor(domain.AnalyticsBoardListKey, domain.AnalyticsListBinding) (string, error)
 	DecodeBoardListCursor(string, domain.AnalyticsListBinding, time.Time) (domain.AnalyticsBoardListKey, error)
+	DecodeBoardListContinuation(string, domain.AnalyticsListBinding, time.Time) (domain.AnalyticsBoardListKey, time.Time, error)
 	EncodeOptionsCursor(domain.AnalyticsOptionsKey, domain.AnalyticsOptionsBinding) (string, error)
 	DecodeOptionsCursor(string, domain.AnalyticsOptionsBinding, time.Time) (domain.AnalyticsOptionsKey, error)
+	DecodeOptionsContinuation(string, domain.AnalyticsOptionsBinding, time.Time) (domain.AnalyticsOptionsKey, time.Time, error)
 }
 type analyticsTokens struct{ secret []byte }
 
@@ -134,27 +136,39 @@ func (s *analyticsTokens) EncodeBoardListCursor(k domain.AnalyticsBoardListKey, 
 	return s.sign(listPurpose, analyticsCursorEnvelope[domain.AnalyticsBoardListKey, domain.AnalyticsListBinding]{k, b})
 }
 func (s *analyticsTokens) DecodeBoardListCursor(t string, b domain.AnalyticsListBinding, n time.Time) (domain.AnalyticsBoardListKey, error) {
+	k, _, e := s.DecodeBoardListContinuation(t, b, n)
+	return k, e
+}
+
+// DecodeBoardListContinuation returns the verified expiry for the next page.
+func (s *analyticsTokens) DecodeBoardListContinuation(t string, b domain.AnalyticsListBinding, n time.Time) (domain.AnalyticsBoardListKey, time.Time, error) {
 	var c analyticsCursorEnvelope[domain.AnalyticsBoardListKey, domain.AnalyticsListBinding]
 	if e := s.verify(t, listPurpose, &c); e != nil {
-		return c.Key, e
+		return domain.AnalyticsBoardListKey{}, time.Time{}, e
 	}
 	b.ExpiresAt = c.Binding.ExpiresAt
 	if c.Binding != b || !n.Before(c.Binding.ExpiresAt) {
-		return domain.AnalyticsBoardListKey{}, analyticsProblem("context_expired")
+		return domain.AnalyticsBoardListKey{}, time.Time{}, analyticsProblem("context_expired")
 	}
-	return c.Key, nil
+	return c.Key, c.Binding.ExpiresAt, nil
 }
 func (s *analyticsTokens) EncodeOptionsCursor(k domain.AnalyticsOptionsKey, b domain.AnalyticsOptionsBinding) (string, error) {
 	return s.sign(optionsPurpose, analyticsCursorEnvelope[domain.AnalyticsOptionsKey, domain.AnalyticsOptionsBinding]{k, b})
 }
 func (s *analyticsTokens) DecodeOptionsCursor(t string, b domain.AnalyticsOptionsBinding, n time.Time) (domain.AnalyticsOptionsKey, error) {
+	k, _, e := s.DecodeOptionsContinuation(t, b, n)
+	return k, e
+}
+
+// DecodeOptionsContinuation returns only the signed, verified original expiry.
+func (s *analyticsTokens) DecodeOptionsContinuation(t string, b domain.AnalyticsOptionsBinding, n time.Time) (domain.AnalyticsOptionsKey, time.Time, error) {
 	var c analyticsCursorEnvelope[domain.AnalyticsOptionsKey, domain.AnalyticsOptionsBinding]
 	if e := s.verify(t, optionsPurpose, &c); e != nil {
-		return c.Key, e
+		return domain.AnalyticsOptionsKey{}, time.Time{}, e
 	}
 	b.List.ExpiresAt = c.Binding.List.ExpiresAt
 	if c.Binding != b || !n.Before(c.Binding.List.ExpiresAt) {
-		return domain.AnalyticsOptionsKey{}, analyticsProblem("context_expired")
+		return domain.AnalyticsOptionsKey{}, time.Time{}, analyticsProblem("context_expired")
 	}
-	return c.Key, nil
+	return c.Key, c.Binding.List.ExpiresAt, nil
 }

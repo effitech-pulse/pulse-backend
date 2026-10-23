@@ -279,3 +279,172 @@ func TestAnalyticsSavedQueryRejectsChangedCatalog(t *testing.T) {
 		t.Fatal("saved schema incompatibility must trigger catalog recovery", err)
 	}
 }
+
+// T8 regressions reproduce the real application boundaries.
+type reviewPagingStore struct{ *analyticsTestStore }
+
+func (s reviewPagingStore) List(context.Context, domain.AnalyticsAccess, domain.AnalyticsBoardListPage) (domain.AnalyticsBoardListBatch, error) {
+	return domain.AnalyticsBoardListBatch{NextKey: &domain.AnalyticsBoardListKey{ID: "f324ce3b-14d1-4c55-b87a-15438a181200", UpdatedAt: time.Now().UTC()}}, nil
+}
+func TestReviewListCursorOriginalExpiry(t *testing.T) {
+	app, st, _, ctx, _ := analyticsApplicationFixture(t)
+	app.store = reviewPagingStore{st}
+	ac, e := app.access(ctx, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	b := analyticsListBinding(ac)
+	b.ExpiresAt = time.Now().UTC().Add(time.Minute)
+	tok, e := app.tokens.EncodeBoardListCursor(domain.AnalyticsBoardListKey{}, b)
+	if e != nil {
+		t.Fatal(e)
+	}
+	out, e := app.List(ctx, domain.AnalyticsPage{Size: 1, Cursor: tok})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = app.tokens.DecodeBoardListCursor(*out.NextCursor, b, time.Now().UTC().Add(2*time.Minute)); e == nil {
+		t.Fatal("continued cursor remained valid after original expiry")
+	}
+}
+func TestReviewTelemetryAggregateUnits(t *testing.T) {
+	schema, p, a, pin, set := atFixture()
+	schema.Channels[0].Unit = "Hz"
+	b, e := NewAnalyticsTelemetry(analyticsTelemetryFixture{set: set}).WithSchema(schema).Execute(context.Background(), a, p, pin, domain.AnalyticsQueryPage{Size: 1})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if b.Columns[0].Unit != "Hz" {
+		t.Fatalf("avg(F_out) unit=%q, want Hz", b.Columns[0].Unit)
+	}
+}
+
+type reviewSelectorQuery struct {
+	AnalyticsQueryStore
+	revoked *bool
+}
+
+func (q reviewSelectorQuery) Options(context.Context, domain.AnalyticsAccess, domain.AnalyticsOptionsQuery, domain.AnalyticsOptionsPage) (domain.AnalyticsOptionsBatch, error) {
+	if *q.revoked {
+		return domain.AnalyticsOptionsBatch{}, domain.NewError(domain.Missing, "selector unavailable")
+	}
+	return domain.AnalyticsOptionsBatch{}, nil
+}
+func TestReviewMutationSelectorRecheckAfterIO(t *testing.T) {
+	app, st, _, ctx, _ := analyticsApplicationFixture(t)
+	revoked := false
+	app.query = reviewSelectorQuery{app.query, &revoked}
+	st.after = func() { revoked = true }
+	def := st.board.Definition
+	def.Widgets[0].Query.Where = []domain.AnalyticsPredicate{{Target: domain.AnalyticsTarget{Kind: "field", ID: "well.id"}, Filter: domain.AnalyticsFilter{Op: "eq", Values: []domain.AnalyticsScalar{json.RawMessage(`"1"`)}}}}
+	out, e := app.Create(ctx, domain.AnalyticsCreateRequest{RequestID: "f324ce3b-14d1-4c55-b87a-15438a181202", Definition: def})
+	if e == nil {
+		t.Fatalf("receipt returned after selector became unavailable during store I/O: %+v", out)
+	}
+}
+
+type reviewPagingQuery struct{ AnalyticsQueryStore }
+
+func (q reviewPagingQuery) Options(context.Context, domain.AnalyticsAccess, domain.AnalyticsOptionsQuery, domain.AnalyticsOptionsPage) (domain.AnalyticsOptionsBatch, error) {
+	return domain.AnalyticsOptionsBatch{NextKey: &domain.AnalyticsOptionsKey{ID: "2"}}, nil
+}
+func TestReviewOptionsCursorOriginalExpiry(t *testing.T) {
+	app, _, q, ctx, _ := analyticsApplicationFixture(t)
+	app.query = reviewPagingQuery{q}
+	ac, e := app.access(ctx, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	c, e := app.catalog.Build(ctx, ac)
+	if e != nil {
+		t.Fatal(e)
+	}
+	query := domain.AnalyticsOptionsQuery{Kind: "field", DatasetID: "wells", FieldID: "well.id"}
+	binding := domain.AnalyticsOptionsBinding{List: analyticsListBinding(ac), CatalogRevision: c.Revision, RequestDigest: analyticsDigest(query)}
+	binding.List.ExpiresAt = time.Now().Add(time.Minute)
+	token, e := app.tokens.EncodeOptionsCursor(domain.AnalyticsOptionsKey{ID: "1"}, binding)
+	if e != nil {
+		t.Fatal(e)
+	}
+	dataset, field := "wells", "well.id"
+	out, e := app.Options(ctx, domain.AnalyticsOptionRequest{Kind: "field", DatasetID: &dataset, FieldID: &field, Cursor: token, Limit: 1})
+	if e != nil || out.NextCursor == nil {
+		t.Fatal(out, e)
+	}
+	if _, e = app.tokens.DecodeOptionsCursor(*out.NextCursor, binding, time.Now().Add(2*time.Minute)); e == nil {
+		t.Fatal("continued options cursor extended original expiry")
+	}
+}
+func TestReviewTelemetryMetricAndHistogramUnits(t *testing.T) {
+	for _, kind := range []string{"table", "kpi", "line", "category_bar"} {
+		for _, op := range []string{"avg", "min", "max", "count", "count_rows"} {
+			t.Run(kind+"/"+op, func(t *testing.T) {
+				schema, p, a, pin, set := atFixture()
+				schema.Channels[0].Unit = "Hz"
+				p.Kind = kind
+				p.Query.Metrics = []domain.AnalyticsMetric{{ID: "value", Op: op, FieldID: "channel:F_out"}}
+				if op == "count_rows" {
+					p.Query.Metrics[0].FieldID = ""
+					p.TelemetryChannels = []string{"F_out"}
+				}
+				if kind == "line" {
+					p.Query.GroupBy = []domain.AnalyticsDimension{{FieldID: "telemetry.timestamp", Bucket: "day"}}
+				}
+				if kind == "category_bar" {
+					p.Query.GroupBy = []domain.AnalyticsDimension{{FieldID: "telemetry.quality"}}
+				}
+				b, e := NewAnalyticsTelemetry(analyticsTelemetryFixture{set: set}).WithSchema(schema).Execute(context.Background(), a, p, pin, domain.AnalyticsQueryPage{})
+				if e != nil {
+					t.Fatal(e)
+				}
+				want := "Hz"
+				if op == "count" || op == "count_rows" {
+					want = ""
+				}
+				if b.Columns[len(b.Columns)-1].Unit != want {
+					t.Fatal(b.Columns)
+				}
+			})
+		}
+	}
+	schema, p, a, pin, set := atFixture()
+	schema.Channels[0].Unit = "Hz"
+	p.Kind = "histogram"
+	p.Query.Mode = "histogram"
+	p.Query.Metrics = nil
+	p.Query.Histogram = &domain.AnalyticsHistogram{FieldID: "channel:F_out", BinCount: 2}
+	b, e := NewAnalyticsTelemetry(analyticsTelemetryFixture{set: set}).WithSchema(schema).Execute(context.Background(), a, p, pin, domain.AnalyticsQueryPage{})
+	if e != nil || b.Columns[0].Unit != "Hz" || b.Columns[1].Unit != "Hz" || b.Columns[2].Unit != "" {
+		t.Fatal(b.Columns, e)
+	}
+}
+
+type reviewTimeoutExecutor struct{}
+
+func (reviewTimeoutExecutor) Execute(context.Context, domain.AnalyticsAccess, domain.AnalyticsPlan, domain.AnalyticsExecutionPin, domain.AnalyticsQueryPage) (domain.AnalyticsQueryBatch, error) {
+	return domain.AnalyticsQueryBatch{}, context.DeadlineExceeded
+}
+func TestReviewTelemetryTimeoutReleasesQuerySlot(t *testing.T) {
+	app, _, _, ctx, _ := analyticsApplicationFixture(t)
+	schema, p, _, _, _ := atFixture()
+	app.catalog = AnalyticsCatalog{Schema: &schema, ReadProfiles: []domain.AnalyticsReadProfile{{ID: "local_stored", InputResolution: "sample"}}}
+	app.WithTelemetry(reviewTimeoutExecutor{})
+	w := analyticsTestWidget()
+	w.Query = p.Query
+	w.Kind = "kpi"
+	for range 5 {
+		out, e := app.Preview(ctx, domain.AnalyticsPreviewRequest{Widget: w, Timezone: "Europe/Moscow", CohortRun: domain.AnalyticsRunRef{Kind: "latest"}})
+		if !errors.Is(e, context.DeadlineExceeded) || len(out.Rows) > 0 {
+			t.Fatal("timeout leaked slot/result", e)
+		}
+	}
+}
+func TestReviewDeleteDoesNotReauthorizeUnavailableSelectors(t *testing.T) {
+	app, st, _, ctx, _ := analyticsApplicationFixture(t)
+	revoked := true
+	app.query = reviewSelectorQuery{app.query, &revoked}
+	out, e := app.Delete(ctx, st.board.ID, domain.AnalyticsDeleteRequest{RequestID: "f324ce3b-14d1-4c55-b87a-15438a181202", ExpectedRevision: "1"})
+	if e != nil || out.BoardID != st.board.ID {
+		t.Fatal("owner delete blocked by selectors", out, e)
+	}
+}

@@ -33,22 +33,27 @@ var _ service.AnalyticsTelemetryReader = (*AnalyticsTelemetryReader)(nil)
 type atWell struct {
 	legacy *int64
 	fields map[string]domain.AnalyticsScalar
+	bytes  int64
 }
 
 func atScopedWell(ctx context.Context, tx pgx.Tx, a domain.AnalyticsAccess, id int64) (atWell, error) {
-	q := analyticsScope(sq.Select("w.unitek_id", `json_build_object('well.id',w.id::text,'well.number',w.well_number,'well.ngdu_id',w.ngdu::text,'well.ngdu_name',COALESCE(n.name,''),'well.department_id',w.department::text,'well.department_name',COALESCE(d.name,''),'well.active',w.active,'well.archived',w.archived_at IS NOT NULL,'well.responsible',w.responsible)`).From("well w").LeftJoin("ngdu n ON n.id=w.ngdu").LeftJoin("department d ON d.id=w.department"), a).Where(sq.Eq{"w.id": id})
+	metadataSQL := `json_build_object('well.id',w.id::text,'well.number',w.well_number,'well.ngdu_id',w.ngdu::text,'well.ngdu_name',COALESCE(n.name,''),'well.department_id',w.department::text,'well.department_name',COALESCE(d.name,''),'well.active',w.active,'well.archived',w.archived_at IS NOT NULL,'well.responsible',w.responsible)`
+	q := analyticsScope(sq.Select("w.unitek_id", "octet_length(("+metadataSQL+")::text)", "CASE WHEN octet_length(("+metadataSQL+")::text)<=16777216 THEN "+metadataSQL+" END").From("well w").LeftJoin("ngdu n ON n.id=w.ngdu").LeftJoin("department d ON d.id=w.department"), a).Where(sq.Eq{"w.id": id})
 	sql, args, e := analyticsSQL(q)
 	if e != nil {
 		return atWell{}, e
 	}
 	var out atWell
 	var raw []byte
-	e = tx.QueryRow(ctx, sql, args...).Scan(&out.legacy, &raw)
+	e = tx.QueryRow(ctx, sql, args...).Scan(&out.legacy, &out.bytes, &raw)
 	if e == pgx.ErrNoRows {
 		return out, domain.NewError(domain.Forbidden, "scope_changed")
 	}
 	if e != nil {
 		return out, e
+	}
+	if out.bytes > 16<<20 || len(raw) == 0 {
+		return atWell{}, domain.NewError(domain.Invalid, "incomplete_source")
 	}
 	e = json.Unmarshal(raw, &out.fields)
 	return out, e
@@ -179,6 +184,9 @@ func (r *AnalyticsTelemetryReader) ReadComplete(ctx context.Context, a domain.An
 		if in.Range.Kind == "latest_available_days" {
 			var e error
 			externalBounds, e = r.archive.Bounds(archiveCtx, externalID)
+			if deadlineErr := archiveCtx.Err(); deadlineErr != nil {
+				return empty, deadlineErr
+			}
 			if e != nil {
 				return empty, e
 			}
@@ -190,6 +198,9 @@ func (r *AnalyticsTelemetryReader) ReadComplete(ctx context.Context, a domain.An
 	}
 	if in.Profile == "archive_overlay" && !out.From.IsZero() {
 		archive, e := r.archive.ReadComplete(archiveCtx, domain.AnalyticsArchiveInput{WellID: externalID, From: out.From, To: out.To})
+		if deadlineErr := archiveCtx.Err(); deadlineErr != nil {
+			return empty, deadlineErr
+		}
 		if e != nil {
 			return empty, e
 		}
@@ -239,7 +250,7 @@ func (r *AnalyticsTelemetryReader) local(ctx context.Context, a domain.Analytics
 	if e != nil {
 		return empty, e
 	}
-	out := domain.AnalyticsTelemetryInputSet{Complete: true, From: from, To: to, WellFields: w.fields, Points: []domain.AnalyticsTelemetryPoint{}, SourceVersion: "local_stored:v1"}
+	out := domain.AnalyticsTelemetryInputSet{Complete: true, From: from, To: to, WellFields: w.fields, InputBytes: w.bytes, Points: []domain.AnalyticsTelemetryPoint{}, SourceVersion: "local_stored:v1"}
 	if from.IsZero() {
 		return out, tx.Commit(ctx)
 	}
@@ -254,7 +265,9 @@ func (r *AnalyticsTelemetryReader) local(ctx context.Context, a domain.Analytics
 	if e != nil {
 		return empty, e
 	}
-	e = tx.QueryRow(ctx, sql, args...).Scan(&out.CandidateCount, &out.InputBytes)
+	var pointBytes int64
+	e = tx.QueryRow(ctx, sql, args...).Scan(&out.CandidateCount, &pointBytes)
+	out.InputBytes += pointBytes
 	if e != nil {
 		return empty, e
 	}
@@ -270,7 +283,7 @@ func (r *AnalyticsTelemetryReader) local(ctx context.Context, a domain.Analytics
 		return empty, e
 	}
 	defer rows.Close()
-	var actualBytes int64
+	actualBytes := w.bytes
 	for rows.Next() {
 		var point domain.Measurement
 		var raw []byte
