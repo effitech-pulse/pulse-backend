@@ -40,7 +40,7 @@ func ValidateDashboard(def domain.DashboardDefinition, c domain.AnalyticsCatalog
 			return analyticsInvalid("run ID")
 		}
 	}
-	if (def.CohortRun.Kind != "latest" && def.CohortRun.Kind != "selected") || (def.CohortRun.Kind == "latest" && def.CohortRun.RunID != "") || (def.CohortRun.Kind == "selected" && !analyticsDecimal.MatchString(def.CohortRun.RunID)) {
+	if (def.CohortRun.Kind != "latest" && def.CohortRun.Kind != "selected") || (def.CohortRun.Kind == "latest" && def.CohortRun.RunID != "") || (def.CohortRun.Kind == "selected" && !analyticsValidDecimalID("cohort.run_id", def.CohortRun.RunID)) {
 		return analyticsInvalid("run")
 	}
 	ids := map[string]domain.WidgetDefinition{}
@@ -455,7 +455,7 @@ func ValidateRuntime(w domain.WidgetDefinition, r domain.AnalyticsRuntime, c dom
 	if q.Mode == "histogram" {
 		grain = []string{"bin_lower"}
 	}
-	return domain.AnalyticsPlan{Query: q, Sorts: sorts, Grain: grain}, nil
+	return domain.AnalyticsPlan{Query: q, Kind: w.Kind, Sorts: sorts, Grain: grain}, nil
 }
 func analyticsValidateFilter(f domain.AnalyticsField, filter domain.AnalyticsFilter, dataset string) error {
 	if !slices.Contains(f.FilterOps, filter.Op) {
@@ -489,6 +489,7 @@ func analyticsValidateFilter(f domain.AnalyticsField, filter domain.AnalyticsFil
 	if filter.Range != nil {
 		return analyticsInvalid("unexpected range")
 	}
+	seenIDs := map[string]bool{}
 	for _, v := range filter.Values {
 		decoder := json.NewDecoder(bytes.NewReader(v))
 		decoder.UseNumber()
@@ -508,13 +509,17 @@ func analyticsValidateFilter(f domain.AnalyticsField, filter domain.AnalyticsFil
 			}
 		case string:
 			if f.Type == "id" {
+				if seenIDs[x] {
+					return analyticsInvalid("duplicate ID")
+				}
+				seenIDs[x] = true
 				if f.ID == "check.id" {
 					if !analyticsCheckID.MatchString(x) {
 						return analyticsInvalid("check ID")
 					}
 					continue
 				}
-				if !analyticsDecimal.MatchString(x) {
+				if !analyticsValidDecimalID(f.ID, x) {
 					return analyticsInvalid("decimal ID")
 				}
 				if _, e := strconv.ParseInt(x, 10, 64); e != nil {
@@ -608,4 +613,10 @@ func NormalizeAnalyticsLayouts(def domain.DashboardDefinition) domain.DashboardD
 func NewAnalyticsDashboard(widgetID string) domain.DashboardDefinition {
 	w := domain.WidgetDefinition{ID: widgetID, Title: "Скважины", Kind: "table", Query: domain.AnalyticsQueryDefinition{DatasetID: "wells", Mode: "rows", Columns: []string{"well.id", "well.number", "well.ngdu_name", "well.department_name", "well.active", "well.archived"}}, DefaultSort: []domain.AnalyticsSort{{Target: domain.AnalyticsTarget{Kind: "field", ID: "well.id"}, Direction: "asc"}}}
 	return NormalizeAnalyticsLayouts(domain.DashboardDefinition{SchemaVersion: 1, Title: "Новый дашборд", Timezone: "Europe/Moscow", CohortRun: domain.AnalyticsRunRef{Kind: "latest"}, Widgets: []domain.WidgetDefinition{w}, Layouts: domain.AnalyticsLayouts{LG: []domain.AnalyticsGridItem{{WidgetID: widgetID, W: 6, H: 8}}}})
+}
+
+// analyticsValidDecimalID keeps structure IDs signed without changing Pulse identities.
+func analyticsValidDecimalID(field, value string) bool {
+	n, err := strconv.ParseInt(value, 10, 64)
+	return err == nil && strconv.FormatInt(n, 10) == value && (n > 0 || field == "well.ngdu_id" || field == "well.department_id")
 }

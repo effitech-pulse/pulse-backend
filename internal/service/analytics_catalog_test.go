@@ -96,3 +96,25 @@ func TestAnalyticsCatalogLimitsAndCapabilities(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalyticsOptionsSignedStructureIDs(t *testing.T) {
+	c := analyticsTestCatalog(t)
+	dataset := "wells"
+	for _, field := range []string{"well.ngdu_id", "well.department_id"} {
+		values := []string{"-900", "0"}
+		if _, e := ValidateAnalyticsOptions(domain.AnalyticsOptionRequest{Kind: "field", DatasetID: &dataset, FieldID: &field, Values: &values}, c); e != nil {
+			t.Fatal(field, e)
+		}
+		for _, v := range [][]string{{"-0"}, {"01"}, {"+1"}, {"-900", "-900"}, {"9223372036854775808"}} {
+			if _, e := ValidateAnalyticsOptions(domain.AnalyticsOptionRequest{Kind: "field", DatasetID: &dataset, FieldID: &field, Values: &v}, c); e == nil {
+				t.Fatal("accepted", v)
+			}
+		}
+	}
+	field := "well.id"
+	for _, v := range [][]string{{"0"}, {"-900"}} {
+		if _, e := ValidateAnalyticsOptions(domain.AnalyticsOptionRequest{Kind: "field", DatasetID: &dataset, FieldID: &field, Values: &v}, c); e == nil {
+			t.Fatal("accepted well", v)
+		}
+	}
+}

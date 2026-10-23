@@ -104,9 +104,11 @@ type AnalyticsRuntime struct {
 
 // AnalyticsPlan contains validated identifiers only. Scope is applied by the server adapter.
 type AnalyticsPlan struct {
-	Query AnalyticsQueryDefinition
-	Sorts []AnalyticsSort
-	Grain []string
+	Kind     string
+	Timezone string
+	Query    AnalyticsQueryDefinition
+	Sorts    []AnalyticsSort
+	Grain    []string
 }
 type AnalyticsField struct {
 	ID                  string   `json:"id"`
@@ -318,9 +320,10 @@ type AnalyticsBoardListBatch struct {
 	NextKey *AnalyticsBoardListKey
 }
 type AnalyticsExecutionPin struct {
-	CohortRunID *string
-	CohortAsOf  *time.Time
-	EvaluatedAt time.Time
+	DefinitionRevision string
+	CohortRunID        *string
+	CohortAsOf         *time.Time
+	EvaluatedAt        time.Time
 }
 
 // AnalyticsOptionRequest is the closed field/cohort_run wire union. Only the
@@ -397,4 +400,21 @@ type AnalyticsMutation struct {
 	RequestID        string
 	ExpectedRevision string
 	Definition       *DashboardDefinition
+}
+
+// AnalyticsHistogramBin is computed from complete, finite input only.
+type AnalyticsHistogramBin struct {
+	Lower      float64
+	Upper      float64
+	Count      int64
+	Degenerate bool
+}
+
+// AnalyticsOptionsQuery is a validated selector descriptor, never an HTTP body.
+type AnalyticsOptionsQuery struct {
+	Kind      string
+	DatasetID string
+	FieldID   string
+	Search    string
+	Values    []string
 }

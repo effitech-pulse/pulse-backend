@@ -166,21 +166,6 @@ func ValidateAnalyticsOptions(req domain.AnalyticsOptionRequest, catalog domain.
 	if req.Search != nil && utf8.RuneCountInString(*req.Search) > 120 {
 		return req, analyticsInvalid("options search limit")
 	}
-	if req.Values != nil {
-		if len(*req.Values) < 1 || len(*req.Values) > 100 || req.Search != nil || req.Cursor != "" {
-			return req, analyticsInvalid("options batch")
-		}
-		seen := map[string]bool{}
-		for _, id := range *req.Values {
-			if !analyticsDecimal.MatchString(id) || seen[id] {
-				return req, analyticsInvalid("options ID")
-			}
-			if _, e := strconv.ParseInt(id, 10, 64); e != nil {
-				return req, analyticsInvalid("options ID")
-			}
-			seen[id] = true
-		}
-	}
 	dataset := "cohort_outcomes"
 	switch req.Kind {
 	case "field":
@@ -194,6 +179,25 @@ func ValidateAnalyticsOptions(req domain.AnalyticsOptionRequest, catalog domain.
 		}
 	default:
 		return req, analyticsInvalid("options kind")
+	}
+	field := "cohort.run_id"
+	if req.Kind == "field" {
+		field = *req.FieldID
+	}
+	if req.Values != nil {
+		if len(*req.Values) < 1 || len(*req.Values) > 100 || req.Search != nil || req.Cursor != "" {
+			return req, analyticsInvalid("options batch")
+		}
+		seen := map[string]bool{}
+		for _, id := range *req.Values {
+			if !analyticsValidDecimalID(field, id) || seen[id] {
+				return req, analyticsInvalid("options ID")
+			}
+			if _, e := strconv.ParseInt(id, 10, 64); e != nil {
+				return req, analyticsInvalid("options ID")
+			}
+			seen[id] = true
+		}
 	}
 	for _, ds := range catalog.Datasets {
 		if ds.ID == dataset && ds.Availability == "available" {

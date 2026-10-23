@@ -203,3 +203,53 @@ func TestAnalyticsLineBucketCannotBeFinerThanInput(t *testing.T) {
 		t.Fatal("hour bucket accepted for daily input")
 	}
 }
+
+func TestAnalyticsSignedStructureIDs(t *testing.T) {
+	c := analyticsTestCatalog(t)
+	for _, field := range []string{"well.ngdu_id", "well.department_id"} {
+		for _, value := range []string{"-900", "0", "9223372036854775807", "-9223372036854775808"} {
+			w := analyticsTestWidget()
+			target := domain.AnalyticsTarget{Kind: "field", ID: field}
+			f := domain.AnalyticsFilter{Op: "eq", Values: []domain.AnalyticsScalar{[]byte(fmt.Sprintf("%q", value))}}
+			w.Query.Where = []domain.AnalyticsPredicate{{Target: target, Filter: f}}
+			if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e != nil {
+				t.Fatalf("scalar %s=%s: %v", field, value, e)
+			}
+			w.Query.Where = nil
+			w.Interactions = []domain.AnalyticsInteraction{{Target: target, CanFilter: true, DefaultFilter: &f}}
+			if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e != nil {
+				t.Fatal("default", e)
+			}
+			if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{Filters: []domain.AnalyticsRuntimeFilter{{Target: target, Filter: &f}}}, c); e != nil {
+				t.Fatal("runtime", e)
+			}
+		}
+	}
+	for _, field := range []string{"well.id", "well.ngdu_id", "well.department_id"} {
+		for _, value := range []string{"01", "+1", "-0", "-01", "9223372036854775808", "-9223372036854775809"} {
+			w := analyticsTestWidget()
+			w.Query.Where = []domain.AnalyticsPredicate{{Target: domain.AnalyticsTarget{Kind: "field", ID: field}, Filter: domain.AnalyticsFilter{Op: "eq", Values: []domain.AnalyticsScalar{[]byte(fmt.Sprintf("%q", value))}}}}
+			if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e == nil {
+				t.Fatalf("accepted %s=%s", field, value)
+			}
+		}
+	}
+}
+
+func TestAnalyticsIdentityListsRejectDuplicatesAndRunOverflow(t *testing.T) {
+	c := analyticsTestCatalog(t)
+	for _, field := range []string{"well.id", "well.ngdu_id", "well.department_id"} {
+		w := analyticsTestWidget()
+		w.Query.Where = []domain.AnalyticsPredicate{{Target: domain.AnalyticsTarget{Kind: "field", ID: field}, Filter: domain.AnalyticsFilter{Op: "in", Values: []domain.AnalyticsScalar{[]byte(`"1"`), []byte(`"1"`)}}}}
+		if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e == nil {
+			t.Fatal("duplicate ID accepted", field)
+		}
+	}
+	for _, value := range []string{"0", "-900", "9223372036854775808"} {
+		d := NewAnalyticsDashboard("e5aeedb4-ce2a-49d7-8f81-bba2dcf2beaa")
+		d.CohortRun = domain.AnalyticsRunRef{Kind: "selected", RunID: value}
+		if e := ValidateDashboard(d, c); e == nil {
+			t.Fatal("invalid run", value)
+		}
+	}
+}
