@@ -418,3 +418,42 @@ type AnalyticsOptionsQuery struct {
 	Search    string
 	Values    []string
 }
+
+// These bindings are trusted application data, never decoded from HTTP requests.
+type AnalyticsContextBinding struct {
+	Actor           string
+	Namespace       string
+	BoardID         string
+	Revision        string
+	ScopeRevision   string
+	CohortVersion   string
+	CatalogRevision string
+}
+type AnalyticsContextClaims struct {
+	Binding   AnalyticsContextBinding
+	Pin       AnalyticsExecutionPin
+	ExpiresAt time.Time
+}
+type AnalyticsCursorBinding struct {
+	Context       AnalyticsContextBinding
+	WidgetID      string
+	ContextDigest string
+	QueryDigest   string
+	ExpiresAt     time.Time
+}
+type AnalyticsListBinding struct {
+	Actor         string
+	Namespace     string
+	ScopeRevision string
+	CohortVersion string
+	ExpiresAt     time.Time
+}
+type AnalyticsOptionsBinding struct {
+	List            AnalyticsListBinding
+	CatalogRevision string
+	RequestDigest   string
+}
+type AnalyticsBoardListResponse struct {
+	Items      []AnalyticsBoardSummary `json:"items"`
+	NextCursor *string                 `json:"next_cursor"`
+}

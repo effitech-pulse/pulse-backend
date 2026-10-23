@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -16,6 +17,8 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
+	AnalyticsBuilderEnabled      bool
+	AnalyticsContextSecret       string
 	CollectionJobMode            string
 	CollectionJobManifest        string
 	CollectionJobManifestSHA256  string
@@ -82,6 +85,7 @@ func envInt(key string, fallback int) (int, error) {
 func Load() (Config, error) {
 	_ = godotenv.Load(".env")
 	c := Config{
+		AnalyticsContextSecret:       env("ANALYTICS_CONTEXT_SECRET", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),
 		CollectionJobManifest:        env("COLLECTION_JOB_MANIFEST", ""),
 		CollectionJobManifestSHA256:  env("COLLECTION_JOB_MANIFEST_SHA256", ""),
@@ -118,6 +122,17 @@ func Load() (Config, error) {
 		MetabaseSecret:           env("METABASE_EMBED_SECRET", ""),
 	}
 
+	var analyticsErr error
+	c.AnalyticsBuilderEnabled, analyticsErr = strconv.ParseBool(env("ANALYTICS_BUILDER_ENABLED", "false"))
+	if analyticsErr != nil {
+		return c, fmt.Errorf("ANALYTICS_BUILDER_ENABLED must be boolean")
+	}
+	if c.AnalyticsBuilderEnabled {
+		secret, err := base64.StdEncoding.DecodeString(c.AnalyticsContextSecret)
+		if err != nil || len(secret) < 32 {
+			return c, fmt.Errorf("ANALYTICS_CONTEXT_SECRET must contain base64 of at least 32 bytes")
+		}
+	}
 	if err := validateCollectionJobConfig(c); err != nil {
 		return c, err
 	}

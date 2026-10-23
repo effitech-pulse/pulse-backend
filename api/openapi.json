@@ -5766,8 +5766,1240 @@
           }
         }
       }
+    },
+    "/api/v1/analytics/capabilities": {
+      "get": {
+        "summary": "Pulse dashboard builder: get /capabilities",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsCapabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/catalog": {
+      "get": {
+        "summary": "Pulse dashboard builder: get /catalog",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/catalog/options": {
+      "post": {
+        "summary": "Pulse dashboard builder: post /catalog/options",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsOptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsOptionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards": {
+      "get": {
+        "summary": "Pulse dashboard builder: get /boards",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsBoardListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Pulse dashboard builder: post /boards",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsMutationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsCreateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards/{board_id}": {
+      "get": {
+        "summary": "Pulse dashboard builder: get /boards/{board_id}",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsBoardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "Pulse dashboard builder: put /boards/{board_id}",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsMutationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsUpdateRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Pulse dashboard builder: delete /boards/{board_id}",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsMutationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsDeleteRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/queries/preview": {
+      "post": {
+        "summary": "Pulse dashboard builder: post /queries/preview",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsQueryResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsPreviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards/{board_id}/widgets/{widget_id}/query": {
+      "post": {
+        "summary": "Pulse dashboard builder: post /boards/{board_id}/widgets/{widget_id}/query",
+        "tags": [
+          "Analytics builder"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsQueryResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or scope_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "revision_conflict, idempotency_conflict, catalog_changed or context_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid definition or bounded input/output exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Capacity exceeded; Retry-After: 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Query timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "widget_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One strict JSON document, at most 256 KiB. Identity/owner/policy are server supplied.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderAnalyticsSavedQueryRequest"
+              }
+            }
+          }
+        }
+      }
     }
-  },
+},
   "components": {
     "schemas": {
       "AlertStatusUpdate": {
@@ -9948,8 +11180,1695 @@
           "message",
           "detail"
         ]
+      },
+      "BuilderAnalyticsAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "can_create": {
+            "type": "boolean"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_preview": {
+            "type": "boolean"
+          },
+          "can_query": {
+            "type": "boolean"
+          },
+          "can_read": {
+            "type": "boolean"
+          },
+          "disabled_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "scope_revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "namespace",
+          "scope_revision",
+          "can_create",
+          "can_read",
+          "can_edit",
+          "can_delete",
+          "can_preview",
+          "can_query",
+          "disabled_reasons"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/BuilderDashboardDefinition"
+          },
+          "id": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "namespace",
+          "definition",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsBoardListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsBoardSummary"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsBoardResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/BuilderAnalyticsBoard"
+          },
+          "execution_context": {
+            "$ref": "#/components/schemas/BuilderAnalyticsExecutionContext"
+          }
+        },
+        "required": [
+          "board",
+          "execution_context"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsBoardSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "widget_count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "updated_at",
+          "revision",
+          "widget_count"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsCapabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "can_create": {
+            "type": "boolean"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_preview": {
+            "type": "boolean"
+          },
+          "can_query": {
+            "type": "boolean"
+          },
+          "can_read": {
+            "type": "boolean"
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsDataset"
+            },
+            "type": "array"
+          },
+          "disabled_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BuilderAnalyticsLimits"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "scope_revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "namespace",
+          "scope_revision",
+          "can_create",
+          "can_read",
+          "can_edit",
+          "can_delete",
+          "can_preview",
+          "can_query",
+          "disabled_reasons",
+          "datasets",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_revision": {
+            "type": "string"
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsDataset"
+            },
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BuilderAnalyticsLimits"
+          }
+        },
+        "required": [
+          "catalog_revision",
+          "datasets",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "max_channels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_channels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "single_well": {
+            "type": "boolean"
+          },
+          "time_field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "max_days",
+          "single_well",
+          "min_channels",
+          "max_channels",
+          "time_field"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/BuilderDashboardDefinition"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "definition"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsDataset": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsField"
+            },
+            "type": "array"
+          },
+          "grain": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mandatory_constraints": {
+            "$ref": "#/components/schemas/BuilderAnalyticsConstraints"
+          },
+          "read_profiles": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsReadProfile"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "grain",
+          "availability",
+          "reason",
+          "fields",
+          "read_profiles",
+          "mandatory_constraints"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsDimension": {
+        "additionalProperties": false,
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "field_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_id"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsExecutionContext": {
+        "additionalProperties": false,
+        "properties": {
+          "cohort_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cohort_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "definition_revision": {
+            "type": "string"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scope_revision": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "evaluated_at",
+          "expires_at",
+          "cohort_run_id",
+          "cohort_as_of",
+          "definition_revision",
+          "scope_revision"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsField": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_aggregations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filter_ops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "groupable": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_set": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sortable": {
+            "type": "boolean"
+          },
+          "time_semantics": {
+            "type": "string"
+          },
+          "type": [
+            {
+              "type": "string"
+            },
+            "null"
+          ],
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "unit",
+          "nullable",
+          "role",
+          "allowed_aggregations",
+          "filter_ops",
+          "groupable",
+          "sortable",
+          "time_semantics",
+          "is_set"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "in",
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "between",
+              "prefix",
+              "is_null",
+              "is_not_null",
+              "range"
+            ]
+          },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuilderAnalyticsTimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsGridItem": {
+        "additionalProperties": false,
+        "properties": {
+          "h": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "w": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "widget_id": {
+            "type": "string"
+          },
+          "x": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "widget_id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsHistogram": {
+        "additionalProperties": false,
+        "properties": {
+          "bin_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "field_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_id",
+          "bin_count"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsInteraction": {
+        "additionalProperties": false,
+        "properties": {
+          "can_filter": {
+            "type": "boolean"
+          },
+          "can_sort": {
+            "type": "boolean"
+          },
+          "default_filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuilderAnalyticsFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "$ref": "#/components/schemas/BuilderAnalyticsTarget"
+          }
+        },
+        "required": [
+          "target",
+          "can_filter",
+          "can_sort"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsLayouts": {
+        "additionalProperties": false,
+        "properties": {
+          "lg": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsGridItem"
+            },
+            "type": "array"
+          },
+          "md": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsGridItem"
+            },
+            "type": "array"
+          },
+          "sm": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsGridItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lg",
+          "md",
+          "sm"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_concurrency": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "archive_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "archive_timeout": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "board_page_default": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "board_page_max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "boards": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "candidate_rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "categories": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "columns": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "definition_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dimensions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "groups": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "histogram_default": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "histogram_max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "histogram_min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "in_values": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "input_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "line_points": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lock_timeout": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "metrics": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "output_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page_default": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page_max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pg_timeout": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "predicates": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "preview_debounce_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "process_concurrency": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "query_timeout": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "retry_after": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sorts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "widgets": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "boards",
+          "widgets",
+          "title",
+          "description",
+          "definition_bytes",
+          "columns",
+          "dimensions",
+          "metrics",
+          "predicates",
+          "in_values",
+          "sorts",
+          "candidate_rows",
+          "input_bytes",
+          "archive_bytes",
+          "output_bytes",
+          "page_default",
+          "page_max",
+          "board_page_default",
+          "board_page_max",
+          "line_points",
+          "groups",
+          "categories",
+          "histogram_min",
+          "histogram_max",
+          "histogram_default",
+          "query_timeout",
+          "pg_timeout",
+          "archive_timeout",
+          "lock_timeout",
+          "actor_concurrency",
+          "process_concurrency",
+          "retry_after",
+          "preview_debounce_ms"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsMetric": {
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "op"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsMutationReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "board_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_id",
+          "revision",
+          "created_at",
+          "updated_at",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsOption": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsOptionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "dataset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "field_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsOptionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_revision": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsOption"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "items",
+          "next_cursor",
+          "scope_revision",
+          "catalog_revision"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsPredicate": {
+        "additionalProperties": false,
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/BuilderAnalyticsFilter"
+          },
+          "target": {
+            "$ref": "#/components/schemas/BuilderAnalyticsTarget"
+          }
+        },
+        "required": [
+          "target",
+          "filter"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cohort_run": {
+            "$ref": "#/components/schemas/BuilderAnalyticsRunRef"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "widget": {
+            "$ref": "#/components/schemas/BuilderWidgetDefinition"
+          }
+        },
+        "required": [
+          "widget",
+          "timezone",
+          "cohort_run"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsQualityCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "absent_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "marker_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "null_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valid_count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "valid_count",
+          "null_count",
+          "absent_count",
+          "marker_count"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsQueryDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dataset_id": {
+            "type": "string",
+            "enum": [
+              "wells",
+              "incidents",
+              "manual_checks",
+              "cohort_outcomes",
+              "telemetry"
+            ]
+          },
+          "group_by": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsDimension"
+            },
+            "type": "array"
+          },
+          "having": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsPredicate"
+            },
+            "type": "array"
+          },
+          "histogram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuilderAnalyticsHistogram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsMetric"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "rows",
+              "aggregate",
+              "histogram"
+            ]
+          },
+          "read_profile": {
+            "type": "string"
+          },
+          "where": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsPredicate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "mode",
+          "columns",
+          "group_by",
+          "metrics",
+          "where",
+          "having"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsQueryMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "absent_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "aggregation_basis": {
+            "type": "string"
+          },
+          "catalog_revision": {
+            "type": "string"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsQualityCounts"
+            },
+            "type": "array"
+          },
+          "cohort_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cohort_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completeness": {
+            "type": "string"
+          },
+          "dataset_id": {
+            "type": "string"
+          },
+          "definition_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "input_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "input_resolution": {
+            "type": "string"
+          },
+          "lineage": {
+            "type": "string"
+          },
+          "marker_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "metadata_temporal_semantics": {
+            "type": "string"
+          },
+          "null_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "read_profile": {
+            "type": "string"
+          },
+          "scope_revision": {
+            "type": "string"
+          },
+          "source_version": {
+            "type": "string"
+          },
+          "valid_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "dataset_id",
+          "read_profile",
+          "catalog_revision",
+          "definition_revision",
+          "scope_revision",
+          "source_version",
+          "input_resolution",
+          "aggregation_basis",
+          "lineage",
+          "input_count",
+          "valid_count",
+          "null_count",
+          "absent_count",
+          "marker_count",
+          "completeness",
+          "warnings",
+          "cohort_run_id",
+          "cohort_as_of",
+          "metadata_temporal_semantics",
+          "channels"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsQueryResult": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsResultColumn"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BuilderAnalyticsQueryMeta"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "next_cursor",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsReadProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregation_basis": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input_resolution": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lineage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "input_resolution",
+          "aggregation_basis",
+          "lineage",
+          "availability"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsResultColumn": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "semantic_role": {
+            "type": "string"
+          },
+          "type": [
+            {
+              "type": "string"
+            },
+            "null"
+          ],
+          "unit": {
+            "type": "string"
+          },
+          "wire_encoding": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "unit",
+          "nullable",
+          "semantic_role",
+          "wire_encoding"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsRunRef": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "latest",
+              "selected"
+            ]
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsRuntimeFilter"
+            },
+            "type": "array"
+          },
+          "sorts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BuilderAnalyticsSort"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "filters"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsRuntimeFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuilderAnalyticsFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "$ref": "#/components/schemas/BuilderAnalyticsTarget"
+          }
+        },
+        "required": [
+          "target",
+          "filter"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsSavedQueryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "context_token": {
+            "type": "string"
+          },
+          "definition_revision": {
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/BuilderAnalyticsPage"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/BuilderAnalyticsRuntime"
+          }
+        },
+        "required": [
+          "definition_revision",
+          "context_token",
+          "runtime",
+          "page"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsSort": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "target": {
+            "$ref": "#/components/schemas/BuilderAnalyticsTarget"
+          }
+        },
+        "required": [
+          "target",
+          "direction"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "field",
+              "metric"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsTimeRange": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/BuilderDashboardDefinition"
+          },
+          "expected_revision": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "expected_revision",
+          "definition"
+        ],
+        "type": "object"
+      },
+      "BuilderDashboardDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "cohort_run": {
+            "$ref": "#/components/schemas/BuilderAnalyticsRunRef"
+          },
+          "description": {
+            "type": "string"
+          },
+          "layouts": {
+            "$ref": "#/components/schemas/BuilderAnalyticsLayouts"
+          },
+          "schema_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderWidgetDefinition"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "title",
+          "description",
+          "timezone",
+          "cohort_run",
+          "widgets",
+          "layouts"
+        ],
+        "type": "object"
+      },
+      "BuilderWidgetDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "default_sort": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsSort"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "interactions": {
+            "items": {
+              "$ref": "#/components/schemas/BuilderAnalyticsInteraction"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "table",
+              "kpi",
+              "line",
+              "category_bar",
+              "histogram"
+            ]
+          },
+          "query": {
+            "$ref": "#/components/schemas/BuilderAnalyticsQueryDefinition"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "query",
+          "interactions",
+          "default_sort"
+        ],
+        "type": "object"
+      },
+      "BuilderAnalyticsProblem": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        }
       }
-    },
+  },
     "securitySchemes": {
       "PulseSession": {
         "type": "apiKey",

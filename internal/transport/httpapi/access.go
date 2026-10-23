@@ -139,6 +139,14 @@ func (s *Server) personalAuthorization(c *gin.Context) {
 	}
 	relative := strings.TrimPrefix(path, s.Config.Prefix)
 	allowed := false
+	if analyticsBuilderRoute(relative, c.Request.Method) {
+		if relative == "/analytics/capabilities" || p.Role == "technologist" {
+			c.Next()
+			return
+		}
+		deny(domain.NewError(domain.Forbidden, "Недостаточно прав для действия"))
+		return
+	}
 	if c.Request.Method == "GET" {
 		switch relative {
 		case "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":

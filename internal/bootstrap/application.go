@@ -3,6 +3,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"strings"
 
@@ -76,6 +77,21 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		pool.Close()
 		return nil, err
 	}
+	var analyticsTokens service.AnalyticsTokens
+	if c.AnalyticsBuilderEnabled {
+		secret, decodeErr := base64.StdEncoding.DecodeString(c.AnalyticsContextSecret)
+		if decodeErr == nil {
+			analyticsTokens, decodeErr = service.NewAnalyticsTokens(secret)
+		}
+		if decodeErr != nil {
+			_ = client.Close()
+			pool.Close()
+			return nil, decodeErr
+		}
+	}
+	// T5 installs the bounded telemetry executor and trusted schema/profile here.
+	// Until then telemetry is unavailable in the catalog and never falls back.
+	server.AnalyticsBoards = service.NewAnalyticsBoards(postgres.NewAnalyticsBoardStore(pool), postgres.NewAnalyticsQueryStore(pool), service.AnalyticsCatalog{CohortProfile: scope != nil}, service.AnalyticsPolicy{Enabled: c.AnalyticsBuilderEnabled, Legacy: c.AuthMode != "local", Scope: scope}, analyticsTokens)
 	server.Checks = service.NewChecks(store, server.Integrations).WithScope(scope)
 	server.Reviews = service.NewReviews(store).WithCatalog(store).WithScope(scope)
 	server.Presentation = service.NewPresentation(store).WithSource(archive).WithScope(scope)

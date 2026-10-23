@@ -49,6 +49,33 @@ func PrepareAnalyticsMutation(operation, boardID, requestID, expectedRevision st
 		if err = json.Unmarshal(raw, &def); err != nil {
 			return domain.AnalyticsMutation{}, analyticsInvalid("definition JSON")
 		}
+		// Canonical empty optional collections keep JSON arrays stable for typed
+		// clients and idempotency hashing. The caller draft is already deep-copied;
+		// required widgets and LG layout are deliberately not synthesized here.
+		for i := range def.Widgets {
+			w := &def.Widgets[i]
+			if w.Query.Columns == nil {
+				w.Query.Columns = []string{}
+			}
+			if w.Query.GroupBy == nil {
+				w.Query.GroupBy = []domain.AnalyticsDimension{}
+			}
+			if w.Query.Metrics == nil {
+				w.Query.Metrics = []domain.AnalyticsMetric{}
+			}
+			if w.Query.Where == nil {
+				w.Query.Where = []domain.AnalyticsPredicate{}
+			}
+			if w.Query.Having == nil {
+				w.Query.Having = []domain.AnalyticsPredicate{}
+			}
+			if w.Interactions == nil {
+				w.Interactions = []domain.AnalyticsInteraction{}
+			}
+			if w.DefaultSort == nil {
+				w.DefaultSort = []domain.AnalyticsSort{}
+			}
+		}
 		def = NormalizeAnalyticsLayouts(def)
 		if err = ValidateDashboard(def, catalog); err != nil {
 			return domain.AnalyticsMutation{}, err

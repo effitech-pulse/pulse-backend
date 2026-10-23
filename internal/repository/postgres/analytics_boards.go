@@ -46,8 +46,8 @@ func analyticsOwner(a domain.AnalyticsAccess) sq.Eq {
 	return sq.Eq{"namespace": a.Namespace, "owner_account_id": a.OwnerAccountID}
 }
 func analyticsStoreMissing() error { return domain.NewError(domain.Missing, "dashboard_not_found") }
-func analyticsStoreConflict() error {
-	return domain.NewError(domain.Duplicate, "analytics_revision_or_request_conflict")
+func analyticsStoreConflict(code string) error {
+	return domain.NewError(domain.Duplicate, code)
 }
 func analyticsStoreContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, 3*time.Second)
@@ -188,7 +188,7 @@ func (s *AnalyticsBoardStore) Mutate(ctx context.Context, a domain.AnalyticsAcce
 	err = tx.QueryRow(ctx, query, args...).Scan(&oldHash, &oldReceipt)
 	if err == nil {
 		if !bytes.Equal(hash[:], oldHash) {
-			return receipt, analyticsStoreConflict()
+			return receipt, analyticsStoreConflict("analytics_idempotency_conflict")
 		}
 		if err = json.Unmarshal(oldReceipt, &receipt); err != nil {
 			return receipt, err
@@ -223,7 +223,7 @@ func (s *AnalyticsBoardStore) Mutate(ctx context.Context, a domain.AnalyticsAcce
 			return receipt, err
 		}
 		if b.Revision != m.ExpectedRevision {
-			return receipt, analyticsStoreConflict()
+			return receipt, analyticsStoreConflict("analytics_revision_conflict")
 		}
 		q := sqlBuilder.Update("analytics_board").Set("revision", sq.Expr("revision+1")).Set("updated_at", sq.Expr("clock_timestamp()")).Where(sq.Eq{"id": b.ID})
 		if m.Operation == "delete" {
