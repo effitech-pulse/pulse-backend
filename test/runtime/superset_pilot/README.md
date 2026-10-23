@@ -73,11 +73,18 @@ identity с method, полным исходным path/query и временем
 до native auth/CSRF проверяет proof на каждом запросе, завершает старую Flask
 identity и привязывает текущий Pulse account. Прямой8097 без proof отвергается.
 Native CSRF, SameSite=Strict, HttpOnly и same-origin iframe сохраняются.
+При смене аккаунта либо authority hash (включая scope и IDs) hook очищает всю
+native Flask session: прежний CSRF token инвалидируется. Первая mutation после
+смены authority получает409 и требует reload Analytics; GET выдаёт новый token.
 
 RLS hook выдаёт native-compatible `{id,group_key,clause}` на каждый запрос:
 `well_id IN (validated IDs)` либо `1=0`. group_key содержит hash полного текущего
-principal и разрешённых IDs; shared mutable RLS roles не используются. Async
-queries выключены. Все HTTP private responses no-store; query/data caches
+principal и разрешённых IDs; shared mutable RLS roles не используются. Поддерживаемый `SQL_QUERY_MUTATOR` проверяет AST каждого final SQL, включая
+chart/filter/export: PostgreSQL функции исполнения вложенного SQL/XML, а также
+штатный upstream denylist запрещены, включая quoted/schema-qualified calls.
+`init-data.sql` дополнительно отзывает PUBLIC EXECUTE у XML SQL helpers только
+в отдельной BI БД. Это предотвращает обход outer RLS через query_to_xml и аналоги.
+Async queries выключены. Все HTTP private responses no-store; query/data caches
 выключены. Только native ephemeral Explore/filter form state живёт до300с в
 SimpleCache, query results/identity там не сохраняются.
 
@@ -94,7 +101,9 @@ SimpleCache, query results/identity там не сохраняются.
 
 Полные default/dark themes наследуют upstream tokens и дополняются `themes.json`.
 Roboto400/500/700 latin+cyrillic поставляется локально с лицензией SIL Open Font License1.1;
-stylesheet добавляется в HTML head, а не в HTTPS-only token fontUrls. Native
+Русский language pack собирается при image build из исходного PO pinned версии
+в backend MO и frontend JED1.x JSON; перевод не загружается с внешней сети.
+Stylesheet добавляется в HTML head, а не в HTTPS-only token fontUrls. Native
 navigation остаётся доступной внутри iframe, чтобы не потерять editor controls.
 Синхронизацию выбранной темы с Pulse выполняет frontend adapter; reload dirty
 редактора требует подтверждения пользователя в интерфейсе.
@@ -103,6 +112,8 @@ navigation остаётся доступной внутри iframe, чтобы �
 
 ```sh
 python3 -m unittest discover -s test/runtime/superset_pilot -p 'test_*.py'
+# В pinned image запускаются также native Flask-WTF/sqlglot регрессии:
+docker exec pulse-ana02-superset /app/.venv/bin/python -m unittest discover -s /app/pilot -p 'test_*.py'
 python3 -m compileall -q test/runtime/superset_pilot
 bash -n test/runtime/superset_pilot/run.sh
 ```

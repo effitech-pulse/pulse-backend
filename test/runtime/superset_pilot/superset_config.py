@@ -11,6 +11,7 @@ from superset.config import THEME_DEFAULT as UPSTREAM_THEME
 from superset.config import TALISMAN_CONFIG as UPSTREAM_TALISMAN
 
 from pulse_security import PulseSecurityManager, configure_app
+from sql_policy import validate_sql
 
 SECRET_KEY = os.environ["SUPERSET_SECRET_KEY"]
 SQLALCHEMY_DATABASE_URI = os.environ["SUPERSET_DATABASE_URI"]
@@ -18,6 +19,7 @@ AUTH_TYPE = AUTH_REMOTE_USER
 AUTH_USER_REGISTRATION = False
 CUSTOM_SECURITY_MANAGER = PulseSecurityManager
 FLASK_APP_MUTATOR = configure_app
+SQL_QUERY_MUTATOR = validate_sql
 ENABLE_PROXY_FIX = True
 PROXY_FIX_CONFIG = {"x_for": 0, "x_proto": 1, "x_host": 1, "x_port": 0, "x_prefix": 0}
 SESSION_COOKIE_NAME = "pulse_bi_session"
@@ -28,7 +30,7 @@ SESSION_COOKIE_SECURE = False  # loopback HTTP only
 WTF_CSRF_ENABLED = True
 PREVENT_UNSAFE_DB_CONNECTIONS = False  # explicitly isolated synthetic PostgreSQL
 APP_NAME = "Пульс · Аналитика"
-APP_ICON = "/bi/pulse-assets/pulse-mark.svg"
+APP_ICON = "/pulse-assets/pulse-mark.svg"
 LANGUAGES = {"ru": {"flag": "ru", "name": "Русский"}}
 BABEL_DEFAULT_LOCALE = "ru"
 FEATURE_FLAGS = {

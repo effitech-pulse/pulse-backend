@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, abort, g, request, send_from_directory
+from flask import Flask, abort, g, request, send_from_directory, session
 from flask_login import login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from superset import db
@@ -13,6 +13,7 @@ from superset.security import SupersetSecurityManager
 
 from gateway import AccessDenied, verify_identity
 from policy import ScopeFilter, scope_filter
+from session_binding import bind_authority
 
 CURATED = {"telemetry_hourly", "incidents_aggregate"}
 
@@ -44,12 +45,16 @@ def configure_app(app: Flask) -> None:
                 path += "?" + request.query_string.decode("ascii")
             identity = verify_identity(request.headers.get("X-Pulse-Proof", ""),
                                        request.method, path, os.environ["PULSE_BI_GATEWAY_SECRET"])
-            scope_filter(identity)
+            fingerprint = scope_filter(identity).group_key
         except (AccessDenied, UnicodeError):
             logout_user()
+            session.clear()
             abort(403, description="Pulse session required")
         # Native cookies are never an authority. Rebind even when cached g.user
         # points at another Pulse account in this same browser cookie jar.
+        if not bind_authority(session, fingerprint, request.method):
+            logout_user()
+            abort(409, description="Pulse account or scope changed; reload Analytics")
         from superset import security_manager
         manager = security_manager
         username = "pulse:" + str(identity["account_id"])
