@@ -388,3 +388,13 @@ type AnalyticsBoardResponse struct {
 	Board            AnalyticsBoard            `json:"board"`
 	ExecutionContext AnalyticsExecutionContext `json:"execution_context"`
 }
+
+// AnalyticsMutation is an internal prepared write, never an HTTP body. Identity
+// and ownership are supplied separately through server AnalyticsAccess.
+type AnalyticsMutation struct {
+	Operation        string
+	BoardID          string
+	RequestID        string
+	ExpectedRevision string
+	Definition       *DashboardDefinition
+}

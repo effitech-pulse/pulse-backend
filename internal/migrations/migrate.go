@@ -54,8 +54,11 @@ var cohortJobsSchema string
 //go:embed collection_jobs.sql
 var collectionJobsSchema string
 
+//go:embed analytics_boards.sql
+var analyticsBoardsSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 15
+const CurrentVersion = 16
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -141,6 +144,9 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	if _, err = tx.Exec(ctx, collectionJobsSchema); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, analyticsBoardsSchema); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
