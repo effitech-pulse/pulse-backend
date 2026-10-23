@@ -17,6 +17,8 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
+	AnalyticsTelemetrySchemaPath string
+	AnalyticsArchiveProfile      string
 	AnalyticsBuilderEnabled      bool
 	AnalyticsContextSecret       string
 	CollectionJobMode            string
@@ -85,6 +87,8 @@ func envInt(key string, fallback int) (int, error) {
 func Load() (Config, error) {
 	_ = godotenv.Load(".env")
 	c := Config{
+		AnalyticsTelemetrySchemaPath: env("ANALYTICS_TELEMETRY_SCHEMA_PATH", ""),
+		AnalyticsArchiveProfile:      env("ANALYTICS_ARCHIVE_PROFILE", ""),
 		AnalyticsContextSecret:       env("ANALYTICS_CONTEXT_SECRET", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),
 		CollectionJobManifest:        env("COLLECTION_JOB_MANIFEST", ""),

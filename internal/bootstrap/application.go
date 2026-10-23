@@ -4,6 +4,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/parameterfile"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/telemetry"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 	"github.com/effitech-pulse/pulse-backend/internal/transport/httpapi"
@@ -89,9 +91,30 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			return nil, decodeErr
 		}
 	}
-	// T5 installs the bounded telemetry executor and trusted schema/profile here.
-	// Until then telemetry is unavailable in the catalog and never falls back.
-	server.AnalyticsBoards = service.NewAnalyticsBoards(postgres.NewAnalyticsBoardStore(pool), postgres.NewAnalyticsQueryStore(pool), service.AnalyticsCatalog{CohortProfile: scope != nil}, service.AnalyticsPolicy{Enabled: c.AnalyticsBuilderEnabled, Legacy: c.AuthMode != "local", Scope: scope}, analyticsTokens)
+
+	analyticsCatalog := service.AnalyticsCatalog{CohortProfile: scope != nil}
+	var telemetryExecutor service.AnalyticsExecutor
+	analyticsArchive := telemetry.AnalyticsArchive{BaseURL: archive.BaseURL, AllowedHosts: archive.AllowedHosts, Profile: c.AnalyticsArchiveProfile}
+	// Optional schema/profile fail closed only for telemetry; other datasets stay available.
+	if c.AnalyticsBuilderEnabled && c.AnalyticsTelemetrySchemaPath != "" {
+		schema, loadErr := (parameterfile.TelemetrySchemaReader{Path: c.AnalyticsTelemetrySchemaPath}).Load(ctx)
+		if loadErr == nil {
+			analyticsCatalog.Schema = &schema
+			analyticsCatalog.ReadProfiles = []domain.AnalyticsReadProfile{{ID: "local_stored", InputResolution: "sample"}}
+			analyticsCatalog.SourceVersion = "schema:" + schema.SHA256 + ";" + analyticsArchive.SourceVersion()
+			var archiveReader postgres.AnalyticsArchiveReader
+			if analyticsArchive.Available() {
+				archiveReader = analyticsArchive
+				analyticsCatalog.ArchiveManifest = analyticsArchive.Profile
+				analyticsCatalog.ReadProfiles = append(analyticsCatalog.ReadProfiles, domain.AnalyticsReadProfile{ID: "archive_overlay", InputResolution: "hour"})
+			}
+			telemetryExecutor = service.NewAnalyticsTelemetry(postgres.NewAnalyticsTelemetryReader(pool, archiveReader)).WithSchema(schema)
+		} else {
+			slog.WarnContext(ctx, "analytics telemetry schema unavailable", slog.String("reason", "telemetry_schema_unavailable"))
+		}
+	}
+	server.AnalyticsBoards = service.NewAnalyticsBoards(postgres.NewAnalyticsBoardStore(pool), postgres.NewAnalyticsQueryStore(pool), analyticsCatalog, service.AnalyticsPolicy{Enabled: c.AnalyticsBuilderEnabled, Legacy: c.AuthMode != "local", Scope: scope}, analyticsTokens).WithTelemetry(telemetryExecutor)
+
 	server.Checks = service.NewChecks(store, server.Integrations).WithScope(scope)
 	server.Reviews = service.NewReviews(store).WithCatalog(store).WithScope(scope)
 	server.Presentation = service.NewPresentation(store).WithSource(archive).WithScope(scope)

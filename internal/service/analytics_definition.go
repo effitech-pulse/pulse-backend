@@ -355,6 +355,7 @@ func ValidateRuntime(w domain.WidgetDefinition, r domain.AnalyticsRuntime, c dom
 		}
 		sorts = slices.Clone(*r.Sorts)
 	}
+	var telemetryChannels []string
 	if ds.ID == "telemetry" {
 		profile := false
 		resolution := ""
@@ -391,9 +392,21 @@ func ValidateRuntime(w domain.WidgetDefinition, r domain.AnalyticsRuntime, c dom
 				channels[in.Target.ID] = true
 			}
 		}
+
+		if q.ReadProfile == "archive_overlay" {
+			for id := range channels {
+				if !slices.Contains(domain.AnalyticsArchiveChannels(), strings.TrimPrefix(id, "channel:")) {
+					return fail("archive channel unavailable")
+				}
+			}
+		}
 		if len(channels) < 1 || len(channels) > 8 {
 			return fail("channel limit")
 		}
+		for id := range channels {
+			telemetryChannels = append(telemetryChannels, strings.TrimPrefix(id, "channel:"))
+		}
+		slices.Sort(telemetryChannels)
 		wells, windows := 0, 0
 		for _, p := range w.Query.Where {
 			if p.Target.ID == "well.id" {
@@ -455,7 +468,7 @@ func ValidateRuntime(w domain.WidgetDefinition, r domain.AnalyticsRuntime, c dom
 	if q.Mode == "histogram" {
 		grain = []string{"bin_lower"}
 	}
-	return domain.AnalyticsPlan{Query: q, Kind: w.Kind, Sorts: sorts, Grain: grain}, nil
+	return domain.AnalyticsPlan{Query: q, Kind: w.Kind, Sorts: sorts, Grain: grain, TelemetryChannels: telemetryChannels}, nil
 }
 func analyticsValidateFilter(f domain.AnalyticsField, filter domain.AnalyticsFilter, dataset string) error {
 	if !slices.Contains(f.FilterOps, filter.Op) {

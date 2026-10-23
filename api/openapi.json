@@ -6999,7 +6999,7 @@
         }
       }
     }
-},
+  },
   "components": {
     "schemas": {
       "AlertStatusUpdate": {
@@ -11645,14 +11645,14 @@
           "time_semantics": {
             "type": "string"
           },
-          "type": [
-            {
-              "type": "string"
-            },
-            "null"
-          ],
           "unit": {
             "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12322,7 +12322,11 @@
             ]
           },
           "read_profile": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "local_stored",
+              "archive_overlay"
+            ]
           },
           "where": {
             "items": {
@@ -12340,7 +12344,8 @@
           "where",
           "having"
         ],
-        "type": "object"
+        "type": "object",
+        "description": "Telemetry requires one fixed well.id eq decimal-string Pulse ID and one fixed telemetry.timestamp range in where; 1–8 distinct supported channel refs including hidden interactions. Bounds ≤31 days. Runtime filters only intersect these bounds. local_stored uses complete scoped PostgreSQL input; archive_overlay additionally requires the operator-attested hourly source profile. Incomplete sources never produce partial aggregates."
       },
       "BuilderAnalyticsQueryMeta": {
         "additionalProperties": false,
@@ -12466,7 +12471,8 @@
           "metadata_temporal_semantics",
           "channels"
         ],
-        "type": "object"
+        "type": "object",
+        "description": "Telemetry completeness means a complete bounded logical sample input, not raw physical event coverage. Null, absent and marker counts are distinct. hourly_last_samples/mixed_samples aggregates describe available samples. Profile/schema/endpoint digest is reflected in source_version; no external identifiers or URLs are exposed."
       },
       "BuilderAnalyticsQueryResult": {
         "additionalProperties": false,
@@ -12551,7 +12557,8 @@
           "lineage",
           "availability"
         ],
-        "type": "object"
+        "type": "object",
+        "description": "local_stored: available stored samples, lineage unknown. archive_overlay: hourly right-edge last-event samples without forward fill; local Pulse > legacy local > archive whole-point override. Archive profile is default-off and requires the reviewed operator attestation; remote health/resolution alone is insufficient."
       },
       "BuilderAnalyticsResultColumn": {
         "additionalProperties": false,
@@ -12565,17 +12572,17 @@
           "semantic_role": {
             "type": "string"
           },
-          "type": [
-            {
-              "type": "string"
-            },
-            "null"
-          ],
           "unit": {
             "type": "string"
           },
           "wire_encoding": {
             "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12868,7 +12875,7 @@
           }
         }
       }
-  },
+    },
     "securitySchemes": {
       "PulseSession": {
         "type": "apiKey",

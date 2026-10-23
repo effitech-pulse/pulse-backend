@@ -28,3 +28,14 @@ func TestAnalyticsBuilderRequiresDedicatedSigningSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+func TestAnalyticsTelemetrySettingsAreOptional(t *testing.T) {
+	t.Setenv("APP_SCOPE", "research")
+	t.Setenv("AUTH_MODE", "legacy")
+	t.Setenv("ANALYTICS_BUILDER_ENABLED", "false")
+	t.Setenv("ANALYTICS_TELEMETRY_SCHEMA_PATH", "/installed/schema.json")
+	t.Setenv("ANALYTICS_ARCHIVE_PROFILE", "unknown-safe-disabled")
+	c, e := Load()
+	if e != nil || c.AnalyticsTelemetrySchemaPath != "/installed/schema.json" || c.AnalyticsArchiveProfile != "unknown-safe-disabled" {
+		t.Fatal(c.AnalyticsTelemetrySchemaPath, c.AnalyticsArchiveProfile, e)
+	}
+}

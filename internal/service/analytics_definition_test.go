@@ -253,3 +253,21 @@ func TestAnalyticsIdentityListsRejectDuplicatesAndRunOverflow(t *testing.T) {
 		}
 	}
 }
+func TestAnalyticsArchiveProfileRejectsLocalOnlyHiddenChannels(t *testing.T) {
+	schema, _, _, _, _ := atFixture()
+	c, e := (AnalyticsCatalog{Schema: &schema, ArchiveManifest: domain.AnalyticsArchiveManifest, ReadProfiles: []domain.AnalyticsReadProfile{{ID: "archive_overlay", InputResolution: "hour"}}}).Build(context.Background(), domain.AnalyticsAccess{Enabled: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	w := analyticsTelemetryWidget()
+	w.Query.ReadProfile = "archive_overlay"
+	w.Query.Columns = []string{"channel:F_out"}
+	w.Interactions = []domain.AnalyticsInteraction{{Target: domain.AnalyticsTarget{Kind: "field", ID: "channel:energy_Input_energy_reactive_total_a"}, CanFilter: true}}
+	if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e == nil {
+		t.Fatal("unsupported hidden archive channel accepted")
+	}
+	w.Interactions = nil
+	if _, e := ValidateRuntime(w, domain.AnalyticsRuntime{}, c); e != nil {
+		t.Fatal(e)
+	}
+}

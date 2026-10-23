@@ -17,9 +17,11 @@ import (
 
 // AnalyticsCatalog accepts a trusted installed schema and explicitly supported server profiles.
 type AnalyticsCatalog struct {
-	Schema        *domain.TelemetrySchemaSnapshot
-	ReadProfiles  []domain.AnalyticsReadProfile
-	CohortProfile bool
+	ArchiveManifest string
+	SourceVersion   string
+	Schema          *domain.TelemetrySchemaSnapshot
+	ReadProfiles    []domain.AnalyticsReadProfile
+	CohortProfile   bool
 }
 
 func AnalyticsDefaultLimits() domain.AnalyticsLimits {
@@ -99,7 +101,7 @@ func (a AnalyticsCatalog) Build(ctx context.Context, access domain.AnalyticsAcce
 	}
 	add(4, "telemetry.timestamp", "Время отсчёта", "timestamp", false)
 	add(4, "telemetry.quality", "Качество", "enum", true)
-	valid := a.Schema != nil && len(a.Schema.SHA256) == 64 && len(a.Schema.Channels) > 0
+	valid := a.Schema != nil && analyticsSchemaDigestValid(a.Schema.SHA256) && len(a.Schema.Channels) > 0
 	seen := map[string]bool{}
 	if valid {
 		for _, ch := range a.Schema.Channels {
@@ -124,7 +126,7 @@ func (a AnalyticsCatalog) Build(ctx context.Context, access domain.AnalyticsAcce
 			if p.ID == "local_stored" && slices.Contains([]string{"sample", "second", "minute", "hour", "day", "week", "month"}, p.InputResolution) {
 				ds[4].ReadProfiles = append(ds[4].ReadProfiles, domain.AnalyticsReadProfile{ID: p.ID, Label: "Накопленные измерения Pulse", InputResolution: p.InputResolution, AggregationBasis: "available_samples", Lineage: "unknown", Availability: "unknown"})
 			}
-			if p.ID == "archive_overlay" && p.InputResolution == "hour" {
+			if p.ID == "archive_overlay" && p.InputResolution == "hour" && a.ArchiveManifest == domain.AnalyticsArchiveManifest {
 				ds[4].ReadProfiles = append(ds[4].ReadProfiles, domain.AnalyticsReadProfile{ID: p.ID, Label: "Архивные часовые отсчёты", InputResolution: "hour", AggregationBasis: "mixed_samples", Lineage: "mixed_or_unknown", Availability: "unknown"})
 			}
 		}
@@ -144,7 +146,8 @@ func (a AnalyticsCatalog) Build(ctx context.Context, access domain.AnalyticsAcce
 		Datasets []domain.AnalyticsDataset
 		Limits   domain.AnalyticsLimits
 		Schema   string
-	}{ds, c.Limits, schema})
+		Source   string
+	}{ds, c.Limits, schema, a.SourceVersion})
 	sum := sha256.Sum256(raw)
 	c.Revision = hex.EncodeToString(sum[:])
 	return c, nil
@@ -212,4 +215,15 @@ func ValidateAnalyticsOptions(req domain.AnalyticsOptionRequest, catalog domain.
 		}
 	}
 	return req, analyticsInvalid("options dataset unavailable")
+}
+
+// analyticsSchemaDigestValid принимает authoritative FileSHA256 и прежние
+// trusted snapshots с bare hex, не предполагая формат по одной длине.
+func analyticsSchemaDigestValid(value string) bool {
+	value = strings.TrimPrefix(value, "sha256:")
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }

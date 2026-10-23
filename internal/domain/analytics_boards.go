@@ -104,11 +104,13 @@ type AnalyticsRuntime struct {
 
 // AnalyticsPlan contains validated identifiers only. Scope is applied by the server adapter.
 type AnalyticsPlan struct {
-	Kind     string
-	Timezone string
-	Query    AnalyticsQueryDefinition
-	Sorts    []AnalyticsSort
-	Grain    []string
+	// TelemetryChannels retains all trusted canonical refs, including inactive interactions.
+	TelemetryChannels []string
+	Kind              string
+	Timezone          string
+	Query             AnalyticsQueryDefinition
+	Sorts             []AnalyticsSort
+	Grain             []string
 }
 type AnalyticsField struct {
 	ID                  string   `json:"id"`

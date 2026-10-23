@@ -118,3 +118,20 @@ func TestAnalyticsOptionsSignedStructureIDs(t *testing.T) {
 		}
 	}
 }
+func TestAnalyticsTelemetryCatalogFailsClosed(t *testing.T) {
+	schema, _, _, _, _ := atFixture()
+	access := domain.AnalyticsAccess{Enabled: true}
+	for _, pin := range []string{"", "unknown"} {
+		catalog, e := (AnalyticsCatalog{Schema: &schema, ArchiveManifest: pin, ReadProfiles: []domain.AnalyticsReadProfile{{ID: "local_stored", InputResolution: "sample"}, {ID: "archive_overlay", InputResolution: "hour"}}}).Build(context.Background(), access)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, ds := range catalog.Datasets {
+			if ds.ID == "telemetry" {
+				if ds.Availability != "available" || len(ds.ReadProfiles) != 1 || ds.ReadProfiles[0].ID != "local_stored" {
+					t.Fatalf("unverified %s archive exposed: %+v", pin, ds)
+				}
+			}
+		}
+	}
+}
