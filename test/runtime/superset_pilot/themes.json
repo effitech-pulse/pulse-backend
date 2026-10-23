@@ -1,0 +1,73 @@
+{
+  "THEME_DEFAULT": {
+    "algorithm": "default",
+    "token": {
+      "colorPrimary": "#2f6fed",
+      "colorInfo": "#2f6fed",
+      "colorLink": "#2f6fed",
+      "colorText": "#1d2b3a",
+      "colorTextSecondary": "#657487",
+      "colorBgLayout": "#f3f5f7",
+      "colorBgContainer": "#ffffff",
+      "colorBgElevated": "#ffffff",
+      "colorBorder": "#dce3ea",
+      "colorBorderSecondary": "#dce3ea",
+      "controlItemBgActive": "#edf3ff",
+      "colorError": "#b73437",
+      "colorWarning": "#986714",
+      "colorSuccess": "#22734d",
+      "colorTextLightSolid": "#ffffff",
+      "borderRadius": 4,
+      "fontFamily": "Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
+      "fontSize": 14,
+      "fontWeightStrong": 500,
+      "lineHeight": 1.4285714285714286,
+      "controlHeight": 40,
+      "fontUrls": []
+    },
+    "components": {
+      "Input": {
+        "controlHeight": 44
+      },
+      "Select": {
+        "controlHeight": 44
+      }
+    }
+  },
+  "THEME_DARK": {
+    "algorithm": "dark",
+    "token": {
+      "colorPrimary": "#2f6fed",
+      "colorInfo": "#82adff",
+      "colorLink": "#82adff",
+      "colorText": "#e5edf7",
+      "colorTextSecondary": "#9eafc4",
+      "colorBgLayout": "#0c131d",
+      "colorBgContainer": "#141e2b",
+      "colorBgElevated": "#1b2838",
+      "colorBorder": "#607893",
+      "colorBorderSecondary": "#2d3e53",
+      "controlItemBgActive": "#1d3455",
+      "colorError": "#ff9b9b",
+      "colorWarning": "#e8bb69",
+      "colorSuccess": "#7bcc9e",
+      "colorTextLightSolid": "#ffffff",
+      "borderRadius": 4,
+      "fontFamily": "Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
+      "fontSize": 14,
+      "fontWeightStrong": 500,
+      "lineHeight": 1.4285714285714286,
+      "controlHeight": 40,
+      "fontUrls": [],
+      "colorLinkHover": "#aac8ff"
+    },
+    "components": {
+      "Input": {
+        "controlHeight": 44
+      },
+      "Select": {
+        "controlHeight": 44
+      }
+    }
+  }
+}

@@ -1,0 +1,126 @@
+"""Интеграционные проверки настоящего HTTP шлюза с изолированными upstream."""
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import threading
+import unittest
+from contextlib import ExitStack, contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+
+import gateway
+
+
+@contextmanager
+def serve(handler: type[BaseHTTPRequestHandler]):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server.server_address[1]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+class Upstream(BaseHTTPRequestHandler):
+    mode = "local"
+    role = "technologist"
+    requests: list[tuple[str, dict[str, str]]] = []
+    bi_requests: list[dict] = []
+    status = 200
+    redirect = ""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        Upstream.requests.append((self.path, dict(self.headers)))
+        if self.path.startswith("/api/v1/auth/me"):
+            account = 3 if "pulse_session=b" in self.headers.get("Cookie", "") else 2
+            data = {"mode": Upstream.mode, "principal": {"account_id": account, "name": "Технолог", "authenticated": True, "mechanism": "session", "role": Upstream.role, "scope": {"funds": ["operational"], "ngdus": None, "departments": None}}}
+        elif self.path.startswith("/api/v1/wells"):
+            data = [{"id": 51}] if "pulse_session=b" in self.headers.get("Cookie", "") else [{"id": 1}]
+        else:
+            data = gateway.verify_identity(self.headers["X-Pulse-Proof"], self.command, self.path, "s"*32)
+            Upstream.bi_requests.append({"identity": data, "headers": dict(self.headers)})
+        body = json.dumps(data).encode()
+        self.send_response(Upstream.status)
+        if Upstream.redirect:
+            self.send_header("Location", Upstream.redirect)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class GatewayHTTPTests(unittest.TestCase):
+    def setUp(self):
+        Upstream.mode, Upstream.role, Upstream.status, Upstream.redirect = "local", "technologist", 200, ""
+        Upstream.requests, Upstream.bi_requests = [], []
+        self.stack = ExitStack()
+        port = self.stack.enter_context(serve(Upstream))
+        self.stack.enter_context(patch.dict(os.environ, {"PULSE_API_URL": f"http://127.0.0.1:{port}", "SUPERSET_URL": f"http://127.0.0.1:{port}", "PULSE_BI_GATEWAY_SECRET": "s"*32}))
+        self.port = self.stack.enter_context(serve(gateway.Gateway))
+
+    def tearDown(self):
+        self.stack.close()
+
+    def request(self, cookie: str, extra: dict | None = None, path: str = "/bi/dashboard/list/"):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        conn.request("GET", path, headers={"Cookie": cookie, **(extra or {})})
+        response = conn.getresponse()
+        body = response.read()
+        status, headers = response.status, dict(response.getheaders())
+        conn.close()
+        return status, headers, body
+
+    def test_account_switch_rechecks_pulse_despite_old_bi_cookie(self):
+        for session, account, ids in [("a", 2, [1]), ("b", 3, [51])]:
+            status, headers, body = self.request(f"pulse_session={session}; pulse_bi_session=old")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            self.assertEqual(json.loads(body)["account_id"], account)
+            self.assertEqual(json.loads(body)["allowed_well_ids"], ids)
+        self.assertEqual(sum(path.startswith("/api/v1/auth/me") for path, _ in Upstream.requests), 4)
+        for request in Upstream.bi_requests:
+            self.assertEqual(request["headers"]["Cookie"], "pulse_bi_session=old")
+
+    def test_unauth_viewer_legacy_and_revoked_session_never_reach_bi(self):
+        self.assertEqual(self.request("pulse_bi_session=old")[0], 401)
+        Upstream.role = "viewer"
+        self.assertEqual(self.request("pulse_session=a")[0], 403)
+        Upstream.role, Upstream.mode = "technologist", "legacy"
+        self.assertEqual(self.request("pulse_session=a")[0], 403)
+        Upstream.mode, Upstream.status = "local", 401
+        self.assertEqual(self.request("pulse_session=a")[0], 401)
+        self.assertEqual(Upstream.bi_requests, [])
+
+    def test_pulse_session_probe_checks_live_auth_without_bi_request(self):
+        status, headers, body = self.request("pulse_session=a", path="/bi/pulse-session")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"allowed": True, "account_id": 2, "role": "technologist"})
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(Upstream.bi_requests, [])
+        Upstream.status = 500
+        self.assertEqual(self.request("pulse_session=a", path="/bi/pulse-session")[0], 503)
+        self.assertEqual(Upstream.bi_requests, [])
+
+    def test_forged_identity_headers_cannot_replace_current_principal(self):
+        status, _, body = self.request("pulse_session=a", {"X-Pulse-Proof": "forged", "Remote-User": "admin", "X-Forwarded-Host": "evil.test", "Authorization": "Bearer fake"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["account_id"], 2)
+        headers = {key.lower(): value for key, value in Upstream.bi_requests[-1]["headers"].items()}
+        self.assertNotIn("authorization", headers)
+        self.assertNotIn("remote-user", headers)
+        self.assertNotEqual(headers["x-forwarded-host"], "evil.test")
+        for path, headers in Upstream.requests:
+            if path.startswith("/api/"):
+                self.assertEqual(headers["Cookie"], "pulse_session=a")
+
+
+if __name__ == "__main__":
+    unittest.main()
