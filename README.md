@@ -1,5 +1,17 @@
 # Пульс скважины · Backend
 
+ANA-01 · конструктор аналитики, source status 23.10.2026: добавлены private
+дашборды, каталог пяти наборов данных и ограниченные запросы через собственный
+HTTP API. `ANALYTICS_BUILDER_ENABLED=false` по умолчанию; app schema16 применяется
+явно. Конструктор работает без внешнего BI/платной лицензии, пользовательского SQL
+и запуска ML или сбора. Legacy Metabase остаётся отдельной интеграцией.
+[Архитектура/API](docs/architecture.md#ana-01--конструктор-аналитики),
+[параметры и лимиты](docs/configuration.md#ana-01--конструктор-аналитики),
+[backup/recovery/откат](docs/operations.md#ana-01--включение-восстановление-и-откат).
+Наличие source/tests не подтверждает rollout: рабочие PREP/портал этой правкой
+не переключены; production capacity, реальные архивные данные и научная приёмка
+не заявляются. Исторические Q0/Q1/Q2 статусы ниже относятся к своим областям.
+
 Q2-C2 ·статус23.10.2026: добавлен отдельный конечный synthetic-only collection path:
 `POST /api/v1/collection-jobs` → immutable captured response → атомарные
 measurements/checkpoint/coverage. `COLLECTION_JOB_MODE=off` по умолчанию;
@@ -86,7 +98,7 @@ make build
 ./bin/api
 ```
 
-Миграции выполняются явно; текущая Go-схема имеет версию15 (additive collection jobs/capture/coverage поверх Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16;15 означает версию схемы приложения. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
+Миграции выполняются явно; текущая Go-схема имеет версию16 (additive analytics_board/analytics_mutation поверх C2 schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения учитывается отдельно. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
 
 Проверьте доступность:
 
@@ -110,7 +122,8 @@ curl http://127.0.0.1:8000/health
 | Q2 internal synthetic | `POST /api/v1/ml/cohort-jobs`, `GET /api/v1/ml/cohort-jobs/{job_id}`, `POST /api/v1/ml/cohort-jobs/{job_id}/cancel` | Durable submit, status по ID и revision cancel; [точный контракт](docs/q2-cohort-jobs.md#http) |
 | Q2-C2 internal synthetic | `POST /api/v1/collection-jobs`, `GET /api/v1/collection-jobs/{job_id}`, `POST /api/v1/collection-jobs/{job_id}/cancel` | Конечный collection/capture/receipt; [контракт](docs/q2-collection-jobs.md#http) |
 | Наблюдаемость | `/health`, `/api/v1/audit`, `/api/v1/runs` | Проверка БД, аудит и события |
-| Аналитика | `/api/v1/analytics/*` | Подписанные Metabase URL |
+| Конструктор аналитики | `/api/v1/analytics/boards`, `/catalog`, `/capabilities`, `/queries/preview` | Private definitions и scoped queries; default-off |
+| Legacy BI | `/api/v1/analytics/status`, `/dashboards/:dashboard_id/embed` | Подписанные Metabase URL |
 
 Настройка персонального входа, ограничения scope, будущий Keycloak/OIDC и общие фильтры: [интеграции и рабочие сценарии](docs/telemetry-integrations.md).
 

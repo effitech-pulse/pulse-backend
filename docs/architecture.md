@@ -1,5 +1,106 @@
 # Архитектура backend
 
+
+## ANA-01 · конструктор аналитики
+
+Реализованный путь: Gin → `AnalyticsBoards` → policy/catalog/validator/token signer
+→ PostgreSQL board/query stores; dataset `telemetry` направляется в отдельный
+`AnalyticsTelemetry` executor. Конкретные зависимости собирает
+[bootstrap](../internal/bootstrap/application.go). Сохранённая definition содержит
+`schema_version=1`, timezone, cohort run selector, 1–20 widgets и layouts
+lg/md/sm (12/8/4 колонки). Типы widgets: table, kpi, line, category_bar, histogram.
+В БД сохраняются definition и receipt мутации; query rows не сохраняются.
+Пользователь выбирает разрешённые поля, метрики и операции из каталога, а SQL
+строит [PG compiler](../internal/repository/postgres/analytics_query.go) через
+Squirrel с параметрами. Клиентский SQL, произвольные таблицы/joins/URL отсутствуют.
+
+[Migration16](../internal/migrations/analytics_boards.sql) аддитивно создаёт
+`analytics_board` и `analytics_mutation`, сохраняя старые таблицы/данные.
+Dashboard revision — положительное decimal string; board/widget/request IDs — UUID.
+Local admin и technologist работают с private namespace `account`; другой admin
+также получает404 на чужую доску. Legacy использует отдельный общий namespace
+`legacy_workspace`, без автоматического переноса private definitions. Остальные
+роли могут читать capabilities с disabled reasons. Fresh local session/account,
+scope и cohort проверяются до и после I/O, включая receipt replay и selectors;
+подпись токена не заменяет текущую авторизацию. Источники:
+[policy](../internal/service/analytics_policy.go),
+[orchestration](../internal/service/analytics_boards.go),
+[owner-scoped store](../internal/repository/postgres/analytics_boards.go).
+
+Все пути ниже относительно `/api/v1`; точные DTO — в
+[OpenAPI](../api/openapi.json) и [HTTP handlers](../internal/transport/httpapi/analytics_boards.go).
+
+| Метод и путь | Назначение |
+| --- | --- |
+| GET `/analytics/capabilities` | Enabled/actions, namespace, scope revision, datasets/limits |
+| GET `/analytics/catalog` | Catalog revision, типы/единицы/операции и доступность |
+| POST `/analytics/catalog/options` | Scoped labels/search для well/НГДУ/цеха либо cohort run; batch values ≤100 |
+| GET/POST `/analytics/boards` | Keyset list / create с request_id |
+| GET/PUT/DELETE `/analytics/boards/{board_id}` | Definition + execution_context / CAS update / soft delete |
+| POST `/analytics/queries/preview` | Один draft widget; definition_revision=null |
+| POST `/analytics/boards/{board_id}/widgets/{widget_id}/query` | Серверная saved definition + context_token, definition_revision, runtime, page |
+
+Saved query не принимает новую definition. `runtime` меняет только явно разрешённые
+interactions фильтрации/сортировки, не сохраняет их в доску. Definition/default
+selectors и effective runtime selectors проверяются через scoped options; чужие
+значения не превращаются в доступный пустой результат. Options не открывают
+глобальные списки реестра: разрешены только `well.id`, `well.ngdu_id`,
+`well.department_id` и отдельный `cohort_run`. IDs передаются decimal strings,
+JSON null, false и валидные нули сохраняются.
+
+| Dataset | Grain и временная семантика |
+| --- | --- |
+| `wells` | Одна текущая скважина |
+| `incidents` | Один зарегистрированный отказ; обязательный failure_date range ≤366 дней |
+| `manual_checks` | Одна сохранённая проверка периода; created_at range ≤366 дней |
+| `cohort_outcomes` | Один сохранённый outcome на run/well; только cohort profile |
+| `telemetry` | Одна целая точка well/timestamp; одна scoped well, range ≤31 суток, 1–8 каналов |
+
+Это пять отдельных логических проекций без размножения строк join-ами.
+Metadata скважин текущие (`metadata_temporal_semantics=current`), не historical
+as-of. `cohort_outcomes` читает сохранённый snapshot, включая null result и reason
+для неоценённых outcomes; не вызывает ML. На GET доски `latest` разрешается один
+раз в общий run/as_of и evaluated_at. Signed execution context действует15мин;
+все widgets используют этот pin и одну anchor для relative_days. Selected run
+проверяется как selected без повторного latest. Истечение, смена scope/catalog
+или revision требуют перечитать доску. Это согласованность execution context,
+не immutable snapshot всей операционной БД/архива. Query/list/options cursors
+подписаны с разными purposes и bindings; results продолжают keyset paging в
+границах исходного expiry. [Signer](../internal/service/analytics_context.go),
+[projections](../internal/repository/postgres/analytics_projections.go).
+
+Телеметрия загружается отдельным полным bounded reader вместо старого cap10k.
+`local_stored` читает накопленные Pulse и legacy local точки. `archive_overlay`
+добавляет строгий readonly Archive adapter; при совпадении timestamp целая точка
+замещается в порядке Pulse > legacy local > archive, без заполнения отдельных
+каналов из менее приоритетной точки. Все candidates/bytes учитываются до dedup
+и value filters. Маркеры R_izol=9999 и reactive-energy=9999/999.9 становятся null
+до агрегации; ноль сохраняется. raw/engineering units преобразуются по закреплённой
+схеме, alias ambiguity/неизвестная интерпретация закрывают запрос; уставки
+is_set/set_* исключены из измерений. Null/absent/наблюдаемый marker различаются счётчиками meta. Если upstream уже
+очистил marker в null, восстановить его происхождение из сохранённых значений
+нельзя: такой отсчёт остаётся null_count.
+[Нормализация](../internal/service/analytics_telemetry.go),
+[reader](../internal/repository/postgres/analytics_telemetry.go),
+[schema decoder](../internal/adapter/parameterfile/telemetry_schema.go).
+
+Meta сообщает source_version, input_resolution, aggregation_basis, lineage,
+completeness и quality counts. Local samples имеют unknown lineage; archive —
+hourly_last_samples либо mixed_samples при наличии local, mixed_or_unknown lineage.
+Часовое последнее значение канала не является raw событием или time-weighted avg.
+`complete` означает неусечённую логическую выборку поддержанного профиля в пределах
+лимитов, не полноту сенсоров/physical events/истории или свежесть mapping.
+Недоступный/неполный источник отвергает весь запрос, без частичного aggregate или
+local fallback. Схема и отдельный operator archive pin описаны в
+[конфигурации](configuration.md#ana-01--конструктор-аналитики).
+
+Конструктор не вызывает ML, Collect, Upload, jobs, fleet/scenario/stream и не
+меняет риск/ярус, coverage или watermark. Legacy Metabase `/analytics/status` и
+`/analytics/dashboards/{dashboard_id}/embed` сохраняет прежние guards/настройки.
+Default-off source не означает включение портала/PREP, подтверждение реального
+Archive endpoint, production SLA или научную приёмку. Эксплуатационные проверки
+выполняются отдельно по [runbook](operations.md#ana-01--включение-восстановление-и-откат).
+
 ## Q2-C2 · конечный collection source, статус23.10.2026
 
 Отдельный default-off synthetic путь использует CollectionJobs → CollectionJobStore.
@@ -69,7 +170,7 @@ synthetic требует server-owned manifest/guard/accounts/well/pin; real ena
 [датированном свидетельстве](q1-runtime-2026-10-21.md).
 
 
-Q0 добавил внутренний stored-file module: bounded CSV/XLSX → immutable raw/canonical snapshot в PostgreSQL schema12 → typed execution pin → strict `UploadPinned`. [Архитектура Q0](q0-architecture-2026-10-20.md) и [synthetic runtime proof](q0-runtime-2026-10-21.md) фиксируют историческую принятую Q0 область (13PASS, docs/publication PASS). Q1 добавил отдельный default-off synthetic модуль: [протокол](q1-file-jobs.md), [C4](q1-file-jobs.drawio), [runtime proof](q1-runtime-2026-10-21.md). Q1 schema13 проверена в выделенных test schemas; actual PREP этим не мигрирован. Текущая source schema15 добавляет C2; schema14 относится к историческому Q2-C1 выше. Sync routes сохранены.
+Q0 добавил внутренний stored-file module: bounded CSV/XLSX → immutable raw/canonical snapshot в PostgreSQL schema12 → typed execution pin → strict `UploadPinned`. [Архитектура Q0](q0-architecture-2026-10-20.md) и [synthetic runtime proof](q0-runtime-2026-10-21.md) фиксируют историческую принятую Q0 область (13PASS, docs/publication PASS). Q1 добавил отдельный default-off synthetic модуль: [протокол](q1-file-jobs.md), [C4](q1-file-jobs.drawio), [runtime proof](q1-runtime-2026-10-21.md). Q1 schema13 проверена в выделенных test schemas; actual PREP этим не мигрирован. Source schema16 добавляет ANA-01 поверх C2 schema15; schema14 относится к историческому Q2-C1 выше. Sync routes сохранены.
 ## Границы ответственности
 
 Frontend обращается к HTTP API на Gin. Backend хранит операционные данные в PostgreSQL и вызывает Python ML по gRPC. Обучение, признаки и модель остаются в `pulse-model`; backend не устанавливает этот пакет.
@@ -123,10 +224,10 @@ SQL строится Squirrel и выполняется pgx. Динамичес�
 |---|---|---|
 | C1 — контекст | Пользователи, Pulse и внешние промысловые архивы | [PNG](diagrams/pulse-c4-context.png) |
 | C2 — контейнеры | SPA, Nginx, Go API/сборщик, Python ML, Pulse Data и хранилища | [PNG](diagrams/pulse-c4-containers.png) |
-| C3 — компоненты | Внутренние компоненты `pulse-backend`, порты и адаптеры | [PNG](diagrams/pulse-c4-components.png) |
+| C3 — компоненты | Внутренние компоненты `pulse-backend`, включая ANA-01 | [PNG до ANA-01](diagrams/pulse-c4-components.png); актуальный editable XML — выше |
 | Deployment | Экземпляры приложений, существующие БД, сети и порты Docker | [PNG](diagrams/pulse-c4-deployment.png) |
 
-Схемы отражают код и `deployments/compose.local.yaml` на 18.10.2026. C4 используется для описания уровней архитектуры; Deployment — дополнительное представление, а не уровень Code. См. [официальное описание C4](https://c4model.com/diagrams).
+Базовые страницы отражают код и `deployments/compose.local.yaml` на 18.10.2026. C3 XML дополнен ANA-01 source 23.10.2026; PNG C3 остаётся историческим preview до этого дополнения. C4 используется для описания уровней архитектуры; Deployment — дополнительное представление, а не уровень Code. См. [официальное описание C4](https://c4model.com/diagrams).
 
 `pulse-model` — библиотека вычислений внутри Python-процессов; `pulse-contracts` — библиотека контрактов/SDK при сборке. Отдельных сетевых сервисов для этих репозиториев нет. Обучение и причинная оценка запускаются отдельно в `pulse-model`; модель не зависит от `pulse-data`. `pulse-landing` — самостоятельный публичный сайт, в рабочем потоке диагностики не участвует.
 

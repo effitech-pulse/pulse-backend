@@ -8,8 +8,8 @@ Q0 synthetic process/resource проверки описаны в [runbook/proof]
 make migrate
 ```
 
-- Новая БД: принимается baseline прежних миграций 0001–0012 и применяются последующие Go-миграции до текущей версии15 (C2 collection/capture/coverage поверх C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server16 и app schema15 — разные версии.
-- Существующий Alembic baseline: требуется `alembic_version=0012_ml_run_drift`; принятие фиксируется в `backend_schema_migration`. Существующая Go-БД обновляется последовательными аддитивными миграциями; cohort9, snapshot10, run profile/cohort identity11, additive file inputs/payload/budget/result12, jobs/outbox/inbox/guard/leases13, cohort jobs/inputs/checkpoints14, collection jobs/capture/coverage и source fencing15. Migration13/14/15 не создают synthetic guard и не включают feature; actual PREP не мигрирован этими проверками. Таблицы и прежние данные сохраняются.
+- Новая БД: принимается baseline прежних миграций 0001–0012 и применяются последующие Go-миграции до текущей версии16 (ANA-01 dashboards/mutation receipts поверх C2 schema15, C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server16 и app schema version учитываются отдельно.
+- Существующий Alembic baseline: требуется `alembic_version=0012_ml_run_drift`; принятие фиксируется в `backend_schema_migration`. Существующая Go-БД обновляется последовательными аддитивными миграциями; cohort9, snapshot10, run profile/cohort identity11, additive file inputs/payload/budget/result12, jobs/outbox/inbox/guard/leases13, cohort jobs/inputs/checkpoints14, collection jobs/capture/coverage и source fencing15, analytics boards/mutations16. Migration16 не включает builder. Migration13/14/15 не создают synthetic guard и не включают feature; actual PREP не мигрирован этими проверками. Таблицы и прежние данные сохраняются.
 - Другая ревизия или отсутствующий Alembic marker: команда завершается ошибкой. Сначала приведите БД к поддерживаемой ревизии прежним мигратором.
 
 Приложение не выполняет миграции при HTTP-старте. Перед изменением нужен backup и проверка на отдельной восстановленной БД. Версия11 не backfill-ит profile/cohort_version старых ml_run: NULL означает исторически неизвестную identity. Не удаляйте nullable-поля/таблицы ради rollback приложения. Исходники прежнего монолита — только локальный archive.
@@ -61,7 +61,8 @@ Timeout gRPC не прерывает уже выполняющуюся функ�
 | HTTP 403 в local | Проверить роль/разрешение действия и origin изменяющего запроса. Доступ вне scope может маскироваться как 404; это не ошибка ключа ML |
 | ML HTTP 503 | ML listener, deadline и согласованность внутреннего ключа; gRPC UNAUTHENTICATED отличается от HTTP 401/403 |
 | Прогон `error` | Поле `error` в `/api/v1/ml/runs` и логи обоих сервисов |
-| Нет аналитики | Metabase URL, secret и whitelist дашбордов |
+| Нет legacy BI | Metabase URL, secret и whitelist дашбордов |
+| Нет конструктора | `/analytics/capabilities`, ANALYTICS_BUILDER_ENABLED, local role/scope; telemetry schema/profile отдельно |
 
 ## Проверка ML и внутренний ключ
 
@@ -331,3 +332,104 @@ full-span resources/canary/ML0/exact teardown VERIFIED. Publication PASS отд�
 Точный code/binary binding, per-case durations/caveats и non-production scope — в
 runtime guide. PostgreSQL16 и app schema15 различаются; C2 не продвигает legacy
 last_measured. Root выполнил handbook sync/build/validate/source-check и independent extracted ZIP validation после docs review.
+
+
+## ANA-01 · включение, восстановление и откат
+
+[Архитектура/API](architecture.md#ana-01--конструктор-аналитики),
+[конфигурация и budgets](configuration.md#ana-01--конструктор-аналитики),
+[OpenAPI](../api/openapi.json). Default builder=false; эта инструкция не включает
+рабочий портал/PREP. Реальный Archive endpoint, production load/SLA и scientific
+acceptance требуют отдельных свидетельств. Source/integration/синтетические
+сценарии не подтверждают эти статусы.
+
+1. Выберите точный build, согласованный frontend, целевую БД и окно обслуживания.
+   Сохраните source/binary identity, текущие settings без secrets в evidence,
+   installed schema bytes/hash и archive manifest/build attestation при его enable.
+   Не меняйте jobs/ML flags для чтения аналитики.
+2. Сделайте полный backup PostgreSQL: definitions, receipts, accounts, registry,
+   cohort и saved runs нужны вместе. Восстановите backup в отдельную пустую БД,
+   проверьте ownership/revisions/receipts и старые данные. Никакой automatic startup
+   migration нет. Пример команд ниже — recipe; факт restore этим текстом не заявлен.
+3. На копии, затем явно на выбранной БД примените migration16. Нужны PostgreSQL16,
+   текущий baseline и отдельные права мигратора. После migration проверьте marker16;
+   существующие dashboard rows/старые таблицы не пересоздаются.
+4. Доставьте отдельный persistent context secret≥32 decoded bytes, валидную installed
+   schema для telemetry и точные origin/cookie settings local. Начните с builder=false,
+   затем отдельным runtime rollout задайте true и перезапустите API. Archive pin
+   включайте лишь после операторской проверки, описанной в конфигурации.
+5. Под настоящими local admin/technologist sessions проверьте capabilities/catalog,
+   create→GET→saved widget query→PUT→DELETE и replay/CAS. Под вторым account, включая
+   admin, чужой board должен дать404; после revoke/scope change ни receipt, ни query
+   не должны раскрыть данные. Legacy namespace проверяется отдельным профилем.
+   Для результата проверьте null/zero, meta/source resolution/completeness и shared
+   cohort pin. Снимайте duration/RSS/PG load/cancel recovery на своём workload;
+   лимиты не повышайте ради PASS. Рабочие ML/Collect не должны вызываться.
+
+Команды из standalone backend checkout, для заранее выбранных DSN из безопасного
+окружения. Restore target должен быть отдельной пустой БД. Учетные данные не
+записывайте в shell history/артефакты; полный backup храните как private data.
+
+```sh
+set -eu
+: "${ANA_SOURCE_DATABASE_URL:?Set the selected source database DSN}"
+: "${ANA_RESTORE_DATABASE_URL:?Set a separate empty restore database DSN}"
+: "${ANA_BACKUP_FILE:?Set a private backup path}"
+test "$ANA_SOURCE_DATABASE_URL" != "$ANA_RESTORE_DATABASE_URL"
+umask 077
+pg_dump --format=custom --file="$ANA_BACKUP_FILE" "$ANA_SOURCE_DATABASE_URL"
+pg_restore --exit-on-error --no-owner --dbname="$ANA_RESTORE_DATABASE_URL" "$ANA_BACKUP_FILE"
+DATABASE_URL="$ANA_RESTORE_DATABASE_URL" ./bin/migrate
+psql "$ANA_RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT max(version) AS app_schema FROM backend_schema_migration;'
+psql "$ANA_RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT namespace,count(*) FROM analytics_board GROUP BY namespace;'
+psql "$ANA_RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT count(*) AS mutation_receipts FROM analytics_mutation;'
+# После проверки восстановленной копии, в согласованном окне:
+DATABASE_URL="$ANA_SOURCE_DATABASE_URL" ./bin/migrate
+```
+
+Read smoke через ранее полученный private cookie jar настоящей local session:
+
+```sh
+set -eu
+: "${ANA_API_URL:?Set the selected API base URL including /api/v1}"
+: "${ANA_COOKIE_JAR:?Set the private authenticated cookie jar path}"
+curl --fail-with-body --cookie "$ANA_COOKIE_JAR" "$ANA_API_URL/analytics/capabilities"
+curl --fail-with-body --cookie "$ANA_COOKIE_JAR" "$ANA_API_URL/analytics/catalog"
+curl --fail-with-body --cookie "$ANA_COOKIE_JAR" "$ANA_API_URL/analytics/boards?limit=20"
+```
+
+Для mutations используйте строгие DTO OpenAPI и точный разрешённый Origin local;
+DELETE также принимает JSON body. При unknown commit/потере ответа повторите тот
+же request_id UUID, operation, board ID, expected_revision и ту же definition.
+Идентичный replay возвращает persisted receipt без второй мутации; тот же key с
+другим payload даёт409 idempotency_conflict. Не создавайте новый request_id до
+выяснения результата. Receipt содержит board_id/revision/timestamps/deleted,
+но не definition/query data. Update/delete используют expected_revision CAS;
+при409 revision_conflict перечитайте свою доску, сравните draft и выполните новую
+явную запись с новой request_id. Автоматического overwrite чужих изменений нет.
+Delete — soft deletion; не удаляйте записи/receipts вручную ради quota/replay.
+
+| Code/status | Действие |
+| --- | --- |
+|401 unauthorized /403 forbidden, scope_changed | Обновить session/проверить current role/scope; токен не расширяет права |
+|404 not_found | Проверить свой board/namespace; не искать через чужой admin |
+|409 context_expired /catalog_changed | Перечитать board/catalog, получить новый context; сбросить старые cursors |
+|409 revision_conflict /idempotency_conflict | CAS/replay recovery по правилам выше |
+|422 invalid_definition/filter/sort, limit_exceeded, incomplete_source | Исправить запрос/диапазон; проверить source contract, без partial fallback |
+|429 capacity | Дождаться Retry-After:1, сократить concurrent widgets |
+|503 source_unavailable | Проверить feature/schema/profile/endpoint отдельно; не включать jobs/ML |
+|504 query_timeout | Проверить PG/Archive/cancellation; не повторять запросы бесконечно |
+
+Общий context фиксирует run/as_of и evaluated_at на15мин. Новый cohort run сам по
+себе не меняет открытый board context. Reload создаёт новый pin. Смена secret,
+permissions, cohort/catalog/revision делает старые context/cursors непригодными;
+повторная загрузка выполняется с current authorization. Данные текущего registry
+и внешнего архива остаются mutable; полный historical replay ими не обещается.
+
+Для feature-off rollback задайте `ANALYTICS_BUILDER_ENABLED=false` и перезапустите
+API. Capabilities покажет disabled; новые builder operations закрыты. Сохраните
+schema16, analytics_board/analytics_mutation, backups и runtime schema artifact.
+Не выполняйте DDL down, truncate, volume deletion или перенос private boards в
+legacy. Старый binary допустим после остановки новых callers/API с сохранённой
+аддитивной БД; он не предоставляет builder. Перед повторным enable проверьте
+совместимость definition schema/catalog и получите новые execution contexts.

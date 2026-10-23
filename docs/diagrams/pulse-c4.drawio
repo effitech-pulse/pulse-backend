@@ -162,7 +162,7 @@
           <mxGeometry x="40" y="70" width="2520" height="44" as="geometry" />
         </mxCell>
         <mxCell id="components-3" value="&lt;b&gt;pulse-backend · Go / Gin&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#9AA7B5;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontSize=16;fontColor=#334155;pointerEvents=0;" vertex="1" parent="1">
-          <mxGeometry x="360" y="130" width="1750" height="1040" as="geometry" />
+          <mxGeometry x="360" y="130" width="1750" height="1100" as="geometry" />
         </mxCell>
         <mxCell id="components-4" value="&lt;b style=&quot;font-size:18px&quot;&gt;Web-сервер / SPA&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Внешний контейнер · Nginx / React]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px&quot;&gt;HTTP /api/v1&lt;/span&gt;" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#6B7280;strokeColor=#6B7280;fontColor=#FFFFFF;fontFamily=Helvetica;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
           <mxGeometry x="40" y="200" width="250" height="135" as="geometry" />
@@ -308,6 +308,21 @@
         </mxCell>
         <mxCell id="components-31" value="Дополнительные адаптеры: spreadsheet — XLSX; parameterfile — словарь параметров; postgres.ExternalTelemetry — чтение внешних БД.&lt;br&gt;Domain содержит типы и инварианты. pulse-contracts поставляет generated SDK. SQL находится только в repository, protobuf — в gRPC-адаптере." style="rounded=1;arcSize=4;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=14;fillColor=#F1F5F9;strokeColor=#CBD5E1;fontColor=#334155;fontFamily=Helvetica;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="1000" y="1260" width="1500" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="components-analytics" value="&lt;b&gt;Конструктор аналитики · default-off&lt;/b&gt;&lt;br&gt;[service.AnalyticsBoards / AnalyticsTelemetry]&lt;br&gt;Policy/catalog, validation, HMAC context/cursors;&lt;br&gt;private definitions, scoped queries; без ML/Collect" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#1168BD;strokeColor=#1168BD;fontColor=#FFFFFF;fontFamily=Helvetica;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="1090" width="480" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="components-analytics-http" value="Builder DTO / saved queries" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526276;strokeWidth=1.7;fontFamily=Helvetica;fontColor=#334155;fontSize=12;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="components-5" target="components-analytics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="components-analytics-access" value="Fresh identity до/после I/O" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526276;strokeWidth=1.7;fontFamily=Helvetica;fontColor=#334155;fontSize=12;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="components-analytics" target="components-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="components-analytics-pg" value="Private stores / scoped full reader" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526276;strokeWidth=1.7;fontFamily=Helvetica;fontColor=#334155;fontSize=12;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="components-analytics" target="components-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="components-analytics-archive" value="Strict AnalyticsArchive / explicit pin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526276;strokeWidth=1.7;fontFamily=Helvetica;fontColor=#334155;fontSize=12;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="components-analytics" target="components-11">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

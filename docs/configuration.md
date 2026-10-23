@@ -184,3 +184,83 @@ activation — отдельный existing status PATCH, который resets n
 own synthetic proof helper временно guard-ит exact ID/running config update,
 атомарно задавая future next_poll, и снимает trigger finally. Source/job configs,
 COLLECTION_JOB_* env, production migrations и resource limits не меняются.
+
+
+## ANA-01 · конструктор аналитики
+
+Сверено по [config.Load](../internal/config/config.go),
+[bootstrap](../internal/bootstrap/application.go),
+[каталогу/лимитам](../internal/service/analytics_catalog.go) и
+[примеру env](../configs/app.env.example). Это параметры source, не статус rollout.
+
+| Параметр | Default | Проверка и эффект |
+| --- | --- | --- |
+| `ANALYTICS_BUILDER_ENABLED` | `false` | ParseBool; включает builder policy, не legacy BI и не jobs |
+| `ANALYTICS_CONTEXT_SECRET` | Пусто | При enable обязательный отдельный base64 ключ ≥32 decoded bytes; HMAC-SHA256 context/cursors |
+| `ANALYTICS_TELEMETRY_SCHEMA_PATH` | Пусто | Путь к установленному readonly JSON схемы каналов; читается только при enable, ≤4MiB |
+| `ANALYTICS_ARCHIVE_PROFILE` | Пусто | Только `pulse-data-hourly-2026-10-23-v1` вместе с configured URL/allowhosts открывает archive_overlay |
+
+Ключ контекста не переиспользует API_KEY, Metabase secret, ML key или AES integrations
+key. Все API instances должны получить один и тот же persistent secret из secret
+store; ротация делает старые context/cursors недействительными, definitions и
+receipts сохраняются. Не помещайте secret в URL, браузер, Git или журналы.
+
+Пример значений для отдельно подготовленного runtime:
+
+```dotenv
+ANALYTICS_BUILDER_ENABLED=false
+ANALYTICS_CONTEXT_SECRET=
+ANALYTICS_TELEMETRY_SCHEMA_PATH=/etc/pulse/telemetry-large.json
+ANALYTICS_ARCHIVE_PROFILE=
+```
+
+Оператор устанавливает/монтирует schema artifact отдельно. Backend build/runtime
+не требует соседнего model checkout или Python package. Формат authoritative:
+`tags[]` с alias, displayname/eu и server_parameter.is_set/coef_k/coef_b/eu;
+[decoder](../internal/adapter/parameterfile/telemetry_schema.go) снимает immutable
+snapshot bytes/hash при startup. Реальный parser возвращает digest в формате
+`sha256:<64hex>`; analytics принимает его и прежний trusted bare64hex, проверяя
+hex-содержимое, а не только длину строки. Неверный/отсутствующий файл закрывает только
+telemetry dataset (`telemetry_schema_or_profile_unavailable`), остальные datasets
+не отключаются. Валидная схема открывает local_stored; cohort_outcomes отдельно
+требует APP_SCOPE=cohort и сохранённую COHORT_VERSION. Замена схемы требует restart
+и обновляет catalog_revision/source_version, старый контекст нужно получить заново.
+
+Archive использует существующие `TELEMETRY_DATA_API_URL` и
+`INTEGRATION_ALLOWED_HOSTS`. URL должен быть http/https, без userinfo/query/fragment,
+с явно разрешённым hostname; redirect запрещён. Пустой/неизвестный profile или
+невалидные URL/allowhosts оставляют archive_overlay недоступным и не закрывают
+local_stored. Manifest pin — **operator attestation reviewed deployment**, не
+remote version: текущий Data wire не сообщает authenticated build identity,
+effective_end или полноту mapping. До enable оператор отдельно проверяет
+развёрнутый Data build против [manifest source refs/hashes](../internal/adapter/telemetry/analytics_archive.go),
+реальные Archive/mapping и допустимое время. Изменение endpoint/build требует
+повторной аттестации. Рабочий endpoint этой документацией не проверен.
+
+Поддержаны только GET `/v1/bounds` и `/v1/telemetry` для server-resolved external ID
+одной разрешённой Pulse well. Archive profile ограничен13каналами manifest,
+часовыми границами, окном≤31суток без будущего конца, максимум746 points с overlap
+предыдущего часа; envelope требует явный truncated=false и точный resolution.
+Unknown/duplicate fields, wrong IDs/grid/units, overflow, timeout и source errors
+закрывают весь запрос. Канал в allowlist не доказывает наличие сенсора. Лимит1–8 применяется к объединению
+всех ссылок definition/effective query, включая скрытые/неактивные interactions;
+internal `AnalyticsPlan.TelemetryChannels` сохраняет canonical refs для executor
+и cursor digest. Это внутренний план, не новый public DTO.
+
+| Фиксированный budget | Значение |
+| --- | --- |
+| Definitions / widgets | ≤100 active boards на owner namespace; 1–20 widgets на board; body/definition ≤256KiB |
+| Definition title / description | ≤120 / ≤1000 Unicode symbols |
+| Query shape | ≤20 columns, 2 dimensions, 4 metrics, 20 predicates, 100 IN values, 3 sorts |
+| Candidate input | ≤100000 rows/points, ≤16MiB normalized combined input; Archive body ≤8MiB, до dedup/value filters |
+| Output | ≤2MiB; table page default50/max500; list default20/max100 |
+| Aggregates | ≤2000 groups/line points, ≤100 categories, histogram2–100 bins (catalog default20) |
+| Deadlines | Query/preview10s including orchestration; общий PG budget3s, Archive8s внутри10s; PG lock timeout500ms |
+| Capacity | 4 concurrent queries/actor, 8/process;429 и Retry-After:1 |
+| Context | 15мин; подписанные purpose-bound context/query/list/options tokens |
+
+Budgets задаются source, отдельных env для их увеличения нет. Cancellation
+передаётся в SQL/HTTP и освобождает query slots; нет фоновой query queue/retry.
+При превышении ответ422/429/504 с безопасным code, без partial aggregate. Логи query
+содержат duration/dataset/profile/counts/code, без rows/filter values/credentials.
+Это технические ограничения, не измеренная production capacity/SLA.
