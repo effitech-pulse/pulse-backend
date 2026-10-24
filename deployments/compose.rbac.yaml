@@ -1,0 +1,14 @@
+# Apply after compose.prep.yaml, compose.o1-f1.yaml and compose.portal.yaml.
+# Contexts must point to the reviewed RBAC checkouts; private values stay in env.
+# Migrate and perform the drained maintenance activation before using enforce.
+services:
+  backend:
+    image: pulse-backend:rbac-0ace525-20261024
+    build:
+      context: ${PULSE_RBAC_BACKEND_CONTEXT:?Set the reviewed RBAC backend checkout}
+    environment:
+      RBAC_MODE: ${PULSE_RBAC_MODE:-enforce}
+  frontend:
+    image: pulse-frontend:rbac-abec601-20261024
+    build:
+      context: ${PULSE_RBAC_FRONTEND_CONTEXT:?Set the reviewed RBAC frontend checkout}

@@ -44,6 +44,11 @@ HTTP API системы диагностики УЭЦН. Backend ведёт ре
 [редактируемая C4-схема](docs/rbac.drawio). `RBAC_MODE=compat` — default; переход
 в enforce выполняется отдельным maintenance cutover. Source не активирует runtime.
 
+24.10.2026 локальный портал8088/API8018 переведён на schema16 и
+`RBAC_MODE=enforce` с backup/restore rehearsal и сохранением существующих
+учётных записей, scope и результатов. Текущие образы, Compose overlay,
+проверки и ограничения rollback — [runtime RBAC](docs/rbac-runtime-2026-10-24.md).
+
 ## Быстрый запуск
 
 Нужны Go 1.25+, PostgreSQL 16 и соседний `pulse-contracts`. Для страниц риска также запустите `pulse-ml-service`.
