@@ -1,4 +1,4 @@
-"""Регистрирует curated витрины и начальный PREP обзор с ограниченной author-ролью."""
+"""Регистрирует две synthetic или три PREP витрины и начальный PREP обзор."""
 from __future__ import annotations
 
 import json

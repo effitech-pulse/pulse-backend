@@ -10,6 +10,9 @@
 .superset-button[data-test="run-query-button"],
 .superset-button[data-test="query-save-button"],
 .menu .nav-right > button.superset-button-primary,
+[data-test="save-modal-footer"] .superset-button#btn_modal_save_goto_dash,
+[data-test="save-modal-footer"] .superset-button#btn_modal_save,
+[data-test="save-modal-footer"] .superset-button#btn_cancel,
 .superset-button[data-test="modal-confirm-button"],
 .superset-button[data-test="modal-cancel-button"] {
   height: 40px; min-height: 40px; font-size: 14px; line-height: 20px;
