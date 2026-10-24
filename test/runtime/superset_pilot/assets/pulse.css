@@ -1,0 +1,24 @@
+/* ANA03 approved static hooks, verified on assembled Superset6.1.0 DOM. */
+.superset-list-view .header .controls { column-gap: 16px; row-gap: 16px; }
+[data-test="listview-table"] .ant-table-thead > tr > th {
+  font-size: 12px; line-height: 17px; font-weight: 400;
+  padding-inline: 12px;
+}
+[data-test="listview-table"] .ant-table-tbody > tr > td {
+  font-size: 14px; line-height: 20px; padding-inline: 12px;
+}
+.superset-button[data-test="run-query-button"],
+.superset-button[data-test="query-save-button"],
+.menu .nav-right > button.superset-button-primary,
+.superset-button[data-test="modal-confirm-button"],
+.superset-button[data-test="modal-cancel-button"] {
+  height: 40px; min-height: 40px; font-size: 14px; line-height: 20px;
+  font-weight: 500; padding-inline: 16px;
+}
+.superset-button:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #2f6fed); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .superset-button[data-test="modal-confirm-button"],
+  .superset-button[data-test="modal-cancel-button"] { transition: none; }
+}

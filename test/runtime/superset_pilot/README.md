@@ -132,3 +132,12 @@ docker compose --env-file /absolute/path/to/private-runtime.env -f test/runtime/
 Это не удаляет PostgreSQL и его данные. Управляйте только ресурсами своего
 synthetic-пилота. Production-ready deployment, OIDC, multiworker/async и
 scientific acceptance находятся вне области этого throwaway runtime.
+
+## ANA-03 · текущий тестовый набор PREP100
+
+Отдельный `PULSE_BI_MODE=prep_test` использует `compose.real.yaml`, host
+`pulse-archive.localhost:8106`, Superset8107 и own API8046. Exact membership
+`presentation-v1` и положительные Pulse PK сохраняются; telemetry — sampled_hourly
+PREP emulator, журнал может быть пустым. Исходники/контейнеры ANA-02 не меняются.
+Provision/load/guard/rollback и границы приёмки: [runbook](../../../docs/superset-real-data.md).
+Host Python выбирается через `PULSE_BI_PYTHON` и требует psycopg2.

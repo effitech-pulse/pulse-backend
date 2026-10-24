@@ -1,0 +1,109 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Текущее ANA-02">
+    <mxGraphModel dx="1200" dy="900" grid="1" page="1" pageWidth="1400" pageHeight="1000">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="user" value="Пользователь" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="60" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway" value="ANA-02 gateway 8096&#10;Pulse fresh auth" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="470" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="api" value="Own synthetic API8036&#10;Local auth + catalog" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="880" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ss" value="Superset8097&#10;Native authoring / RLS" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="60" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="bi" value="Own synthetic BI&#10;2 curated views" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="470" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="meta" value="Own metadata&#10;User charts + dashboards" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="880" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="same-origin" edge="1" source="user" target="gateway" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="auth/me + scoped wells" edge="1" source="gateway" target="api" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="signed identity" edge="1" source="gateway" target="ss" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="reader SELECT + RLS" edge="1" source="ss" target="bi" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="native writes" edge="1" source="ss" target="meta" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="ANA-03 PREP100">
+    <mxGraphModel dx="1200" dy="900" grid="1" page="1" pageWidth="1400" pageHeight="1000">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="source" value="PREP source&#10;Existing cohort100 + DataAPI emulator" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="60" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="export" value="pulse-data batch&#10;RO PG + GET API, bounded7days" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="470" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="snapshot" value="Private ready snapshot&#10;SHA/counts/cohort/provenance" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="880" y="60" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="loader" value="Offline loader&#10;Gateway stopped; paired rollback" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="60" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="app" value="Own app8046&#10;Copied PK/catalog + new local auth" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="470" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="bi" value="Own BI&#10;3 curated views + immutable versions" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="880" y="300" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway" value="ANA-03 gateway8106&#10;Fresh identity + full catalog guard" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="60" y="540" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ss" value="Superset8107&#10;Native authoring + request RLS" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="470" y="540" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="meta" value="Own metadata&#10;New PrepCurated + user objects" vertex="1" parent="1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#edf3ff;strokeColor=#2f6fed;">
+          <mxGeometry x="880" y="540" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="READ ONLY; no source writes" edge="1" source="source" target="export" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="private files outside Git" edge="1" source="export" target="snapshot" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="validate before writes" edge="1" source="snapshot" target="loader" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="catalog transaction" edge="1" source="loader" target="app" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="atomic3views publication" edge="1" source="loader" target="bi" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="identity authority; fresh scopes" edge="1" source="gateway" target="app" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="snapshot/catalog hash guard" edge="1" source="gateway" target="bi" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="realm + snapshot HMAC" edge="1" source="gateway" target="ss" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="reader SELECT only3views" edge="1" source="ss" target="bi" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="native authoring writes" edge="1" source="ss" target="meta" parent="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

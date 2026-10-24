@@ -1,4 +1,4 @@
-"""Изолированный same-origin шлюз Pulse → Superset для synthetic-пилота."""
+"""Изолированный same-origin шлюз Pulse → Superset для synthetic/PREP пилотов."""
 from __future__ import annotations
 
 import base64
@@ -28,6 +28,39 @@ class AccessDenied(ValueError):
 
 class UpstreamUnavailable(OSError):
     """Источник текущей авторизации недоступен; доступ закрыт."""
+
+
+def data_mode() -> str:
+    """Выбирает явный PREP профиль; ошибочный режим не включает fallback."""
+    mode = os.environ.get("PULSE_BI_MODE", "synthetic")
+    if mode not in {"synthetic", "prep_test"}:
+        raise ValueError("PULSE_BI_MODE must be synthetic or prep_test")
+    return mode
+
+
+def real_scope(scoped_ids: list[int], catalog_ids: set[int]) -> list[int]:
+    """Пересекает свежие серверные права с точным фондом снимка."""
+    if (not isinstance(scoped_ids, list) or len(scoped_ids) > 5000
+            or any(type(i) is not int or i <= 0 for i in scoped_ids)):
+        raise AccessDenied("Invalid well scope")
+    return sorted(set(scoped_ids) & catalog_ids)
+
+
+def prep_api_allowed(method: str, target: str) -> bool:
+    """Ограничивает замороженный PREP realm входом и чтением справочников."""
+    path = urlsplit(target).path
+    if method in {"GET", "HEAD"}:
+        return path in {"/api/v1/auth/me", "/api/v1/wells", "/api/v1/ngdu", "/api/v1/departments"}
+    return method == "POST" and path in {"/api/v1/auth/login", "/api/v1/auth/logout"}
+
+
+def guarded_snapshot() -> dict[str, Any]:
+    """Скрывает ошибки БД и закрывает доступ при недоступном guard."""
+    try:
+        from real_data import current_snapshot
+        return current_snapshot()
+    except Exception as exc:
+        raise UpstreamUnavailable("PREP snapshot unavailable") from exc
 
 
 def validate_principal(value: dict[str, Any]) -> dict[str, Any]:
@@ -162,7 +195,7 @@ class Gateway(BaseHTTPRequestHandler):
                 raise AccessDenied("Pulse session invalid", status)
             raise UpstreamUnavailable("Pulse authorization unavailable")
         before = validate_principal(json.loads(raw))
-        status, _, raw = fetch(api, "GET", "/api/v1/wells?active_only=false", headers)
+        status, _, raw = fetch(api, "GET", "/api/v1/wells?active_only=false&archive=all" if data_mode() == "prep_test" else "/api/v1/wells?active_only=false", headers)
         if status != 200:
             if status in {401, 403}:
                 raise AccessDenied("Unable to resolve well scope", status)
@@ -177,6 +210,11 @@ class Gateway(BaseHTTPRequestHandler):
         after = validate_principal(json.loads(raw)) if status == 200 else None
         if before != after:
             raise AccessDenied("Authorization changed during request")
+        if data_mode() == "prep_test":
+            snapshot = guarded_snapshot()
+            return dict(before, allowed_well_ids=real_scope(ids, set(snapshot["cohort_ids"])),
+                        realm="ana03-prep", snapshot_id=snapshot["snapshot_id"],
+                        catalog_hash=snapshot["catalog_hash"])
         return dict(before, allowed_well_ids=[i for i in ids if 1 <= i <= 100])
 
     def handle_request(self) -> None:
@@ -204,19 +242,30 @@ class Gateway(BaseHTTPRequestHandler):
                     if self.command != "GET":
                         self.reply(405, [], b"Method not allowed")
                         return
-                    data = json.dumps({"allowed": True, "account_id": identity["account_id"], "role": identity["role"]}).encode()
+                    metadata = {"allowed": True, "account_id": identity["account_id"], "role": identity["role"]}
+                    if data_mode() == "prep_test":
+                        from real_data import session_metadata
+                        try:
+                            metadata.update(session_metadata(identity))
+                        except Exception as exc:
+                            raise UpstreamUnavailable("PREP metadata unavailable") from exc
+                    data = json.dumps(metadata).encode()
                     self.reply(200, [("Content-Type", "application/json")], data)
                     return
                 upstream = os.environ.get("SUPERSET_URL", "http://127.0.0.1:8097")
                 headers["X-Pulse-Proof"] = sign_identity(identity, self.command, self.path, os.environ["PULSE_BI_GATEWAY_SECRET"])
                 cookies = SimpleCookie(self.headers.get("Cookie", ""))
-                headers["Cookie"] = "; ".join(v.OutputString(attrs=[]) for k, v in cookies.items() if k == "pulse_bi_session")
+                headers["Cookie"] = "; ".join(v.OutputString(attrs=[]) for k, v in cookies.items() if k == ("pulse_ana03_bi_session" if data_mode() == "prep_test" else "pulse_bi_session"))
                 headers["X-Forwarded-Host"] = self.headers.get("Host", "127.0.0.1:8096")
                 headers["X-Forwarded-Proto"] = "http"
                 status, result_headers, data = fetch(upstream, self.command, self.path, headers, body, timeout=65)
                 result_headers = [(k, safe_location(v, upstream) if k.lower() == "location" else v) for k, v in result_headers]
                 self.reply(status, result_headers, data)
             elif path.startswith("/api/"):
+                if data_mode() == "prep_test" and not prep_api_allowed(self.command, self.path):
+                    raise AccessDenied("Frozen PREP catalog")
+                if data_mode() == "prep_test" and path in {"/api/v1/wells", "/api/v1/ngdu", "/api/v1/departments"}:
+                    guarded_snapshot()
                 headers["Cookie"] = pulse_cookie(self.headers.get("Cookie", "")) if "pulse_session=" in self.headers.get("Cookie", "") else ""
                 # Pulse compares browser Origin with Host for native CSRF.
                 headers["Host"] = self.headers.get("Host", "127.0.0.1:8096")
@@ -252,4 +301,5 @@ if __name__ == "__main__":
     if len(os.environ.get("PULSE_BI_GATEWAY_SECRET", "")) < 32:
         raise SystemExit("PULSE_BI_GATEWAY_SECRET must contain at least 32 characters")
     logging.basicConfig(level=logging.INFO)
-    ThreadingHTTPServer(("127.0.0.1", 8096), Gateway).serve_forever()
+    data_mode()
+    ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PULSE_BI_GATEWAY_PORT", "8096"))), Gateway).serve_forever()

@@ -11,11 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from superset import db
 from superset.security import SupersetSecurityManager
 
-from gateway import AccessDenied, verify_identity
+from gateway import AccessDenied, verify_identity, data_mode
 from policy import ScopeFilter, scope_filter
 from session_binding import bind_authority
 
-CURATED = {"telemetry_hourly", "incidents_aggregate"}
+CURATED = {"wells_registry", "telemetry_hourly", "incidents_journal"} if data_mode() == "prep_test" else {"telemetry_hourly", "incidents_aggregate"}
 
 
 class PulseSecurityManager(SupersetSecurityManager):
@@ -45,6 +45,8 @@ def configure_app(app: Flask) -> None:
                 path += "?" + request.query_string.decode("ascii")
             identity = verify_identity(request.headers.get("X-Pulse-Proof", ""),
                                        request.method, path, os.environ["PULSE_BI_GATEWAY_SECRET"])
+            if data_mode() == "prep_test" and (identity.get("realm") != "ana03-prep" or not identity.get("snapshot_id") or not identity.get("catalog_hash")):
+                raise AccessDenied("PREP realm required")
             fingerprint = scope_filter(identity).group_key
         except (AccessDenied, UnicodeError):
             logout_user()
@@ -57,8 +59,9 @@ def configure_app(app: Flask) -> None:
             abort(409, description="Pulse account or scope changed; reload Analytics")
         from superset import security_manager
         manager = security_manager
-        username = "pulse:" + str(identity["account_id"])
-        roles = [manager.find_role("Gamma"), manager.find_role("PilotCurated")]
+        role_name = "PrepCurated" if data_mode() == "prep_test" else "PilotCurated"
+        username = ("pulse:ana03-prep:" if data_mode() == "prep_test" else "pulse:") + str(identity["account_id"])
+        roles = [manager.find_role("Gamma"), manager.find_role(role_name)]
         if any(role is None for role in roles):
             abort(503, description="Pilot bootstrap required")
         user = manager.find_user(username=username)
@@ -73,7 +76,7 @@ def configure_app(app: Flask) -> None:
         if user is None or not user.active:
             abort(403)
         # A Pulse administrator receives exactly the same curated author rights.
-        if {role.name for role in user.roles} != {"Gamma", "PilotCurated"}:
+        if {role.name for role in user.roles} != {"Gamma", role_name}:
             user.roles = roles
             db.session.commit()
         logout_user()
@@ -94,7 +97,7 @@ def configure_app(app: Flask) -> None:
     def private_response(response: Any) -> Any:
         if response.mimetype == "text/html" and not response.direct_passthrough:
             html = response.get_data(as_text=True)
-            html = html.replace("</head>", '<link rel="stylesheet" href="/bi/pulse-assets/fonts.css"></head>', 1)
+            html = html.replace("</head>", '<link rel="stylesheet" href="/bi/pulse-assets/fonts.css"><link rel="stylesheet" href="/bi/pulse-assets/pulse.css"></head>', 1)
             response.set_data(html)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"

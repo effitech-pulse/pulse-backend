@@ -63,7 +63,7 @@ class GatewayHTTPTests(unittest.TestCase):
         Upstream.requests, Upstream.bi_requests = [], []
         self.stack = ExitStack()
         port = self.stack.enter_context(serve(Upstream))
-        self.stack.enter_context(patch.dict(os.environ, {"PULSE_API_URL": f"http://127.0.0.1:{port}", "SUPERSET_URL": f"http://127.0.0.1:{port}", "PULSE_BI_GATEWAY_SECRET": "s"*32}))
+        self.stack.enter_context(patch.dict(os.environ, {"PULSE_BI_MODE": "synthetic", "PULSE_API_URL": f"http://127.0.0.1:{port}", "SUPERSET_URL": f"http://127.0.0.1:{port}", "PULSE_BI_GATEWAY_SECRET": "s"*32}))
         self.port = self.stack.enter_context(serve(gateway.Gateway))
 
     def tearDown(self):
@@ -108,6 +108,31 @@ class GatewayHTTPTests(unittest.TestCase):
         Upstream.status = 500
         self.assertEqual(self.request("pulse_session=a", path="/bi/pulse-session")[0], 503)
         self.assertEqual(Upstream.bi_requests, [])
+
+    def test_prep_uses_full_archive_scope_and_snapshot_bound_identity(self):
+        snapshot = {"cohort_ids": [1, 1001], "snapshot_id": "test-snapshot", "catalog_hash": "catalog"}
+        with patch.dict(os.environ, {"PULSE_BI_MODE":"prep_test"}), patch.object(gateway,"guarded_snapshot",return_value=snapshot):
+            status, _, body = self.request("pulse_session=a")
+            self.assertEqual(status,200)
+            identity=json.loads(body)
+            self.assertEqual(identity["realm"],"ana03-prep")
+            self.assertEqual(identity["snapshot_id"],"test-snapshot")
+            self.assertEqual(identity["allowed_well_ids"],[1])
+            self.assertIn("/api/v1/wells?active_only=false&archive=all",[p for p,_ in Upstream.requests])
+            # Revoked or empty server scope must never widen to the cohort.
+            snapshot["cohort_ids"]=[]
+            self.assertEqual(json.loads(self.request("pulse_session=a")[2])["allowed_well_ids"],[])
+        with patch.dict(os.environ, {"PULSE_BI_MODE":"prep_test"}), patch.object(gateway,"guarded_snapshot",side_effect=gateway.UpstreamUnavailable()):
+            self.assertEqual(self.request("pulse_session=a")[0],503)
+
+    def test_prep_catalog_mutations_and_other_api_reads_never_reach_upstream(self):
+        with patch.dict(os.environ, {"PULSE_BI_MODE":"prep_test"}):
+            conn=http.client.HTTPConnection("127.0.0.1",self.port,timeout=3)
+            conn.request("PATCH","/api/v1/wells/1",body=b"{}",headers={"Cookie":"pulse_session=a"})
+            response=conn.getresponse(); response.read()
+            self.assertEqual(response.status,403); conn.close()
+            self.assertEqual(self.request("pulse_session=a",path="/api/v1/ml/status")[0],403)
+            self.assertEqual(Upstream.requests,[])
 
     def test_forged_identity_headers_cannot_replace_current_principal(self):
         status, _, body = self.request("pulse_session=a", {"X-Pulse-Proof": "forged", "Remote-User": "admin", "X-Forwarded-Host": "evil.test", "Authorization": "Bearer fake"})

@@ -23,14 +23,90 @@
       "fontWeightStrong": 500,
       "lineHeight": 1.4285714285714286,
       "controlHeight": 40,
-      "fontUrls": []
+      "fontUrls": [],
+      "brandAppName": "Пульс · Аналитика",
+      "brandLogoUrl": "/pulse-assets/pulse-mark.svg",
+      "brandLogoAlt": "Пульс скважины",
+      "brandLogoHeight": "24px",
+      "brandLogoMargin": "10px 0",
+      "brandIconMaxWidth": 24,
+      "colorLinkHover": "#1e51c7",
+      "colorLinkActive": "#1e51c7",
+      "colorPrimaryText": "#2f6fed",
+      "colorTextHeading": "#1d2b3a",
+      "colorTextLabel": "#1d2b3a",
+      "colorTextDescription": "#657487",
+      "colorTextPlaceholder": "#657487",
+      "colorSplit": "#dce3ea",
+      "controlOutline": "#2f6fed",
+      "controlOutlineWidth": 2,
+      "buttonSecondaryColor": "#1d2b3a",
+      "buttonSecondaryBg": "#ffffff",
+      "buttonSecondaryBorderColor": "#dce3ea",
+      "buttonSecondaryHoverColor": "#1e51c7",
+      "buttonSecondaryHoverBg": "#edf3ff",
+      "buttonSecondaryHoverBorderColor": "#2f6fed",
+      "buttonSecondaryActiveColor": "#1d2b3a",
+      "buttonSecondaryActiveBg": "#edf3ff",
+      "buttonSecondaryActiveBorderColor": "#2f6fed"
     },
     "components": {
       "Input": {
-        "controlHeight": 44
+        "controlHeight": 44,
+        "activeBorderColor": "#2f6fed",
+        "hoverBorderColor": "#2f6fed",
+        "activeShadow": "none"
       },
       "Select": {
-        "controlHeight": 44
+        "controlHeight": 44,
+        "selectorBg": "#ffffff",
+        "optionSelectedBg": "#edf3ff",
+        "optionSelectedColor": "#1d2b3a",
+        "activeBorderColor": "#2f6fed",
+        "hoverBorderColor": "#2f6fed",
+        "activeOutlineColor": "#2f6fed"
+      },
+      "Button": {
+        "colorPrimary": "#2f6fed",
+        "colorPrimaryHover": "#285fd8",
+        "colorPrimaryActive": "#1e51c7",
+        "colorTextLightSolid": "#ffffff",
+        "defaultBg": "#ffffff",
+        "defaultColor": "#1d2b3a",
+        "defaultBorderColor": "#dce3ea",
+        "defaultHoverColor": "#1e51c7",
+        "defaultHoverBorderColor": "#2f6fed",
+        "defaultActiveColor": "#1d2b3a",
+        "defaultActiveBorderColor": "#2f6fed",
+        "primaryShadow": "none",
+        "defaultShadow": "none",
+        "borderRadius": 4,
+        "fontSize": 14,
+        "fontWeight": 500
+      },
+      "Table": {
+        "headerBg": "#f3f5f7",
+        "headerColor": "#1d2b3a",
+        "borderColor": "#dce3ea",
+        "rowHoverBg": "#f3f5f7",
+        "rowSelectedBg": "#edf3ff",
+        "cellPaddingBlockMD": 8,
+        "cellPaddingInlineMD": 12
+      },
+      "Modal": {
+        "headerBg": "#ffffff",
+        "contentBg": "#ffffff",
+        "titleColor": "#1d2b3a",
+        "footerBg": "transparent",
+        "borderRadiusLG": 4
+      },
+      "Menu": {
+        "itemSelectedBg": "#edf3ff",
+        "itemSelectedColor": "#2f6fed",
+        "horizontalItemSelectedColor": "#2f6fed",
+        "itemBorderRadius": 4,
+        "itemHeight": 44,
+        "horizontalLineHeight": "44px"
       }
     }
   },
@@ -59,14 +135,89 @@
       "lineHeight": 1.4285714285714286,
       "controlHeight": 40,
       "fontUrls": [],
-      "colorLinkHover": "#aac8ff"
+      "colorLinkHover": "#aac8ff",
+      "brandAppName": "Пульс · Аналитика",
+      "brandLogoUrl": "/pulse-assets/pulse-mark.svg",
+      "brandLogoAlt": "Пульс скважины",
+      "brandLogoHeight": "24px",
+      "brandLogoMargin": "10px 0",
+      "brandIconMaxWidth": 24,
+      "colorLinkActive": "#82adff",
+      "colorPrimaryText": "#82adff",
+      "colorTextHeading": "#e5edf7",
+      "colorTextLabel": "#e5edf7",
+      "colorTextDescription": "#9eafc4",
+      "colorTextPlaceholder": "#9eafc4",
+      "colorSplit": "#2d3e53",
+      "controlOutline": "#82adff",
+      "controlOutlineWidth": 2,
+      "buttonSecondaryColor": "#e5edf7",
+      "buttonSecondaryBg": "#141e2b",
+      "buttonSecondaryBorderColor": "#607893",
+      "buttonSecondaryHoverColor": "#aac8ff",
+      "buttonSecondaryHoverBg": "#1d3455",
+      "buttonSecondaryHoverBorderColor": "#82adff",
+      "buttonSecondaryActiveColor": "#e5edf7",
+      "buttonSecondaryActiveBg": "#1d3455",
+      "buttonSecondaryActiveBorderColor": "#82adff"
     },
     "components": {
       "Input": {
-        "controlHeight": 44
+        "controlHeight": 44,
+        "activeBorderColor": "#82adff",
+        "hoverBorderColor": "#82adff",
+        "activeShadow": "none"
       },
       "Select": {
-        "controlHeight": 44
+        "controlHeight": 44,
+        "selectorBg": "#141e2b",
+        "optionSelectedBg": "#1d3455",
+        "optionSelectedColor": "#e5edf7",
+        "activeBorderColor": "#82adff",
+        "hoverBorderColor": "#82adff",
+        "activeOutlineColor": "#82adff"
+      },
+      "Button": {
+        "colorPrimary": "#2f6fed",
+        "colorPrimaryHover": "#285fd8",
+        "colorPrimaryActive": "#1e51c7",
+        "colorTextLightSolid": "#ffffff",
+        "defaultBg": "#141e2b",
+        "defaultColor": "#e5edf7",
+        "defaultBorderColor": "#607893",
+        "defaultHoverColor": "#aac8ff",
+        "defaultHoverBorderColor": "#82adff",
+        "defaultActiveColor": "#e5edf7",
+        "defaultActiveBorderColor": "#82adff",
+        "primaryShadow": "none",
+        "defaultShadow": "none",
+        "borderRadius": 4,
+        "fontSize": 14,
+        "fontWeight": 500
+      },
+      "Table": {
+        "headerBg": "#0c131d",
+        "headerColor": "#e5edf7",
+        "borderColor": "#2d3e53",
+        "rowHoverBg": "#0c131d",
+        "rowSelectedBg": "#1d3455",
+        "cellPaddingBlockMD": 8,
+        "cellPaddingInlineMD": 12
+      },
+      "Modal": {
+        "headerBg": "#141e2b",
+        "contentBg": "#141e2b",
+        "titleColor": "#e5edf7",
+        "footerBg": "transparent",
+        "borderRadiusLG": 4
+      },
+      "Menu": {
+        "itemSelectedBg": "#1d3455",
+        "itemSelectedColor": "#82adff",
+        "horizontalItemSelectedColor": "#82adff",
+        "itemBorderRadius": 4,
+        "itemHeight": 44,
+        "horizontalLineHeight": "44px"
       }
     }
   }
