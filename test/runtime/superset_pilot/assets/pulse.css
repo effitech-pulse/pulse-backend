@@ -266,7 +266,7 @@ main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search
   border-color: var(--pulse-filter-accent); outline: 2px solid var(--pulse-filter-accent); outline-offset: 2px; box-shadow: none;
 }
 [data-test="chart-list-view"].superset-list-view > .header > div:has(> .toggle-button) {
-  display: flex; flex: 0 0 auto; gap: 8px; align-items: center; margin-top: 29px;
+  display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; align-items: center; margin-top: 29px;
 }
 [data-test="chart-list-view"].superset-list-view > .header .toggle-button[role="button"] {
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-width: 40px; padding: 0; margin: 0; border-radius: 4px; color: var(--pulse-filter-ink);
