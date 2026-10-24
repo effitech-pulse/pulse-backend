@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -71,5 +72,56 @@ func TestCredentialsSecureAndNeverOverwritten(t *testing.T) {
 	}
 	if _, _, e = credentialsFile(link); e == nil {
 		t.Fatal("symlink accepted")
+	}
+}
+
+func TestFailedApplyPreservesPublishedCredentials(t *testing.T) {
+	t.Setenv("DEMO_DATABASE_URL", "postgres://postgres:pulse-test@localhost:1/pulse_test?sslmode=disable")
+	path := filepath.Join(t.TempDir(), "credentials.json")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out bytes.Buffer
+	err := run(ctx, []string{"--apply", "--schema", "demo_test_canceled", "--credentials-out", path}, &out)
+	if err == nil {
+		t.Fatal("cancel ignored")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal("published credentials were removed after uncertain apply", err)
+	}
+	var creds []domain.DemoCredential
+	if err = json.Unmarshal(data, &creds); err != nil || len(creds) != 10 {
+		t.Fatal("retained file is incomplete", err)
+	}
+}
+
+func TestConcurrentCredentialsPublishOneCompleteFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "credentials.json")
+	const writers = 32
+	start := make(chan struct{})
+	results := make(chan []domain.DemoCredential, writers)
+	failures := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		go func() { <-start; creds, _, err := credentialsFile(path); results <- creds; failures <- err }()
+	}
+	close(start)
+	var first []domain.DemoCredential
+	for i := 0; i < writers; i++ {
+		creds := <-results
+		err := <-failures
+		if err != nil {
+			t.Error("creator saw partial publication", err)
+			continue
+		}
+		if first == nil {
+			first = creds
+		}
+		if !reflect.DeepEqual(first, creds) {
+			t.Error("creators used different credentials")
+		}
+	}
+	files, err := os.ReadDir(filepath.Dir(path))
+	if err != nil || len(files) != 1 {
+		t.Fatal("private staging files leaked", files, err)
 	}
 }

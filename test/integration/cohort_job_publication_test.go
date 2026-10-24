@@ -67,8 +67,15 @@ func TestCohortPublicationPreservesAlertReset(t *testing.T) {
 		if e != nil || claim == nil {
 			t.Fatal(e)
 		}
+		lease := claim.Lease()
 		for i := 0; i < 100; i++ {
-			x, e := r.NextCohortMember(ctx, claim.Lease())
+			// Этот тест проверяет публикацию, а не истечение lease. Как worker,
+			// сохраняем живую lease даже при медленной race/DB проверке100 участников.
+			if e = r.RenewCohortJob(ctx, lease); e != nil {
+				claim.Close()
+				t.Fatal(e)
+			}
+			x, e := r.NextCohortMember(ctx, lease)
 			if e != nil || x == nil {
 				claim.Close()
 				t.Fatal(e)

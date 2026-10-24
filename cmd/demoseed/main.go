@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"syscall"
 	"time"
@@ -87,16 +88,10 @@ func run(parent context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("cannot open demo database")
 	}
 	defer pool.Close()
-	credentials, created, err := credentialsFile(*credentialsPath)
+	credentials, _, err := credentialsFile(*credentialsPath)
 	if err != nil {
 		return err
 	}
-	success := false
-	defer func() {
-		if created && !success {
-			_ = os.Remove(*credentialsPath)
-		}
-	}()
 	result, err := service.ApplyDemoSeed(ctx, postgres.New(pool), p, credentials)
 	if err != nil {
 		var pgerr *pgconn.PgError
@@ -108,46 +103,62 @@ func run(parent context.Context, args []string, out io.Writer) error {
 		}
 		return fmt.Errorf("demo apply failed: %w", err)
 	}
-	success = true
 	return json.NewEncoder(out).Encode(result)
 }
 
-// credentialsFile создаёт секреты до транзакции: успешный commit никогда не
-// опережает сохранение паролей. Повтор использует тот же 0600 файл без overwrite.
+// credentialsFile публикует полностью записанный0600 файл атомарным Link,
+// никогда не заменяет/удаляет published credentials, даже при неизвестном COMMIT.
+// Конкурирующие создатели читают одни и те же уже опубликованные байты.
 func credentialsFile(path string) (credentials []domain.DemoCredential, created bool, err error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err == nil {
-		defer f.Close()
-		ok := false
-		defer func() {
-			if !ok {
-				_ = os.Remove(path)
-			}
-		}()
-		for _, login := range service.DemoLogins() {
-			secret := make([]byte, 24)
-			if _, err = rand.Read(secret); err != nil {
-				return nil, false, fmt.Errorf("cannot generate demo credentials")
-			}
-			credentials = append(credentials, domain.DemoCredential{Login: login, Password: base64.RawURLEncoding.EncodeToString(secret)})
-		}
-		if err = json.NewEncoder(f).Encode(credentials); err != nil {
-			return nil, false, fmt.Errorf("cannot write demo credentials")
-		}
-		if err = f.Sync(); err != nil {
-			return nil, false, fmt.Errorf("cannot sync demo credentials")
-		}
-		if err = f.Close(); err != nil {
-			return nil, false, fmt.Errorf("cannot close demo credentials")
-		}
-		ok = true
-		return credentials, true, nil
+	if _, err = os.Lstat(path); err == nil {
+		return readCredentials(path)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, false, fmt.Errorf("cannot inspect demo credentials path")
 	}
-	if !errors.Is(err, os.ErrExist) {
-		return nil, false, fmt.Errorf("cannot create demo credentials file")
+	f, err := os.CreateTemp(filepath.Dir(path), ".demoseed-credentials-*")
+	if err != nil {
+		return nil, false, fmt.Errorf("cannot stage demo credentials")
 	}
+	private := f.Name()
+	defer os.Remove(private)
+	defer f.Close()
+	for _, login := range service.DemoLogins() {
+		secret := make([]byte, 24)
+		if _, err = rand.Read(secret); err != nil {
+			return nil, false, fmt.Errorf("cannot generate demo credentials")
+		}
+		credentials = append(credentials, domain.DemoCredential{Login: login, Password: base64.RawURLEncoding.EncodeToString(secret)})
+	}
+	if err = json.NewEncoder(f).Encode(credentials); err != nil {
+		return nil, false, fmt.Errorf("cannot stage demo credentials JSON")
+	}
+	if err = f.Sync(); err != nil {
+		return nil, false, fmt.Errorf("cannot sync demo credentials")
+	}
+	if err = f.Close(); err != nil {
+		return nil, false, fmt.Errorf("cannot close staged demo credentials")
+	}
+	if err = os.Link(private, path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return readCredentials(path)
+		}
+		return nil, false, fmt.Errorf("cannot publish demo credentials without overwrite")
+	}
+	// Сохраняем имя в каталоге до обращения к БД. При ошибке published файл остаётся.
+	dir, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return nil, true, fmt.Errorf("cannot open demo credentials directory")
+	}
+	defer dir.Close()
+	if err = dir.Sync(); err != nil {
+		return nil, true, fmt.Errorf("cannot sync demo credentials directory; published credentials retained")
+	}
+	return credentials, true, nil
+}
+
+func readCredentials(path string) (credentials []domain.DemoCredential, created bool, err error) {
 	// O_NOFOLLOW и fstat закрывают подмену последнего компонента symlink-ом.
-	f, err = os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, false, fmt.Errorf("cannot safely open existing credentials")
 	}
