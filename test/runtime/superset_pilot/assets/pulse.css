@@ -407,3 +407,7 @@ main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search
 [data-test="dashboard-list-view"] [data-test="styled-card"].ant-card .ant-card-meta-title {
   height: auto; max-height: none; overflow: visible; white-space: normal;
 }
+/* Published keeps its native Pulse success foreground with a quiet semantic fill. */
+[data-test="dashboard-list-view"] .ant-tag:has([data-test="check-circle"]) {
+  background: light-dark(#edf8f1, #1c3329); border-color: light-dark(#dce3ea, #2d3e53);
+}
