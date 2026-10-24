@@ -25,3 +25,7 @@
   .superset-button[data-test="modal-confirm-button"],
   .superset-button[data-test="modal-cancel-button"] { transition: none; }
 }
+/* Chart creation uses the available workspace; preserve native 16px padding. */
+main.ant-layout-content > div:has(> h3):has([data-test="viztype-selector-container"]) {
+  width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box;
+}
