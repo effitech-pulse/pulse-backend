@@ -40,7 +40,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		mode = domain.RBACCompat
 	}
 	ctx = domain.WithRBACMode(ctx, mode)
-	store := postgres.New(pool).WithExecutionProfile(c.AuthMode, c.AppScope)
+	store := postgres.New(pool).WithAuditRetentionDays(c.AuditRetentionDays).WithExecutionProfile(c.AuthMode, c.AppScope)
 	if err := store.ValidateRBAC(ctx, mode); err != nil {
 		pool.Close()
 		return nil, err

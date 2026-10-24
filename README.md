@@ -91,7 +91,7 @@ make build
 ./bin/api
 ```
 
-Миграции выполняются явно; текущая Go-схема имеет версию16 (additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения16 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
+Миграции выполняются явно; текущая Go-схема имеет версию17 (паспорт demo seed поверх RBAC16 и persisted worker authority, collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения17 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
 
 Проверьте доступность:
 
@@ -101,6 +101,8 @@ curl http://127.0.0.1:8000/health
 ```
 
 При недоступности ML реестр и scoped справочники остаются доступны. Прямые ML-запросы могут вернуть503; cohort bulk сохраняет отдельные error/insufficient outcomes и не подменяет их нулевым риском.
+
+Отдельный синтетический год (60 скважин, 10 аккаунтов): [demo seed](docs/demo-seed.md). `bin/demoseed` по умолчанию выполняет offline preview; apply требует отдельного `DEMO_DATABASE_URL`, мигрированной схемы и файла паролей 0600.
 
 ## Что предоставляет API
 
@@ -125,7 +127,7 @@ curl http://127.0.0.1:8000/health
 
 ```sh
 make check       # unit-тесты, границы слоёв, race detector, vet, форматирование
-make build       # bin/api, bin/migrate, bin/adminuser, bin/cohort, bin/worker, bin/cohort-worker, bin/collection-worker
+make build       # bin/api, bin/migrate, bin/adminuser, bin/cohort, bin/demoseed, bin/worker, bin/cohort-worker, bin/collection-worker
 ```
 
 Интеграционные тесты:

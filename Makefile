@@ -1,6 +1,7 @@
 GO ?= go
 .PHONY: build run migrate test integration vet fmt check test-db-up test-db-down
 build:
+	$(GO) build -trimpath -o bin/demoseed ./cmd/demoseed
 	$(GO) build -trimpath -o bin/collection-worker ./cmd/collection-worker
 	$(GO) build -trimpath -o bin/cohort-worker ./cmd/cohort-worker
 	$(GO) build -trimpath -o bin/worker ./cmd/worker
@@ -13,7 +14,7 @@ run:
 migrate:
 	$(GO) run ./cmd/migrate
 test:
-	$(GO) test -race ./internal/... ./test/architecture/...
+	$(GO) test -race ./cmd/demoseed/... ./internal/... ./test/architecture/...
 integration:
 	@test -n "$(TEST_DATABASE_URL)" || (echo "TEST_DATABASE_URL is required" >&2; exit 1)
 	$(GO) test -race -count=1 ./test/integration/...

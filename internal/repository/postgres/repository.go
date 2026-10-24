@@ -23,6 +23,7 @@ type db interface {
 
 type Repository struct {
 	pool                  *pgxpool.Pool
+	auditRetentionDays    int
 	legacyResearchUnbound bool
 	fileJobPolicy         *domain.FileJobPolicy
 	cohortJobPolicy       *domain.CohortJobPolicy
@@ -32,7 +33,7 @@ type Repository struct {
 }
 
 func New(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
+	return &Repository{pool: pool, auditRetentionDays: 7, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
 }
 
 func Open(ctx context.Context, c config.Config) (*pgxpool.Pool, error) {
@@ -148,4 +149,12 @@ func remove(ctx context.Context, db db, query sq.DeleteBuilder) error {
 		return domain.NewError(domain.Missing, "Запись не найдена")
 	}
 	return nil
+}
+
+// WithAuditRetentionDays задаёт проверенный срок хранения; ноль сохраняет default.
+func (r *Repository) WithAuditRetentionDays(days int) *Repository {
+	if days > 0 && days <= 36500 {
+		r.auditRetentionDays = days
+	}
+	return r
 }

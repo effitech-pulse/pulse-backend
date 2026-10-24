@@ -57,8 +57,11 @@ var collectionJobsSchema string
 //go:embed rbac.sql
 var rbacSchema string
 
+//go:embed demo_seed.sql
+var demoSeedSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 16
+const CurrentVersion = 17
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -154,6 +157,9 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if _, err = tx.Exec(ctx, rbacSchema); err != nil {
 			return err
 		}
+	}
+	if _, err = tx.Exec(ctx, demoSeedSchema); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }

@@ -16,6 +16,7 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
+	AuditRetentionDays           int
 	CollectionJobMode            string
 	CollectionJobManifest        string
 	CollectionJobManifestSHA256  string
@@ -168,6 +169,11 @@ func Load() (Config, error) {
 	if c.MLTimeout <= 0 {
 		return c, fmt.Errorf("ML_SERVICE_TIMEOUT_S must be at least 1 ns")
 	}
+	retention, err := envInt("AUDIT_RETENTION_DAYS", 7)
+	if err != nil || retention < 1 || retention > 36500 {
+		return c, fmt.Errorf("AUDIT_RETENTION_DAYS must be between 1 and 36500")
+	}
+	c.AuditRetentionDays = retention
 	size, err := envInt("DB_POOL_SIZE", 5)
 	if err != nil || size < 2 || size > 1000 {
 		return c, fmt.Errorf("DB_POOL_SIZE must be between 2 and 1000")

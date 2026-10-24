@@ -140,3 +140,23 @@ func TestRBACModeValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestAuditRetentionDays(t *testing.T) {
+	t.Setenv("APP_SCOPE", "research")
+	t.Setenv("AUDIT_RETENTION_DAYS", "400")
+	c, err := Load()
+	if err != nil || c.AuditRetentionDays != 400 {
+		t.Fatalf("retention: %d %v", c.AuditRetentionDays, err)
+	}
+	for _, value := range []string{"0", "-1", "abc", "36501"} {
+		t.Setenv("AUDIT_RETENTION_DAYS", value)
+		if _, err := Load(); err == nil {
+			t.Fatalf("accepted %q", value)
+		}
+	}
+	t.Setenv("AUDIT_RETENTION_DAYS", "7")
+	c, err = Load()
+	if err != nil || c.AuditRetentionDays != 7 {
+		t.Fatal(c.AuditRetentionDays, err)
+	}
+}
