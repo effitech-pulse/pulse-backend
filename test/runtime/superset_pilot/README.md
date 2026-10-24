@@ -105,8 +105,8 @@ Roboto400/500/700 latin+cyrillic поставляется локально с л
 в backend MO и frontend JED1.x JSON; перевод не загружается с внешней сети.
 Stylesheet добавляется в HTML head, а не в HTTPS-only token fontUrls. Native
 navigation остаётся доступной внутри iframe, чтобы не потерять editor controls.
-Синхронизацию выбранной темы с Pulse выполняет frontend adapter; reload dirty
-редактора требует подтверждения пользователя в интерфейсе.
+Тема синхронизируется frontend adapter через native system mode без reload.
+Защита несохранённых правок при выходе из редактора сохраняется.
 
 ## Проверки и остановка
 
@@ -141,3 +141,12 @@ scientific acceptance находятся вне области этого throwa
 PREP emulator, журнал может быть пустым. Исходники/контейнеры ANA-02 не меняются.
 Provision/load/guard/rollback и границы приёмки: [runbook](../../../docs/superset-real-data.md).
 Host Python выбирается через `PULSE_BI_PYTHON` и требует psycopg2.
+
+### Один переключатель темы Pulse
+
+В этом runtime тема выбирается переключателем Pulse. Frontend adapter до boot
+задаёт native Superset mode `system`, а `color-scheme` существующего iframe
+передаёт тему Pulse штатному media-query listener без reload документа.
+Дублирующее native theme submenu скрыто узким CSS-hook `data-menu-id` с суффиксом
+`-theme-sub-menu`, чтобы его явный mode не отключал синхронизацию. Native меню
+создания и настройки остаются доступны; разрешения и содержимое не меняются.
