@@ -27,6 +27,10 @@ def main() -> None:
     directory = Path("/app/superset/translations/ru/LC_MESSAGES")
     with (directory / "messages.po").open("rb") as source:
         catalog = read_po(source, locale="ru")
+    # Superset 6.1.0 ru ошибочно переводит будущую подсказку Save-as как сбой.
+    notice = catalog.get("A new chart will be created.")
+    if notice is not None:
+        notice.string = "Будет создана новая диаграмма."
     with (directory / "messages.mo").open("wb") as output:
         write_mo(output, catalog, use_fuzzy=True)
     payload = jed_catalog(catalog)
