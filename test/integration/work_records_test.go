@@ -66,7 +66,7 @@ func workApply(t *testing.T, r *postgres.Repository, ctx context.Context) domain
 	row.Intent = "apply_replacement"
 	row.Kind.Value = "replacement"
 	row.CompletedOn = domain.Field[domain.PassportDate]{Present: true, Value: "2026-10-24"}
-	row.Equipment = &domain.WorkEquipment{Slot: "pump"}
+	row.Equipment = &domain.WorkEquipmentPatch{Slot: "pump"}
 	row.Replacement = &domain.PassportMutation{WellID: 1, ExpectedWellRevision: 1, ExpectedPassportRevision: v.Revision, Slot: "pump", Action: "replace", ComponentID: v.Slots[0].ComponentID, InstallationID: v.Slots[0].ID}
 	row.Replacement.Model = domain.Field[string]{Present: true, Value: "Новый"}
 	return row

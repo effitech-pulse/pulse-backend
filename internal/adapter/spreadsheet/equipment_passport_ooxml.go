@@ -74,6 +74,11 @@ func passportAttr(s xml.StartElement, key string) string {
 
 // passportPreflight bounds decompression and inspects raw cell values before Excelize.
 func passportPreflight(ctx context.Context, raw []byte) (map[string]passportSheet, error) {
+	return boundedWorkbookPreflight(ctx, raw, []string{"meta", "components"}, passportMaxCells)
+}
+
+// boundedWorkbookPreflight shares only bounded ZIP/XML/text primitives between two strict codecs.
+func boundedWorkbookPreflight(ctx context.Context, raw []byte, allowedSheets []string, maxCells int) (map[string]passportSheet, error) {
 	z, e := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if e != nil {
 		return nil, passportFailure("workbook_structure", e)
@@ -225,11 +230,19 @@ func passportPreflight(ctx context.Context, raw []byte) (map[string]passportShee
 	if e != nil {
 		return nil, e
 	}
-	if len(names) != 2 || names["meta"] == "" || names["components"] == "" {
+	if len(names) != len(allowedSheets) {
 		return nil, passportFailure("workbook_structure", nil)
 	}
+	allowedParts := map[string]bool{}
+	for _, name := range allowedSheets {
+		part := names[name]
+		if !strings.HasPrefix(part, "xl/worksheets/") || parts[part] == nil || allowedParts[part] {
+			return nil, passportFailure("workbook_structure", nil)
+		}
+		allowedParts[part] = true
+	}
 	for n := range parts {
-		if strings.HasPrefix(n, "xl/worksheets/") && strings.HasSuffix(n, ".xml") && n != names["meta"] && n != names["components"] {
+		if strings.HasPrefix(n, "xl/worksheets/") && strings.HasSuffix(n, ".xml") && !allowedParts[n] {
 			return nil, passportStructure("unexpected worksheet")
 		}
 	}
@@ -259,7 +272,7 @@ func passportPreflight(ctx context.Context, raw []byte) (map[string]passportShee
 					seenRows[row] = true
 				case "c":
 					cells++
-					if cells > passportMaxCells {
+					if cells > maxCells {
 						return passportFailure("file_limit_exceeded", nil)
 					}
 					inCell = true

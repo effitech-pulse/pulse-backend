@@ -436,3 +436,21 @@ func workHydratePassportReceipt(ctx context.Context, tx pgx.Tx, receipt *domain.
 	}
 	return nil
 }
+
+func (r *Repository) ValidateWorkRecords(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var ready bool
+	e := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=20)
+ AND to_regclass('work_record') IS NOT NULL AND to_regclass('work_record_event') IS NOT NULL
+ AND to_regclass('work_preview') IS NOT NULL AND to_regclass('work_receipt') IS NOT NULL
+ AND to_regclass('work_record_equipment_link') IS NOT NULL AND to_regclass('work_record_activation') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='equipment_passport_event'::regclass AND tgname='passport_replace_work_required' AND tgdeferrable AND tginitdeferred AND tgenabled='O')`).Scan(&ready)
+	if e != nil {
+		return e
+	}
+	if !ready {
+		return domain.WorkError(domain.Unavailable, "work_records_schema_required")
+	}
+	return nil
+}

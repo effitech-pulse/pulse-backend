@@ -23777,7 +23777,7 @@
             "$ref": "#/components/schemas/PassportRevision"
           },
           "equipment": {
-            "$ref": "#/components/schemas/WorkEquipment"
+            "$ref": "#/components/schemas/WorkEquipmentPatch"
           },
           "replacement": {
             "$ref": "#/components/schemas/PassportMutation"
@@ -24242,6 +24242,50 @@
           "items",
           "next_cursor"
         ]
+      },
+      "WorkEquipmentPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "$ref": "#/components/schemas/PassportSlot"
+          },
+          "target_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "old_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "new_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "passport_event_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "old_model": {
+            "type": "string",
+            "nullable": true
+          },
+          "old_serial": {
+            "type": "string",
+            "nullable": true
+          },
+          "new_model": {
+            "type": "string",
+            "nullable": true
+          },
+          "new_serial": {
+            "type": "string",
+            "nullable": true
+          },
+          "applied_snapshot": {
+            "$ref": "#/components/schemas/PassportDiff"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "description": "Typed equipment PATCH: absent documentary old/new model/serial preserves on CORRECT, null clears. Structural IDs/slot remain immutable on existing work; absent structural fields preserve. applied_snapshot is output-only."
       }
     },
     "securitySchemes": {

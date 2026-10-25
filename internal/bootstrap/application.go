@@ -25,6 +25,7 @@ type Application struct {
 	pool            *pgxpool.Pool
 	client          *grpcml.GRPCClient
 	closePassportGC func()
+	closeWorkGC     func()
 }
 
 func New(ctx context.Context, c config.Config) (*Application, error) {
@@ -149,10 +150,21 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		pool.Close()
 		return nil, err
 	}
-	return &Application{HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC}, nil
+	var closeWorkGC func()
+	server.WorkRecords, closeWorkGC, err = buildWorkRecords(ctx, c, store, scope)
+	if err != nil {
+		closePassportGC()
+		_ = client.Close()
+		pool.Close()
+		return nil, err
+	}
+	return &Application{HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
 }
 
 func (a *Application) Close() {
+	if a.closeWorkGC != nil {
+		a.closeWorkGC()
+	}
 	if a.closePassportGC != nil {
 		a.closePassportGC()
 	}

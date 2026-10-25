@@ -116,6 +116,14 @@ func (r *Repository) PrepareWork(ctx context.Context, policy domain.WorkPolicy, 
 	if total >= 16 || own >= 2 {
 		return zero, domain.WorkError(domain.Limited, "preview_quota_exceeded")
 	}
+	if source.Source == "excel" {
+		for i := range prepared.Issues {
+			if prepared.Issues[i].Code == "reason_required" {
+				field := "meta.correction_reason"
+				prepared.Issues[i].Field = &field
+			}
+		}
+	}
 	id, stamp, e := workStamp(ctx, tx, "work_preview_id_seq")
 	if e != nil {
 		return zero, e
@@ -214,6 +222,8 @@ func (r *Repository) CancelWorkPreview(ctx context.Context, policy domain.WorkPo
 	return tx.Commit(ctx)
 }
 func (r *Repository) PurgeExpiredWorkPreviews(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	_, e := execute(ctx, r.pool, sqlBuilder.Update("work_preview").Set("payload", nil).Where(sq.Or{sq.Expr("expires_at<=clock_timestamp()"), sq.NotEq{"cancelled_at": nil}}).Where(sq.NotEq{"payload": nil}))
 	return e
 }

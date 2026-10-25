@@ -43,6 +43,9 @@ func workContent(m WorkMutation, c WorkContent) WorkContent {
 
 // WorkCreateFingerprint исключает concurrency/provenance, но хранит исходный physical intent.
 func WorkCreateFingerprint(m WorkMutation) (string, error) {
+	if m.Intent == "" {
+		m.Intent = "historical_fact"
+	}
 	var replacement *PassportMutation
 	if m.Replacement != nil {
 		v := *m.Replacement
@@ -64,7 +67,7 @@ func WorkCreateFingerprint(m WorkMutation) (string, error) {
 		Intent      string
 		Equipment   *WorkEquipment
 		Replacement *PassportMutation
-	}{workContent(m, WorkContent{}), m.Intent, m.Equipment, replacement})
+	}{workContent(m, WorkContent{}), m.Intent, workEquipmentValue(m.Equipment, nil), replacement})
 	if err != nil {
 		return "", err
 	}
@@ -158,7 +161,7 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 			next = *old
 			next.Revision++
 			if old.State == "voided" {
-				if m.Action == "void" {
+				if m.Action == "void" || m.Action == "correct" && !m.Kind.Null && !m.Description.Null && m.Replacement == nil && reflect.DeepEqual(workContent(m, old.WorkContent), old.WorkContent) && reflect.DeepEqual(workEquipmentValue(m.Equipment, old.Equipment), old.Equipment) {
 					out.UnchangedCount++
 					out.Unchanged = append(out.Unchanged, *old)
 					continue
@@ -179,10 +182,11 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 				return out, WorkError(Invalid, "unexpected_replacement")
 			}
 			if old != nil && m.Equipment != nil {
+				merged := workEquipmentValue(m.Equipment, old.Equipment)
 				if old.Equipment == nil {
 					issue(m, "equipment", "equipment_link_immutable")
 				} else {
-					before, after := *old.Equipment, *m.Equipment
+					before, after := *old.Equipment, *merged
 					before.OldModel = nil
 					before.OldSerial = nil
 					before.NewModel = nil
@@ -193,23 +197,18 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 					after.NewSerial = nil
 					if !reflect.DeepEqual(before, after) {
 						issue(m, "equipment", "equipment_link_immutable")
-					} else if old.Effect != "applied_replacement" {
-						v := *m.Equipment
-						next.Equipment = &v
+					} else {
+						next.Equipment = merged
 					}
 				}
 			}
-
 			if m.Action == "create" {
-				next.Equipment = m.Equipment
+				next.Equipment = workEquipmentValue(m.Equipment, nil)
 				if m.Intent != "" && m.Intent != "historical_fact" && m.Intent != "apply_replacement" {
 					return out, WorkError(Invalid, "invalid_intent")
 				}
 			}
-			if m.Action == "correct" && strings.TrimSpace(m.Reason) == "" {
-				issue(m, "reason", "reason_required")
-			}
-			if old != nil && old.Effect == "applied_replacement" && (next.Kind != old.Kind || !reflect.DeepEqual(next.StartedOn, old.StartedOn) || !reflect.DeepEqual(next.CompletedOn, old.CompletedOn) || m.Equipment != nil && !reflect.DeepEqual(m.Equipment, old.Equipment) || m.Replacement != nil) {
+			if old != nil && old.Effect == "applied_replacement" && (next.Kind != old.Kind || !reflect.DeepEqual(next.StartedOn, old.StartedOn) || !reflect.DeepEqual(next.CompletedOn, old.CompletedOn) || m.Equipment != nil && !reflect.DeepEqual(next.Equipment, old.Equipment) || m.Replacement != nil) {
 				issue(m, "equipment", "applied_fields_immutable")
 			}
 			if !slices.Contains([]string{"maintenance", "repair", "inspection", "replacement", "other"}, next.Kind) {
@@ -354,6 +353,9 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 			out.Unchanged = append(out.Unchanged, *old)
 			continue
 		}
+		if m.Action == "correct" && strings.TrimSpace(m.Reason) == "" {
+			issue(m, "reason", "reason_required")
+		}
 		out.Diff = append(out.Diff, WorkDiff{RowKey: m.RowKey, Before: old, After: next})
 		out.ChangedCount++
 	}
@@ -376,4 +378,37 @@ func RedactWorkEquipment(r WorkRecord, allowed bool) WorkRecord {
 		r.EquipmentRedacted = true
 	}
 	return r
+}
+
+func workEquipmentValue(p *WorkEquipmentPatch, old *WorkEquipment) *WorkEquipment {
+	if p == nil {
+		return old
+	}
+	v := WorkEquipment{}
+	if old != nil {
+		v = *old
+	}
+	if p.Slot != "" {
+		v.Slot = p.Slot
+	}
+	if p.TargetInstallationID != nil {
+		v.TargetInstallationID = p.TargetInstallationID
+	}
+	if p.OldInstallationID != nil {
+		v.OldInstallationID = p.OldInstallationID
+	}
+	if p.NewInstallationID != nil {
+		v.NewInstallationID = p.NewInstallationID
+	}
+	if p.PassportEventID != nil {
+		v.PassportEventID = p.PassportEventID
+	}
+	if p.AppliedSnapshot != nil {
+		v.AppliedSnapshot = p.AppliedSnapshot
+	}
+	v.OldModel = workValue(v.OldModel, p.OldModel)
+	v.OldSerial = workValue(v.OldSerial, p.OldSerial)
+	v.NewModel = workValue(v.NewModel, p.NewModel)
+	v.NewSerial = workValue(v.NewSerial, p.NewSerial)
+	return &v
 }

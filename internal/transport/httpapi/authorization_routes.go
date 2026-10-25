@@ -12,6 +12,19 @@ type RoutePolicy struct {
 }
 
 var authorizationPolicies = []RoutePolicy{
+	{Method: "GET", Path: "/work-records/capabilities", Any: [][]domain.Permission{{"work_records.read"}, {"equipment_passports.read"}}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/wells/:well_id/work-records", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/work-records/:work_id", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/work-records/:work_id/history", All: []domain.Permission{"work_records.history.read"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/work-records/previews", All: []domain.Permission{"work_records.update"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/work-records/import/previews", All: []domain.Permission{"work_records.import"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/work-records/previews/:preview_id", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "DELETE", Path: "/work-records/previews/:preview_id", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/work-records/previews/:preview_id/commit", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/work-records/receipts/:receipt_id", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/work-records/template", All: []domain.Permission{"work_records.import"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/work-records/export", All: []domain.Permission{"work_records.export"}, ScopeRule: "PRIVATE"},
+
 	{Method: "GET", Path: "/wells/:well_id/daily-flow", All: []domain.Permission{"telemetry.read"}, ScopeRule: "W"},
 	{Method: "GET", Path: "/wells/:well_id/daily-flow/export", All: []domain.Permission{"telemetry.read"}, ScopeRule: "W"},
 

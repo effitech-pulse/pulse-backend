@@ -29,6 +29,36 @@ type WorkEquipment struct {
 	NewSerial            *string       `json:"new_serial"`
 	AppliedSnapshot      *PassportDiff `json:"applied_snapshot,omitempty"`
 }
+
+// WorkEquipmentPatch сохраняет omission/null/value документных snapshots.
+type WorkEquipmentPatch struct {
+	Slot                 PassportSlot  `json:"slot"`
+	TargetInstallationID *PassportID   `json:"target_installation_id,omitempty"`
+	OldInstallationID    *PassportID   `json:"old_installation_id,omitempty"`
+	NewInstallationID    *PassportID   `json:"new_installation_id,omitempty"`
+	PassportEventID      *PassportID   `json:"passport_event_id,omitempty"`
+	OldModel             Field[string] `json:"old_model"`
+	OldSerial            Field[string] `json:"old_serial"`
+	NewModel             Field[string] `json:"new_model"`
+	NewSerial            Field[string] `json:"new_serial"`
+	AppliedSnapshot      *PassportDiff `json:"applied_snapshot,omitempty"`
+}
+
+func (p WorkEquipmentPatch) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Slot                 PassportSlot     `json:"slot"`
+		TargetInstallationID *PassportID      `json:"target_installation_id,omitempty"`
+		OldInstallationID    *PassportID      `json:"old_installation_id,omitempty"`
+		NewInstallationID    *PassportID      `json:"new_installation_id,omitempty"`
+		PassportEventID      *PassportID      `json:"passport_event_id,omitempty"`
+		OldModel             *json.RawMessage `json:"old_model,omitempty"`
+		OldSerial            *json.RawMessage `json:"old_serial,omitempty"`
+		NewModel             *json.RawMessage `json:"new_model,omitempty"`
+		NewSerial            *json.RawMessage `json:"new_serial,omitempty"`
+		AppliedSnapshot      *PassportDiff    `json:"applied_snapshot,omitempty"`
+	}{p.Slot, p.TargetInstallationID, p.OldInstallationID, p.NewInstallationID, p.PassportEventID, passportFieldJSON(p.OldModel), passportFieldJSON(p.OldSerial), passportFieldJSON(p.NewModel), passportFieldJSON(p.NewSerial), p.AppliedSnapshot})
+}
+
 type WorkRecord struct {
 	ID              PassportID       `json:"id,omitempty"`
 	WellID          PassportID       `json:"well_id"`
@@ -64,7 +94,7 @@ type WorkMutation struct {
 	Result               Field[string]          `json:"result"`
 	Performer            Field[string]          `json:"performer"`
 	SourceReference      Field[string]          `json:"source_reference"`
-	Equipment            *WorkEquipment         `json:"equipment,omitempty"`
+	Equipment            *WorkEquipmentPatch    `json:"equipment,omitempty"`
 	Replacement          *PassportMutation      `json:"replacement,omitempty"`
 	Reason               string                 `json:"reason"`
 }
@@ -72,26 +102,26 @@ type WorkMutation struct {
 // MarshalJSON сохраняет omission/null/value при persistence команды.
 func (m WorkMutation) MarshalJSON() ([]byte, error) {
 	type head struct {
-		RowKey               string            `json:"row_key"`
-		Action               string            `json:"action"`
-		Intent               string            `json:"intent"`
-		WorkID               *PassportID       `json:"work_id,omitempty"`
-		ExpectedRevision     PassportRevision  `json:"expected_revision"`
-		WellID               PassportID        `json:"well_id"`
-		ExpectedWellRevision PassportRevision  `json:"expected_well_revision"`
-		SourceNamespace      string            `json:"source_namespace"`
-		SourceRecordKey      string            `json:"source_record_key"`
-		Equipment            *WorkEquipment    `json:"equipment,omitempty"`
-		Replacement          *PassportMutation `json:"replacement,omitempty"`
-		Reason               string            `json:"reason"`
-		Kind                 *json.RawMessage  `json:"kind,omitempty"`
-		StartedOn            *json.RawMessage  `json:"started_on,omitempty"`
-		CompletedOn          *json.RawMessage  `json:"completed_on,omitempty"`
-		DurationHours        *json.RawMessage  `json:"duration_hours,omitempty"`
-		Description          *json.RawMessage  `json:"description,omitempty"`
-		Result               *json.RawMessage  `json:"result,omitempty"`
-		Performer            *json.RawMessage  `json:"performer,omitempty"`
-		SourceReference      *json.RawMessage  `json:"source_reference,omitempty"`
+		RowKey               string              `json:"row_key"`
+		Action               string              `json:"action"`
+		Intent               string              `json:"intent"`
+		WorkID               *PassportID         `json:"work_id,omitempty"`
+		ExpectedRevision     PassportRevision    `json:"expected_revision"`
+		WellID               PassportID          `json:"well_id"`
+		ExpectedWellRevision PassportRevision    `json:"expected_well_revision"`
+		SourceNamespace      string              `json:"source_namespace"`
+		SourceRecordKey      string              `json:"source_record_key"`
+		Equipment            *WorkEquipmentPatch `json:"equipment,omitempty"`
+		Replacement          *PassportMutation   `json:"replacement,omitempty"`
+		Reason               string              `json:"reason"`
+		Kind                 *json.RawMessage    `json:"kind,omitempty"`
+		StartedOn            *json.RawMessage    `json:"started_on,omitempty"`
+		CompletedOn          *json.RawMessage    `json:"completed_on,omitempty"`
+		DurationHours        *json.RawMessage    `json:"duration_hours,omitempty"`
+		Description          *json.RawMessage    `json:"description,omitempty"`
+		Result               *json.RawMessage    `json:"result,omitempty"`
+		Performer            *json.RawMessage    `json:"performer,omitempty"`
+		SourceReference      *json.RawMessage    `json:"source_reference,omitempty"`
 	}
 	return json.Marshal(head{m.RowKey, m.Action, m.Intent, m.WorkID, m.ExpectedRevision, m.WellID, m.ExpectedWellRevision, m.SourceNamespace, m.SourceRecordKey, m.Equipment, m.Replacement, m.Reason, passportFieldJSON(m.Kind), passportFieldJSON(m.StartedOn), passportFieldJSON(m.CompletedOn), passportFieldJSON(m.DurationHours), passportFieldJSON(m.Description), passportFieldJSON(m.Result), passportFieldJSON(m.Performer), passportFieldJSON(m.SourceReference)})
 }
