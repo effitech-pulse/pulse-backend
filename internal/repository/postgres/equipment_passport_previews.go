@@ -21,21 +21,22 @@ type passportPreviewPayload struct {
 	Provenance domain.PassportProvenance `json:"provenance"`
 }
 type passportPreviewRecord struct {
-	ID            domain.PassportID     `json:"id"`
-	Epoch         int64                 `json:"epoch"`
-	AppScope      string                `json:"app_scope"`
-	CohortVersion string                `json:"cohort_version"`
-	Source        domain.PassportSource `json:"source"`
-	Digest        string                `json:"digest"`
-	ExpiresAt     time.Time             `json:"expires_at"`
-	Expired       bool                  `json:"expired"`
-	Consumed      bool                  `json:"consumed"`
-	CancelledAt   *time.Time            `json:"cancelled_at"`
-	Payload       json.RawMessage       `json:"payload"`
+	WorkGeneration domain.PassportRevision `json:"work_generation"`
+	ID             domain.PassportID       `json:"id"`
+	Epoch          int64                   `json:"epoch"`
+	AppScope       string                  `json:"app_scope"`
+	CohortVersion  string                  `json:"cohort_version"`
+	Source         domain.PassportSource   `json:"source"`
+	Digest         string                  `json:"digest"`
+	ExpiresAt      time.Time               `json:"expires_at"`
+	Expired        bool                    `json:"expired"`
+	Consumed       bool                    `json:"consumed"`
+	CancelledAt    *time.Time              `json:"cancelled_at"`
+	Payload        json.RawMessage         `json:"payload"`
 }
 
 func passportPreviewHeader(ctx context.Context, tx pgx.Tx, owner int64, id domain.PassportID) (passportPreviewRecord, error) {
-	return one[passportPreviewRecord](ctx, tx, sqlBuilder.Select("id::text AS id,epoch,app_scope,cohort_version,source,digest,expires_at,cancelled_at,payload,expires_at<=clock_timestamp() AS expired", "EXISTS(SELECT 1 FROM equipment_passport_receipt r WHERE r.preview_id=equipment_passport_preview.id) AS consumed").From("equipment_passport_preview").Where(sq.Eq{"id": int64(id), "owner_id": owner}))
+	return one[passportPreviewRecord](ctx, tx, sqlBuilder.Select("id::text AS id,epoch,app_scope,cohort_version,source,work_generation::text AS work_generation,digest,expires_at,cancelled_at,payload,expires_at<=clock_timestamp() AS expired", "EXISTS(SELECT 1 FROM equipment_passport_receipt r WHERE r.preview_id=equipment_passport_preview.id) AS consumed").From("equipment_passport_preview").Where(sq.Eq{"id": int64(id), "owner_id": owner}))
 }
 
 // passportLockPreview serializes only consumption/cancellation, after current
@@ -92,6 +93,17 @@ func (r *Repository) PreparePassport(ctx context.Context, policy domain.Passport
 	if e != nil {
 		return zero, e
 	}
+	activation, e := workActivation(ctx, tx)
+	if e != nil {
+		return zero, e
+	}
+	if activation.Mode == "writes_paused" {
+		for _, m := range in.Rows {
+			if m.Action == "replace" {
+				return zero, domain.WorkError(domain.Unavailable, "work_records_paused")
+			}
+		}
+	}
 	wells, e := passportWells(ctx, tx, policy, a, passportIDs(in.Rows), true)
 	if e != nil {
 		return zero, e
@@ -112,8 +124,8 @@ func (r *Repository) PreparePassport(ctx context.Context, policy domain.Passport
 	if _, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(74019327)`); e != nil {
 		return zero, e
 	}
-	var total, own, size int
-	if e = tx.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE owner_id=$1),COALESCE(sum(octet_length(payload::text)),0) FROM equipment_passport_preview WHERE expires_at>clock_timestamp() AND cancelled_at IS NULL AND payload IS NOT NULL`, a.AccountID).Scan(&total, &own, &size); e != nil {
+	total, own, size, e := workPreviewUsage(ctx, tx, a.AccountID)
+	if e != nil {
 		return zero, e
 	}
 	if total >= 16 || own >= 2 {
@@ -143,6 +155,9 @@ func (r *Repository) PreparePassport(ctx context.Context, policy domain.Passport
 	}
 	sum := sha256.Sum256(canonical)
 	preview := domain.PassportPreview{ID: id.ID, Digest: hex.EncodeToString(sum[:]), ExpiresAt: id.ExpiresAt, Commands: prepared.ChangeSet, Diff: prepared.Diff, Issues: prepared.Issues, ChangedCount: prepared.ChangedCount, UnchangedCount: prepared.UnchangedCount}
+	if activation.Mode == "active" {
+		preview.WorkDiff = workPassportPreviewDiff(prepared)
+	}
 	payload, e := json.Marshal(passportPreviewPayload{Preview: preview, Provenance: source})
 	if e != nil {
 		return zero, e
@@ -158,7 +173,7 @@ func (r *Repository) PreparePassport(ctx context.Context, policy domain.Passport
 		return zero, passportError(domain.Limited, "preview_quota_exceeded")
 	}
 	// IDs are always server-generated, explicit insertion consumes the sequence once.
-	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_preview").Columns("id", "owner_id", "epoch", "app_scope", "cohort_version", "source", "digest", "expires_at", "payload").Values(int64(preview.ID), a.AccountID, a.Epoch, policy.AppScope, policy.CohortVersion, string(source.Source), preview.Digest, preview.ExpiresAt, payload)); e != nil {
+	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_preview").Columns("id", "owner_id", "epoch", "app_scope", "cohort_version", "source", "digest", "expires_at", "payload", "work_generation").Values(int64(preview.ID), a.AccountID, a.Epoch, policy.AppScope, policy.CohortVersion, string(source.Source), preview.Digest, preview.ExpiresAt, payload, int64(activation.Generation))); e != nil {
 		return zero, e
 	}
 	return preview, tx.Commit(ctx)

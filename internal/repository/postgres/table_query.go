@@ -43,6 +43,14 @@ func wellChangesExpression() string {
 func tableDefinition(dataset string) (tableDataset, error) {
 	d := tableDataset{stable: "id", defaults: []domain.TableSort{{Field: "created_at", Direction: "desc"}}}
 	switch dataset {
+	case "workrecords":
+		d.stable = "w.id"
+		d.defaults = []domain.TableSort{{Field: "completed_on", Direction: "desc"}}
+		d.columns = map[string]tableColumn{"completed_on": {"w.completed_on::timestamp", "naive", ""}, "kind": {"w.kind", "text", ""}, "state": {"w.state", "text", ""}, "description": {"w.description", "text", ""}, "performer": {"w.payload->>'performer'", "text", ""}, "source_namespace": {"w.source_namespace", "text", ""}}
+	case "workhistory":
+		d.stable = "e.id"
+		d.defaults = []domain.TableSort{{Field: "recorded_at", Direction: "desc"}}
+		d.columns = map[string]tableColumn{"recorded_at": {"e.recorded_at", "time", ""}, "action": {"e.action", "text", ""}, "reason": {"e.payload->>'reason'", "text", ""}, "actor_name": {"e.payload->'actor'->>'name'", "text", ""}}
 	case "equipmenthistory":
 		d.stable = "e.id"
 		d.defaults = []domain.TableSort{{Field: "recorded_at", Direction: "desc"}}

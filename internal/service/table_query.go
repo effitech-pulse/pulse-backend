@@ -28,6 +28,8 @@ type tableField struct {
 }
 
 var tableFields = map[string]map[string]tableField{
+	"workrecords":               {"completed_on": {"naive", "range"}, "kind": {"text", "in"}, "state": {"text", "in"}, "description": {"text", "contains"}, "performer": {"text", "contains"}, "source_namespace": {"text", "contains"}},
+	"workhistory":               {"recorded_at": {"time", "range"}, "action": {"text", "in"}, "reason": {"text", "contains"}, "actor_name": {"text", "contains"}},
 	"equipmenthistory":          {"recorded_at": {"time", "range"}, "action": {"text", "in"}, "slot": {"text", "in"}, "source": {"text", "in"}, "actor_name": {"text", "contains"}, "reason": {"text", "contains"}, "changes": {"text", "contains"}},
 	"access_ngdu_options":       {"name": {"text", "contains"}},
 	"access_department_options": {"name": {"text", "contains"}},

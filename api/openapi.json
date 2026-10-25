@@ -12326,6 +12326,1696 @@
           "integrations.read"
         ]
       }
+    },
+    "/api/v1/wells/{well_id}/work-records": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "listWorkRecords",
+        "operationId": "listWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "well_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table_query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/work-records/{work_id}": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "readWorkRecord",
+        "operationId": "readWorkRecord",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/work-records/{work_id}/history": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "workRecordHistory",
+        "operationId": "workRecordHistory",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.history.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistoryPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table_query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/work-records/capabilities": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "workRecordCapabilities",
+        "operationId": "workRecordCapabilities",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCapabilities"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/previews": {
+      "post": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "prepareWorkRecords",
+        "operationId": "prepareWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.update"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkChangeSet"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/import/previews": {
+      "post": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "importWorkRecords",
+        "operationId": "importWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.import"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/previews/{preview_id}": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "readWorkPreview",
+        "operationId": "readWorkPreview",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "cancelWorkPreview",
+        "operationId": "cancelWorkPreview",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Private payload cancelled; no material changes."
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/work-records/previews/{preview_id}/commit": {
+      "post": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "commitWorkRecords",
+        "operationId": "commitWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassportCommitRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/receipts/{receipt_id}": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "readWorkReceipt",
+        "operationId": "readWorkReceipt",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PassportID"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/work-records/template": {
+      "post": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "templateWorkRecords",
+        "operationId": "templateWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.import"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Bounded strict work-history-v1 workbook. History export cannot be imported.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkExportRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/export": {
+      "post": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "exportWorkRecords",
+        "operationId": "exportWorkRecords",
+        "description": "Personal local/enforce session; current authority, scope and owner rechecked in PostgreSQL. No-store. See docs/work-history.md.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.export"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Bounded strict work-history-v1 workbook. History export cannot be imported.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportProblem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkExportRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20511,6 +22201,12 @@
           "unchanged_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "work_diff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDiff"
+            }
           }
         },
         "required": [
@@ -20638,6 +22334,12 @@
               "$ref": "#/components/schemas/PassportReceiptRow"
             },
             "maxItems": 300
+          },
+          "work_rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRecord"
+            }
           }
         },
         "required": [
@@ -21938,6 +23640,608 @@
           "detail"
         ],
         "additionalProperties": false
+      },
+      "WorkEquipment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "$ref": "#/components/schemas/PassportSlot"
+          },
+          "target_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "old_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "new_installation_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "passport_event_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "old_model": {
+            "type": "string",
+            "nullable": true
+          },
+          "old_serial": {
+            "type": "string",
+            "nullable": true
+          },
+          "new_model": {
+            "type": "string",
+            "nullable": true
+          },
+          "new_serial": {
+            "type": "string",
+            "nullable": true
+          },
+          "applied_snapshot": {
+            "$ref": "#/components/schemas/PassportDiff"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "description": "IDs/snapshots are server-redacted without equipment_passports.read. applied_snapshot is output-only. Existing replacement links must reference the exact predecessor episode."
+      },
+      "WorkMutation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "maintenance",
+              "repair",
+              "inspection",
+              "replacement",
+              "other"
+            ]
+          },
+          "started_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "duration_hours": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^(0|[1-9][0-9]{0,7})(\\.[0-9]{1,2})?$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "result": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "performer": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256
+          },
+          "source_reference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "well_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "source_namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_record_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "row_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "correct",
+              "void"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "historical_fact",
+              "apply_replacement"
+            ]
+          },
+          "work_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "expected_revision": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "expected_well_revision": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "equipment": {
+            "$ref": "#/components/schemas/WorkEquipment"
+          },
+          "replacement": {
+            "$ref": "#/components/schemas/PassportMutation"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "row_key",
+          "action",
+          "well_id",
+          "expected_well_revision",
+          "source_namespace",
+          "source_record_key"
+        ],
+        "description": "PATCH omission preserves, null clears. CREATE passport: namespace is forbidden422; CORRECT requires exact stored identity. Origin/effect/actor/channel are server-owned. Apply derives replacement_on from completed_on and requires current target IDs/revisions. Same source CREATE fingerprint excludes concurrency and audit metadata."
+      },
+      "WorkRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "maintenance",
+              "repair",
+              "inspection",
+              "replacement",
+              "other"
+            ]
+          },
+          "started_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "duration_hours": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^(0|[1-9][0-9]{0,7})(\\.[0-9]{1,2})?$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "result": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "performer": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256
+          },
+          "source_reference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "well_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "source_namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_record_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "voided"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "work_record",
+              "passport_replace"
+            ]
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "none",
+              "existing_installation",
+              "existing_replacement",
+              "applied_replacement"
+            ]
+          },
+          "equipment": {
+            "$ref": "#/components/schemas/WorkEquipment"
+          },
+          "equipment_redacted": {
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/PassportActor",
+            "nullable": true
+          },
+          "input_channel": {
+            "$ref": "#/components/schemas/PassportSource"
+          }
+        },
+        "required": [
+          "well_id",
+          "revision",
+          "state",
+          "kind",
+          "description",
+          "source_namespace",
+          "source_record_key",
+          "origin",
+          "effect",
+          "equipment_redacted"
+        ],
+        "description": "Preview CREATE has no assigned ID/actor. Persisted records have exact string ID and server actor/time. Applied snapshot describes the original operation, not current passport."
+      },
+      "WorkChangeSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "work-history-v1"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkMutation"
+            },
+            "minItems": 1,
+            "maxItems": 300
+          }
+        },
+        "required": [
+          "schema_version",
+          "rows"
+        ]
+      },
+      "WorkDiff": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "row_key": {
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/WorkRecord",
+            "nullable": true
+          },
+          "after": {
+            "$ref": "#/components/schemas/WorkRecord"
+          }
+        },
+        "required": [
+          "row_key",
+          "before",
+          "after"
+        ]
+      },
+      "WorkPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "commands": {
+            "$ref": "#/components/schemas/WorkChangeSet"
+          },
+          "work_diff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDiff"
+            }
+          },
+          "passport_diff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportDiff"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportIssue"
+            }
+          },
+          "changed_count": {
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "expires_at",
+          "generation",
+          "commands",
+          "work_diff",
+          "passport_diff",
+          "issues",
+          "changed_count",
+          "unchanged_count"
+        ]
+      },
+      "WorkReceiptRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "row_key": {
+            "type": "string"
+          },
+          "work": {
+            "$ref": "#/components/schemas/WorkRecord"
+          },
+          "passport_preserved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "row_key",
+          "work",
+          "passport_preserved"
+        ]
+      },
+      "WorkReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/PassportActor"
+          },
+          "input_channel": {
+            "$ref": "#/components/schemas/PassportSource"
+          },
+          "changed_count": {
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkReceiptRow"
+            }
+          },
+          "passport": {
+            "$ref": "#/components/schemas/PassportReceipt"
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "recorded_at",
+          "actor",
+          "input_channel",
+          "rows",
+          "changed_count",
+          "unchanged_count"
+        ]
+      },
+      "WorkEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "work_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/PassportActor"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/WorkRecord",
+            "nullable": true
+          },
+          "after": {
+            "$ref": "#/components/schemas/WorkRecord"
+          },
+          "receipt_id": {
+            "$ref": "#/components/schemas/PassportID"
+          },
+          "provenance": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "work_id",
+          "revision",
+          "recorded_at",
+          "actor",
+          "action",
+          "after"
+        ]
+      },
+      "WorkCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "active",
+              "writes_paused"
+            ]
+          },
+          "generation": {
+            "$ref": "#/components/schemas/PassportRevision"
+          },
+          "activation_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "activated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "mode",
+          "generation",
+          "activation_id",
+          "activated_at"
+        ]
+      },
+      "WorkExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportID"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "archive_facts",
+              "apply_replacements",
+              "history"
+            ]
+          },
+          "query": {
+            "$ref": "#/components/schemas/TableQuery"
+          }
+        },
+        "required": [
+          "well_ids",
+          "mode"
+        ]
+      },
+      "WorkPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRecord"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "WorkHistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkEvent"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
       }
     },
     "securitySchemes": {

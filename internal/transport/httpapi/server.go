@@ -29,6 +29,7 @@ type Server struct {
 
 	Notifications      *service.Notifications
 	EquipmentPassports *service.EquipmentPassports
+	WorkRecords        *service.WorkRecords
 	Events             *service.Events
 	CollectionJobs     *service.CollectionJobs
 	CohortJobs         *service.CohortJobs

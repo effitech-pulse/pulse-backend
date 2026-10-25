@@ -25,6 +25,7 @@ func (s *Server) routes() *gin.Engine {
 	})
 	api := router.Group(s.Config.Prefix)
 	s.registerEquipmentPassportRoutes(api)
+	s.registerWorkRecordRoutes(api)
 	api.GET("/wells/:well_id/daily-flow", s.wrap(s.dailyFlowRead))
 	api.GET("/wells/:well_id/daily-flow/export", s.wrap(s.dailyFlowExport))
 	api.POST("/collection-jobs", s.wrap(s.submitCollectionJob))
