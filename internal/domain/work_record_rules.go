@@ -300,7 +300,7 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 						}
 					}
 				}
-				if next.Equipment.TargetInstallationID != nil && m.Intent != "apply_replacement" {
+				if old == nil && next.Equipment.TargetInstallationID != nil && m.Intent != "apply_replacement" {
 					found := slices.ContainsFunc(pb.Installations, func(i PassportInstallation) bool {
 						return i.ID != nil && *i.ID == *next.Equipment.TargetInstallationID && i.Slot == next.Equipment.Slot
 					})

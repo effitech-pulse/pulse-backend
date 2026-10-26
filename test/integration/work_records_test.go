@@ -349,3 +349,40 @@ func TestWorkApplyRejectsConflictingEquipmentReference(t *testing.T) {
 		t.Fatal("conflicting target partially committed")
 	}
 }
+
+func TestWorkAppliedEffectSurvivesDocumentCorrection(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	m := workApply(t, r, ctx)
+	m.Equipment.TargetInstallationID = m.Replacement.InstallationID
+	created := workCommit(t, r, ctx, workPrepare(t, r, ctx, m))
+	w := created.Rows[0].Work
+	correct := domain.WorkMutation{RowKey: "correct", Action: "correct", WorkID: &w.ID, ExpectedRevision: 1, WellID: w.WellID, ExpectedWellRevision: 1, SourceNamespace: w.SourceNamespace, SourceRecordKey: w.SourceRecordKey, Description: domain.Field[string]{Present: true, Value: "Уточнение описания"}, Reason: "Уточнение"}
+	updated := workCommit(t, r, ctx, workPrepare(t, r, ctx, correct))
+	if updated.Rows[0].Work.Effect != "applied_replacement" {
+		t.Fatal("effect changed")
+	}
+	correct.ExpectedRevision = 2
+	correct.Kind = domain.Field[string]{Present: true, Value: "repair"}
+	preview := workPrepare(t, r, ctx, correct)
+	_, e := r.CommitWork(ctx, equipmentPolicy, domain.WorkCommitRequest{PreviewID: preview.ID, Digest: preview.Digest, IdempotencyKey: uuid.NewString(), AcknowledgeWarnings: true}, "2026-10-26")
+	equipmentKind(t, e, domain.Invalid)
+	if e = r.CancelWorkPreview(ctx, equipmentPolicy, preview.ID); e != nil {
+		t.Fatal(e)
+	}
+	correct.Kind = domain.Field[string]{}
+	correct.Action = "void"
+	preview = workPrepare(t, r, ctx, correct)
+	found := false
+	for _, i := range preview.Issues {
+		if i.Code == "passport_preserved" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("void warning lost")
+	}
+	receipt := workCommit(t, r, ctx, preview)
+	if !receipt.Rows[0].PassportPreserved || equipmentCount(t, p, "equipment_passport_event") != 2 || equipmentCount(t, p, "work_record_event") != 3 {
+		t.Fatal("document correction/void changed physical history")
+	}
+}
