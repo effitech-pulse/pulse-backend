@@ -29,3 +29,11 @@ class HealthTests(unittest.TestCase):
             self.assertFalse(healthcheck.check('superset'))
         with patch.object(healthcheck,'urlopen',side_effect=OSError('unavailable')):
             self.assertFalse(healthcheck.check('superset'))
+
+    def test_native_json_error_handler_preserves_the_exact_guard_signature(self):
+        valid=b'{"errors":[{"message":"403 Forbidden: Pulse session required","error_type":"GENERIC_BACKEND_ERROR","extra":{"issue_codes":[]}}]}'
+        with patch.object(healthcheck,'urlopen',side_effect=self.error(403,valid)):
+            self.assertTrue(healthcheck.check('superset'))
+        for body in (b'{"errors":[{"message":"other failure","error_type":"GENERIC_BACKEND_ERROR"}]}',b'{"errors":[]}',b'null'):
+            with patch.object(healthcheck,'urlopen',side_effect=self.error(403,body)):
+                self.assertFalse(healthcheck.check('superset'))

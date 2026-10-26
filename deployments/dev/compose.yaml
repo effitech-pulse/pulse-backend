@@ -158,7 +158,7 @@ services:
       PULSE_ORIGIN: http://pulse-dev.localhost:8118
       SUPERSET_URL: http://superset:8088
     volumes: ["../../test/runtime/superset_pilot:/app/pilot:ro", "${PULSE_PRIVATE_DIR:?required}:/private"]
-    command: [/app/.venv/bin/gunicorn, --bind, "0.0.0.0:8088", --workers, "1", --threads, "8", --timeout, "65", "superset.app:create_app()"]
+    command: [/app/.venv/bin/gunicorn, --bind, "0.0.0.0:8088", --workers, "1", --threads, "8", --timeout, "65", --limit-request-field_size, "65536", "superset.app:create_app()"]
     healthcheck:
       test: [CMD, /app/.venv/bin/python, /app/pilot/healthcheck.py, superset]
       interval: 30s

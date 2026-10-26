@@ -15,7 +15,17 @@ def check(service: str) -> bool:
     except HTTPError as error:
         body=error.read(4096)
         if service=='superset':
-            return error.code==403 and error.headers.get_content_type()=='text/html' and b'Pulse session required' in body and b'403 Forbidden' in body
+            if error.code!=403:return False
+            if error.headers.get_content_type()=='text/html':
+                return b'Pulse session required' in body and b'403 Forbidden' in body
+            try:
+                value=json.loads(body)
+                errors=value.get('errors') if isinstance(value,dict) else None
+                return (error.headers.get_content_type()=='application/json' and isinstance(errors,list) and len(errors)==1
+                        and isinstance(errors[0],dict) and errors[0].get('message')=='403 Forbidden: Pulse session required'
+                        and errors[0].get('error_type')=='GENERIC_BACKEND_ERROR')
+            except (ValueError,UnicodeError):
+                return False
         try:
             return error.code==401 and error.headers.get_content_type()=='application/json' and json.loads(body)=={'error':'Pulse BI authorization required'}
         except (ValueError,UnicodeError):

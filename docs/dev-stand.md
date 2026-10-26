@@ -76,7 +76,7 @@ receipt переносится в `bi-publication.recovery-required`; автом
 не возобновляет неопределённую публикацию. Raw lifecycle logs остаются private0600.
 
 Superset/gateway имеют отдельные healthchecks: native `/bi/health` возвращает
-ожидаемый403 `Pulse session required`, gateway `/bi/pulse-session` —401 с точным
+ожидаемый403 `Pulse session required` (HTML либо точный JSON error-handler signature), gateway `/bi/pulse-session` —401 с точным
 JSON auth-отказом. Probes не передают cookie/proof и не обходят authorization;
 проверка DB и реальной сессии выполняется отдельно. Для `rbac_v1` BI требует
 fresh personal session и `analytics.read`; deprecated role сохраняется в identity.
@@ -173,3 +173,9 @@ bash deployments/dev/jobs.sh down "$RUN_DIR"
 поэтому distroless backend не получает shell. Jobs admin session-token приватный0600
 и конечный; внутренний synthetic local/compat realm отделён от core local/enforce.
 Actual поддержка каждого профиля фиксируется отдельно от core/BI health.
+
+
+Внутренний Gunicorn принимает поле signed identity до65536байт: полный modern
+principal текущих10personas даёт proof11059–27476байт. Permission/source/scope
+поля не сокращаются. Значение выше лимита отклоняется431 до native hook; лимиты
+числа полей, browser ingress/body, HMAC и fresh ACL остаются действующими.
