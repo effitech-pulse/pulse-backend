@@ -114,7 +114,8 @@ func PopulateDevDataset(ctx context.Context, p domain.DevSeedPlan, client DevDom
 		if e != nil {
 			return domain.DevSeedResult{}, e
 		}
-		if op.State != "completed" {
+		// Последняя verify проверяет текущий доступ и данные: старый receipt её не заменяет.
+		if op.State != "completed" || key == "verify" {
 			receipt, e := client.ExecuteDevOperation(ctx, p, op)
 			if e != nil {
 				return domain.DevSeedResult{State: "pending", Phase: key}, fmt.Errorf("dev phase %s: %w", key, e)

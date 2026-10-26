@@ -165,6 +165,27 @@ func TestDevSeedRealDomainAndReadyNoOp(t *testing.T) {
 	if _, e = p.Exec(ctx, `UPDATE auth_user SET name=$1 WHERE login='demo.tech.a1'`, plan.Personas[2].Name); e != nil {
 		t.Fatal(e)
 	}
+
+	readyCrash := &devReadyCrashJournal{DevSeedJournal: r}
+	if _, e = service.PopulateDevDataset(ctx, plan, client, readyCrash); e == nil {
+		t.Fatal("missing failure after verify receipt before ready")
+	}
+	var verifyState string
+	if e = p.QueryRow(ctx, `SELECT state FROM dev_seed_operation WHERE operation_key='verify'`).Scan(&verifyState); e != nil || verifyState != "completed" {
+		t.Fatal("verify receipt was not durable", verifyState, e)
+	}
+	if _, e = p.Exec(ctx, `UPDATE auth_user SET job_title='Manual drift after verify receipt' WHERE login='demo.tech.a1'`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = service.PopulateDevDataset(ctx, plan, client, r); e == nil {
+		t.Fatal("completed verify receipt bypassed current pending profile drift")
+	}
+	if e = p.QueryRow(ctx, `SELECT state FROM dev_seed_manifest`).Scan(&pending); e != nil || pending != "pending" {
+		t.Fatal("drift promoted pending dataset", pending, e)
+	}
+	if _, e = p.Exec(ctx, `UPDATE auth_user SET job_title='Синтетический сотрудник' WHERE login='demo.tech.a1'`); e != nil {
+		t.Fatal(e)
+	}
 	if _, e = service.PopulateDevDataset(ctx, plan, client, r); e != nil {
 		t.Fatal(e)
 	}
@@ -312,4 +333,18 @@ func (c *devCrashClient) ExecuteDevOperation(ctx context.Context, p domain.DevSe
 		return nil, fmt.Errorf("crash trigger did not fire")
 	}
 	return raw, e
+}
+
+// devReadyCrashJournal моделирует сбой уже после durable verify receipt.
+type devReadyCrashJournal struct {
+	service.DevSeedJournal
+	crashed bool
+}
+
+func (j *devReadyCrashJournal) CompleteDevPhase(ctx context.Context, dataset, phase string, ready bool) error {
+	if ready && !j.crashed {
+		j.crashed = true
+		return fmt.Errorf("injected_after_verify_receipt_before_ready")
+	}
+	return j.DevSeedJournal.CompleteDevPhase(ctx, dataset, phase, ready)
 }
