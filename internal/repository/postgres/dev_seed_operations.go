@@ -61,9 +61,6 @@ func (r *Repository) CompleteDevOperation(ctx context.Context, dataset string, o
 func (r *Repository) CompleteDevPhase(ctx context.Context, dataset, phase string, ready bool) error {
 	state := "pending"
 	if ready {
-		if e := r.verifyDevPeople(ctx, dataset); e != nil {
-			return e
-		}
 		var valid bool
 		e := r.pool.QueryRow(ctx, `SELECT (SELECT count(*)=10 FROM auth_user) AND (SELECT count(*)=100 FROM well) AND (SELECT count(*)=273 FROM equipment_passport_component) AND (SELECT count(*)=138 FROM work_record) AND (SELECT count(*)=2 FROM telemetry_collection_log WHERE outcome='failed') AND (SELECT count(*)=2 FROM notification_fact) AND NOT EXISTS(SELECT 1 FROM dev_seed_operation WHERE dataset_version=$1 AND state<>'completed') AND (SELECT count(*)=1 FROM auth_user_role ur JOIN auth_role r ON r.id=ur.role_id JOIN auth_user u ON u.id=ur.user_id WHERE r.name='dev.seed.bootstrap.work.v1' AND u.login='demo.admin')`, dataset).Scan(&valid)
 		if e != nil {
@@ -128,7 +125,7 @@ func (r *Repository) DevFailedCollectionReceipt(ctx context.Context, source stri
 }
 
 // verifyDevPeople отказывает при pending drift; готовый seed эту проверку не повторяет.
-func (r *Repository) verifyDevPeople(ctx context.Context, dataset string) error {
+func (r *Repository) VerifyDevPeople(ctx context.Context, dataset string) error {
 	var raw []byte
 	if e := r.pool.QueryRow(ctx, `SELECT options FROM dev_seed_manifest WHERE dataset_version=$1`, dataset).Scan(&raw); e != nil {
 		return e

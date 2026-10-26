@@ -10,8 +10,10 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -179,6 +181,79 @@ func TestDevSeedRealDomainAndReadyNoOp(t *testing.T) {
 	if e = r.PublishDevReadViews(ctx, target, "postgres"); e == nil {
 		t.Fatal("privileged reader accepted")
 	}
+
+	reader := "dev_ro_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	quoted := pgx.Identifier{reader}.Sanitize()
+	if _, e = p.Exec(ctx, "CREATE ROLE "+quoted+" NOLOGIN"); e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _, _ = p.Exec(ctx, "DROP OWNED BY "+quoted); _, _ = p.Exec(ctx, "DROP ROLE "+quoted) }()
+	if e = r.PublishDevReadViews(ctx, target, reader); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, "GRANT UPDATE ON dev_dataset.identity TO "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PublishDevReadViews(ctx, target, reader); e == nil {
+		t.Fatal("writable reader accepted")
+	}
+	var writable bool
+	if e = p.QueryRow(ctx, `SELECT has_table_privilege($1,'dev_dataset.identity','UPDATE')`, reader).Scan(&writable); e != nil || !writable {
+		t.Fatal("refusal repaired/changed preexisting grant", writable, e)
+	}
+	if _, e = p.Exec(ctx, "REVOKE UPDATE ON dev_dataset.identity FROM "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, "GRANT UPDATE(target_id) ON dev_dataset.identity TO "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PublishDevReadViews(ctx, target, reader); e == nil {
+		t.Fatal("column-writable reader accepted")
+	}
+	if _, e = p.Exec(ctx, "REVOKE UPDATE(target_id) ON dev_dataset.identity FROM "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, `CREATE VIEW dev_dataset.extra_secret AS SELECT target_id FROM dev_stand.dev_seed_manifest`); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PublishDevReadViews(ctx, target, reader); e == nil {
+		t.Fatal("foreign view accepted")
+	}
+	var exposed bool
+	if e = p.QueryRow(ctx, `SELECT has_table_privilege($1,'dev_dataset.extra_secret','SELECT')`, reader).Scan(&exposed); e != nil || exposed {
+		t.Fatal("foreign view exposed", exposed, e)
+	}
+	if _, e = p.Exec(ctx, `DROP VIEW dev_dataset.extra_secret`); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PublishDevReadViews(ctx, target, reader); e != nil {
+		t.Fatal(e)
+	}
+
+	if _, e = p.Exec(ctx, "GRANT SELECT(login) ON dev_stand.auth_user TO "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PublishDevReadViews(ctx, target, reader); e == nil {
+		t.Fatal("underlying app column grant accepted")
+	}
+	if _, e = p.Exec(ctx, "REVOKE SELECT(login) ON dev_stand.auth_user FROM "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	tx, e := p.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = tx.Exec(ctx, "SET LOCAL ROLE "+quoted); e != nil {
+		t.Fatal(e)
+	}
+	var visible int
+	if e = tx.QueryRow(ctx, `SELECT count(*) FROM dev_dataset.identity`).Scan(&visible); e != nil || visible != 1 {
+		t.Fatal(visible, e)
+	}
+	if _, e = tx.Exec(ctx, `UPDATE dev_dataset.identity SET target_id=target_id`); e == nil {
+		t.Fatal("reader can update identity")
+	}
+	_ = tx.Rollback(ctx)
 	var rows, bytes int64
 	if e = p.QueryRow(ctx, `SELECT (SELECT count(*) FROM telemetry_measurement),(SELECT sum(pg_total_relation_size(format('%I.%I',schemaname,tablename))) FROM pg_tables WHERE schemaname='dev_stand')`).Scan(&rows, &bytes); e != nil {
 		t.Fatal(e)

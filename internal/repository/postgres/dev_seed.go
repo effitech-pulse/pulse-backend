@@ -260,6 +260,7 @@ func devPristine(ctx context.Context, tx pgx.Tx) error {
 			return e
 		}
 		want := domain.BuiltinAccessPermissions(key)
+		slices.Sort(actual)
 		slices.Sort(want)
 		if !slices.Equal(actual, want) {
 			return fmt.Errorf("builtin permission drift")

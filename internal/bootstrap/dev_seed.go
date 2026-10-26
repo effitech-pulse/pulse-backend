@@ -572,6 +572,12 @@ func (c *DevDomainClient) ExecuteDevOperation(ctx context.Context, p domain.DevS
 		return marshalDev(v, e)
 	case "failed-collections":
 		return c.failedCollections(ctx, p)
+	case "verify":
+		actor, e := c.actor(ctx)
+		if e != nil {
+			return nil, e
+		}
+		return marshalDev(true, c.r.VerifyDevPeople(actor, p.DatasetVersion))
 	}
 	return nil, fmt.Errorf("unknown dev domain operation %s", op.Kind)
 }

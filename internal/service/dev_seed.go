@@ -105,7 +105,7 @@ func DevOperationID(p domain.DevSeedPlan, key string) string {
 
 // PopulateDevDataset возобновляет только незавершённые операции через штатные receipts.
 func PopulateDevDataset(ctx context.Context, p domain.DevSeedPlan, client DevDomainClient, store DevSeedJournal) (domain.DevSeedResult, error) {
-	keys := []string{"activate", "roles", "accounts", "profiles", "managers", "enrollment", "work-active", "equipment", "archive-works", "work-replacements", "passport-replacements", "corrections", "lifecycle", "notifications", "failed-collections"}
+	keys := []string{"activate", "roles", "accounts", "profiles", "managers", "enrollment", "work-active", "equipment", "archive-works", "work-replacements", "passport-replacements", "corrections", "lifecycle", "notifications", "failed-collections", "verify"}
 	for _, key := range keys {
 		if e := ctx.Err(); e != nil {
 			return domain.DevSeedResult{}, e
