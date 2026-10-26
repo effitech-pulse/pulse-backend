@@ -207,7 +207,7 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 		deny(domain.NewError(domain.Unavailable, "Изменение доступа недоступно до включения RBAC"))
 		return
 	}
-	if relativeAuth == "/auth/permissions" || relativeAuth == "/auth/organization-options" || strings.HasPrefix(relativeAuth, "/auth/roles") || strings.HasPrefix(relativeAuth, "/auth/groups") || relativeAuth == "/auth/users/:user_id" && c.Request.Method == "GET" {
+	if relativeAuth == "/auth/permissions" || relativeAuth == "/auth/organization-options" || relativeAuth == "/auth/workplace-options" || strings.HasPrefix(relativeAuth, "/auth/roles") || strings.HasPrefix(relativeAuth, "/auth/groups") || relativeAuth == "/auth/users/:user_id" && c.Request.Method == "GET" {
 		policy, known := authorizationPolicy(c.Request.Method, relativeAuth)
 		p.Authorization = &view.Authorization
 		if !known {

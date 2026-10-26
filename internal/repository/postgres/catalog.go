@@ -267,7 +267,7 @@ func (r *Repository) RecordAudit(ctx context.Context, actor, method, path string
 	if _, err = execute(ctx, tx, insert); err != nil {
 		return err
 	}
-	cleanup := sqlBuilder.Delete("action_log").Where("ts < now() - interval '7 days'")
+	cleanup := sqlBuilder.Delete("action_log").Where("ts < now() - (? * interval '1 day')", r.auditRetentionDays)
 	if _, err = execute(ctx, tx, cleanup); err != nil {
 		return err
 	}

@@ -38,3 +38,28 @@ func TestEmployeeProfileStrictDTO(t *testing.T) {
 		t.Fatal(string(raw), e)
 	}
 }
+
+func TestWorkplaceReferenceStrictSignedIDs(t *testing.T) {
+	for _, id := range []string{"0", "-1", "9007199254740993", "9223372036854775807", "-9223372036854775808"} {
+		body := `{"revision":"1","job_title":null,"workplace":{"organization":null,"division":null,"department":null,"reference":{"ngdu_id":"` + id + `","department_id":"0"}},"manager_id":null}`
+		var p profileInputDTO
+		if err := json.Unmarshal([]byte(body), &p); err != nil {
+			t.Fatalf("valid signed ID %s: %v", id, err)
+		}
+		raw, _ := json.Marshal(service.NormalizeProfile(p.value()).Workplace)
+		if !strings.Contains(string(raw), `"ngdu_id":"`+id+`"`) {
+			t.Fatal(string(raw))
+		}
+	}
+	for _, ref := range []string{`{"ngdu_id":"01","department_id":null}`, `{"ngdu_id":"-0","department_id":null}`, `{"ngdu_id":"+1","department_id":null}`, `{"ngdu_id":1,"department_id":null}`, `{"ngdu_id":"9223372036854775808","department_id":null}`, `{"ngdu_id":"1"}`, `{"department_id":null}`, `{"ngdu_id":null,"department_id":null}`, `{"ngdu_id":"1","department_id":null,"name":"bad"}`} {
+		var p profileInputDTO
+		body := `{"workplace":{"reference":` + ref + `}}`
+		if err := json.Unmarshal([]byte(body), &p); err == nil {
+			t.Fatalf("invalid ref accepted: %s", ref)
+		}
+	}
+	var p profileInputDTO
+	if err := json.Unmarshal([]byte(`{"workplace":{"reference_names":null}}`), &p); err == nil {
+		t.Fatal("read-only projection accepted")
+	}
+}

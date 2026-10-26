@@ -33,6 +33,10 @@ func ValidateProfile(u *domain.UserAccessChange) error {
 			return bad()
 		}
 	}
+	r := p.Workplace.Value.Reference
+	if r.Present && !r.Null && (!r.Value.NGDUID.Present || r.Value.NGDUID.Null || !r.Value.DepartmentID.Present) {
+		return bad()
+	}
 	if !p.ManagerID.Null && (p.ManagerID.Value < 1 || u.ID != nil && p.ManagerID.Value == *u.ID) {
 		return bad()
 	}
@@ -51,7 +55,15 @@ func NormalizeProfile(p domain.ProfileInput) domain.ManagedProfile {
 		v := p.ManagerID.Value
 		manager = &v
 	}
-	return domain.ManagedProfile{Revision: p.Revision.Value, JobTitle: text(p.JobTitle), Workplace: domain.Workplace{Organization: text(p.Workplace.Value.Organization), Division: text(p.Workplace.Value.Division), Department: text(p.Workplace.Value.Department)}, ManagerID: manager}
+	var ref *domain.WorkplaceReference
+	if r := p.Workplace.Value.Reference; r.Present && !r.Null {
+		ref = &domain.WorkplaceReference{NGDUID: r.Value.NGDUID.Value}
+		if !r.Value.DepartmentID.Null {
+			v := r.Value.DepartmentID.Value
+			ref.DepartmentID = &v
+		}
+	}
+	return domain.ManagedProfile{Revision: p.Revision.Value, JobTitle: text(p.JobTitle), Workplace: domain.Workplace{Reference: ref, Organization: text(p.Workplace.Value.Organization), Division: text(p.Workplace.Value.Division), Department: text(p.Workplace.Value.Department)}, ManagerID: manager}
 }
 func (a *Access) peopleStore(ctx context.Context) (EmployeeProfileStore, int64, error) {
 	p, ok := domain.CurrentPrincipal(ctx)

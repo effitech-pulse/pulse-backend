@@ -61,7 +61,7 @@ func tableDefinition(dataset string) (tableDataset, error) {
 	case "people":
 		d.stable = "u.id"
 		d.defaults = nil
-		d.columns = map[string]tableColumn{"name": {"u.name", "text", ""}, "job_title": {"u.job_title", "text", ""}, "workplace_organization": {"u.workplace_organization", "text", ""}, "workplace_division": {"u.workplace_division", "text", ""}, "workplace_department": {"u.workplace_department", "text", ""}, "manager_name": {"m.name", "text", ""}, "active": {"u.active", "bool", ""}}
+		d.columns = map[string]tableColumn{"workplace_ngdu": {"wn.name", "text", ""}, "workplace_cdng": {"wd.name", "text", ""}, "name": {"u.name", "text", ""}, "job_title": {"u.job_title", "text", ""}, "workplace_organization": {"u.workplace_organization", "text", ""}, "workplace_division": {"u.workplace_division", "text", ""}, "workplace_department": {"u.workplace_department", "text", ""}, "manager_name": {"m.name", "text", ""}, "active": {"u.active", "bool", ""}}
 	case "audit":
 		d.columns = map[string]tableColumn{"ts": {"ts", "time", ""}, "actor": {"actor", "text", ""}, "method": {"method", "text", ""}, "path": {"path", "text", ""}, "status_code": {"status_code", "number", ""}}
 		d.defaults = []domain.TableSort{{Field: "ts", Direction: "desc"}}

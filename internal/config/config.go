@@ -16,7 +16,9 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
-	DailyFlowMode string
+	DailyFlowMode      string
+	DevDatasetTargetID string
+	AuditRetentionDays int
 
 	NotificationsUIEnabled bool
 
@@ -88,6 +90,7 @@ func Load() (Config, error) {
 	_ = godotenv.Load(".env")
 	c := Config{
 		DailyFlowMode:                env("DAILY_FLOW_MODE", "off"),
+		DevDatasetTargetID:           env("DEV_DATASET_TARGET_ID", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),
 		CollectionJobManifest:        env("COLLECTION_JOB_MANIFEST", ""),
 		CollectionJobManifestSHA256:  env("COLLECTION_JOB_MANIFEST_SHA256", ""),
@@ -124,6 +127,12 @@ func Load() (Config, error) {
 		MetabaseURL:              strings.TrimRight(env("METABASE_SITE_URL", ""), "/"),
 		MetabaseSecret:           env("METABASE_EMBED_SECRET", ""),
 	}
+
+	retention, e := envInt("AUDIT_RETENTION_DAYS", 7)
+	if e != nil || retention < 1 || retention > 36500 {
+		return c, fmt.Errorf("AUDIT_RETENTION_DAYS must be 1..36500")
+	}
+	c.AuditRetentionDays = retention
 
 	if err := ValidateDailyFlow(c); err != nil {
 		return c, err
@@ -265,6 +274,12 @@ func validateCollectionJobConfig(c Config) error {
 // ValidateDailyFlow разрешает только фиксированный тестовый профиль.
 func ValidateDailyFlow(c Config) error {
 	if c.DailyFlowMode == "" || c.DailyFlowMode == "off" {
+		return nil
+	}
+	if c.DailyFlowMode == "dev_synthetic" {
+		if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "dev100-v1" {
+			return fmt.Errorf("dev_synthetic requires local cohort dev100-v1")
+		}
 		return nil
 	}
 	if c.DailyFlowMode != "synthetic" {

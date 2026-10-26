@@ -19,12 +19,18 @@ func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catal
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	p, err := dailyflow.New(now)
+	var p *dailyflow.Provider
+	var err error
+	if c.DailyFlowMode == "dev_synthetic" {
+		p, err = dailyflow.NewDev(now)
+	} else {
+		p, err = dailyflow.New(now)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if err = service.ValidateDailyFlowCohort(ctx, scope, p.Profile()); err != nil {
 		return nil, err
 	}
-	return service.NewDailyFlow(catalog, scope, p, spreadsheet.DailyFlowWriter{}, "synthetic"), nil
+	return service.NewDailyFlow(catalog, scope, p, spreadsheet.DailyFlowWriter{}, c.DailyFlowMode), nil
 }

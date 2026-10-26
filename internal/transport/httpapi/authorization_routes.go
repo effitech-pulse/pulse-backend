@@ -147,6 +147,7 @@ var authorizationPolicies = []RoutePolicy{
 	{Method: "POST", Path: "/telemetry/score", All: []domain.Permission{"telemetry.compat.score"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
 	{Method: "GET", Path: "/auth/permissions", All: []domain.Permission{}, Any: [][]domain.Permission{{"roles.read"}, {"groups.read"}, {"users.read"}}, ScopeRule: "M", Public: false},
 	{Method: "GET", Path: "/auth/users/:user_id", All: []domain.Permission{"users.read"}, Any: [][]domain.Permission{}, ScopeRule: "M", Public: false},
+	{Method: "GET", Path: "/auth/workplace-options", All: []domain.Permission{}, Any: [][]domain.Permission{{"users.create"}, {"users.update"}}, ScopeRule: "M", Public: false},
 	{Method: "GET", Path: "/auth/organization-options", All: []domain.Permission{"users.scope.assign"}, Any: [][]domain.Permission{}, ScopeRule: "M", Public: false},
 	{Method: "GET", Path: "/auth/roles", All: []domain.Permission{"roles.read"}, Any: [][]domain.Permission{}, ScopeRule: "M", Public: false},
 	{Method: "GET", Path: "/auth/roles/:role_id", All: []domain.Permission{"roles.read"}, Any: [][]domain.Permission{}, ScopeRule: "M", Public: false},

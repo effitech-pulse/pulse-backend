@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -69,8 +70,14 @@ var notificationsSchema string
 //go:embed work_records.sql
 var workRecordsSchema string
 
+//go:embed employee_workplaces.sql
+var employeeWorkplacesSchema string
+
+//go:embed dev_seed.sql
+var devSeedSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 20
+const CurrentVersion = 22
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -80,6 +87,9 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	defer tx.Rollback(ctx)
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(74019322)"); err != nil {
+		return err
+	}
+	if err = validateLineage(ctx, tx); err != nil {
 		return err
 	}
 	var present bool
@@ -203,5 +213,60 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 			return err
 		}
 	}
+	var hasWorkplaces bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=21)").Scan(&hasWorkplaces); err != nil {
+		return err
+	}
+	if !hasWorkplaces {
+		if _, err = tx.Exec(ctx, employeeWorkplacesSchema); err != nil {
+			return err
+		}
+	}
+	var hasDev bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=22)").Scan(&hasDev); err != nil {
+		return err
+	}
+	if !hasDev {
+		if _, err = tx.Exec(ctx, devSeedSchema); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
+}
+
+// validateLineage проверяет известные маркеры до выполнения любых DDL.
+func validateLineage(ctx context.Context, tx pgx.Tx) error {
+	var present bool
+	if err := tx.QueryRow(ctx, "SELECT to_regclass('backend_schema_migration') IS NOT NULL").Scan(&present); err != nil {
+		return err
+	}
+	if !present {
+		return nil
+	}
+	var version int
+	if err := tx.QueryRow(ctx, "SELECT COALESCE(max(version),0) FROM backend_schema_migration").Scan(&version); err != nil {
+		return err
+	}
+	if version > CurrentVersion {
+		return fmt.Errorf("unsupported backend schema version %d", version)
+	}
+	checks := []struct {
+		version       int
+		table, column string
+	}{
+		{17, "auth_user", "profile_revision"}, {18, "equipment_passport_preview", "id"},
+		{19, "notification_fact", "id"}, {20, "work_record", "id"}, {20, "work_receipt", "id"},
+		{20, "equipment_passport_preview", "work_generation"}, {21, "auth_user", "workplace_ngdu_id"},
+		{21, "auth_user", "workplace_department_id"}, {22, "dev_seed_manifest", "target_id"}, {22, "dev_seed_operation", "request_id"},
+	}
+	for _, c := range checks {
+		var marked, valid bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=$1), EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$2 AND column_name=$3)`, c.version, c.table, c.column).Scan(&marked, &valid); err != nil {
+			return err
+		}
+		if marked && !valid {
+			return fmt.Errorf("incompatible schema lineage at %d: missing %s.%s; use a fresh dev database or compatible restore", c.version, c.table, c.column)
+		}
+	}
+	return nil
 }

@@ -94,7 +94,7 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if s.mode == "off" || s.mode == "" {
 		return domain.DailyFlowResult{Enabled: false}, nil
 	}
-	if s.mode != "synthetic" || s.provider == nil {
+	if (s.mode != "synthetic" && s.mode != "dev_synthetic") || s.provider == nil {
 		return fail(dailyUnavailable())
 	}
 	profile := s.provider.Profile()

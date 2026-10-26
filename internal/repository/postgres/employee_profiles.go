@@ -20,11 +20,17 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
+// workplaceProjection сохраняет legacy строки и разрешает текущие canonical подписи в том же snapshot.
+const workplaceProjection = `jsonb_build_object('organization',u.workplace_organization,'division',u.workplace_division,'department',u.workplace_department,'reference',CASE WHEN u.workplace_ngdu_id IS NULL THEN NULL ELSE jsonb_build_object('ngdu_id',u.workplace_ngdu_id::text,'department_id',u.workplace_department_id::text) END,'reference_names',CASE WHEN u.workplace_ngdu_id IS NULL THEN NULL ELSE jsonb_build_object('ngdu',wn.name,'department',wd.name) END) AS workplace`
+
+func workplaceJoins(q sq.SelectBuilder) sq.SelectBuilder {
+	return q.LeftJoin("ngdu wn ON wn.id=u.workplace_ngdu_id").LeftJoin("department wd ON wd.id=u.workplace_department_id")
+}
 func managedProfile(ctx context.Context, conn db, id int64) (domain.ManagedProfile, error) {
-	return one[domain.ManagedProfile](ctx, conn, sqlBuilder.Select("profile_revision::text AS revision", "job_title", `jsonb_build_object('organization',workplace_organization,'division',workplace_division,'department',workplace_department) AS workplace`, "manager_account_id::text AS manager_id").From("auth_user").Where(sq.Eq{"id": id}))
+	return one[domain.ManagedProfile](ctx, conn, workplaceJoins(sqlBuilder.Select("u.profile_revision::text AS revision", "u.job_title", workplaceProjection, "u.manager_account_id::text AS manager_id").From("auth_user u")).Where(sq.Eq{"u.id": id}))
 }
 func profileProjection() sq.SelectBuilder {
-	return sqlBuilder.Select("u.id::text AS id", "u.name", "u.active", "u.job_title", `jsonb_build_object('organization',u.workplace_organization,'division',u.workplace_division,'department',u.workplace_department) AS workplace`, `CASE WHEN m.id IS NULL THEN NULL ELSE jsonb_build_object('id',m.id::text,'name',m.name,'job_title',m.job_title,'active',m.active) END AS manager`).From("auth_user u").LeftJoin("auth_user m ON m.id=u.manager_account_id")
+	return workplaceJoins(sqlBuilder.Select("u.id::text AS id", "u.name", "u.active", "u.job_title", workplaceProjection, `CASE WHEN m.id IS NULL THEN NULL ELSE jsonb_build_object('id',m.id::text,'name',m.name,'job_title',m.job_title,'active',m.active) END AS manager`).From("auth_user u").LeftJoin("auth_user m ON m.id=u.manager_account_id"))
 }
 func (r *Repository) withPeople(ctx context.Context, actor int64, fn func(db) error) error {
 	tx, e := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
@@ -141,6 +147,23 @@ func evaluateProfile(ctx context.Context, conn db, u *domain.UserAccessChange) (
 		if u.ID != nil && next.Revision != old.Revision {
 			return nil, false, domain.NewError(domain.Duplicate, "profile_revision_conflict")
 		}
+		if !u.Profile.Value.Workplace.Value.Reference.Present {
+			next.Workplace.Reference = old.Workplace.Reference
+		}
+		if !reflect.DeepEqual(old.Workplace.Reference, next.Workplace.Reference) && next.Workplace.Reference != nil {
+			if err := validateWorkplaceReference(ctx, conn, *next.Workplace.Reference); err != nil {
+				return nil, false, err
+			}
+		}
+		next.Workplace.ReferenceNames = nil
+		if next.Workplace.Reference != nil {
+			ref := next.Workplace.Reference
+			n, err := one[domain.WorkplaceReferenceNames](ctx, conn, sqlBuilder.Select("n.name AS ngdu", "d.name AS department").From("ngdu n").LeftJoin("department d ON d.id = ?", ref.DepartmentID).Where(sq.Eq{"n.id": ref.NGDUID}))
+			if err != nil {
+				return nil, false, err
+			}
+			next.Workplace.ReferenceNames = &n
+		}
 		if next.ManagerID != nil {
 			// Each step is bounded by an existing account and the visited set rejects malformed cycles.
 			seen := map[int64]bool{}
@@ -170,7 +193,10 @@ func evaluateProfile(ctx context.Context, conn db, u *domain.UserAccessChange) (
 		}
 	}
 	next.Revision = old.Revision
-	changed := !reflect.DeepEqual(old, next)
+	oldIdentity, nextIdentity := old, next
+	oldIdentity.Workplace.ReferenceNames = nil
+	nextIdentity.Workplace.ReferenceNames = nil
+	changed := !reflect.DeepEqual(oldIdentity, nextIdentity)
 	if u.ID == nil {
 		next.Revision = 1
 		changed = u.Profile.Present
@@ -183,7 +209,7 @@ func evaluateProfile(ctx context.Context, conn db, u *domain.UserAccessChange) (
 	return &domain.ProfileChangeSummary{Before: before, After: domain.NamedProfile{Name: u.Name, Profile: next}}, changed, nil
 }
 func writeProfile(ctx context.Context, tx pgx.Tx, id int64, p domain.ManagedProfile) error {
-	_, e := execute(ctx, tx, sqlBuilder.Update("auth_user").SetMap(sq.Eq{"job_title": p.JobTitle, "workplace_organization": p.Workplace.Organization, "workplace_division": p.Workplace.Division, "workplace_department": p.Workplace.Department, "manager_account_id": p.ManagerID, "profile_revision": p.Revision}).Where(sq.Eq{"id": id}))
+	_, e := execute(ctx, tx, sqlBuilder.Update("auth_user").SetMap(sq.Eq{"workplace_ngdu_id": workplaceNGDU(p.Workplace.Reference), "workplace_department_id": workplaceDepartment(p.Workplace.Reference), "job_title": p.JobTitle, "workplace_organization": p.Workplace.Organization, "workplace_division": p.Workplace.Division, "workplace_department": p.Workplace.Department, "manager_account_id": p.ManagerID, "profile_revision": p.Revision}).Where(sq.Eq{"id": id}))
 	return e
 }
 
@@ -205,7 +231,7 @@ func (r *Repository) ValidateEmployeeProfiles(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	var ready bool
-	e := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=17) AND (SELECT count(*)=6 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='auth_user' AND column_name IN ('job_title','workplace_organization','workplace_division','workplace_department','manager_account_id','profile_revision'))`).Scan(&ready)
+	e := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=17) AND EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=21) AND (SELECT count(*)=8 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='auth_user' AND column_name IN ('workplace_ngdu_id','workplace_department_id','job_title','workplace_organization','workplace_division','workplace_department','manager_account_id','profile_revision'))`).Scan(&ready)
 	if e != nil {
 		return e
 	}
@@ -219,8 +245,50 @@ func (r *Repository) ValidateEmployeeProfiles(ctx context.Context) error {
 func peopleSearch(search string) sq.Or {
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
 	terms := sq.Or{}
-	for _, col := range []string{"u.name", "u.job_title", "u.workplace_organization", "u.workplace_division", "u.workplace_department"} {
+	for _, col := range []string{"u.name", "u.job_title", "u.workplace_organization", "u.workplace_division", "u.workplace_department", "wn.name", "wd.name"} {
 		terms = append(terms, sq.ILike{col: pattern})
 	}
 	return terms
+}
+
+func workplaceNGDU(r *domain.WorkplaceReference) *int64 {
+	if r == nil {
+		return nil
+	}
+	return &r.NGDUID
+}
+func workplaceDepartment(r *domain.WorkplaceReference) *int64 {
+	if r == nil {
+		return nil
+	}
+	return r.DepartmentID
+}
+func validateWorkplaceReference(ctx context.Context, conn db, r domain.WorkplaceReference) error {
+	for _, v := range []struct {
+		table string
+		id    *int64
+	}{{"ngdu", &r.NGDUID}, {"department", r.DepartmentID}} {
+		if v.id == nil {
+			continue
+		}
+		refs, e := list[domain.Reference](ctx, conn, sqlBuilder.Select("id,name").From(v.table).Where(sq.Eq{"id": *v.id}))
+		if e != nil {
+			return e
+		}
+		if len(refs) != 1 {
+			return domain.NewError(domain.Invalid, "workplace_reference_not_found")
+		}
+	}
+	if r.DepartmentID != nil {
+		row, e := one[struct {
+			Exists bool `json:"present"`
+		}](ctx, conn, sqlBuilder.Select().Column(sq.Expr("EXISTS(SELECT 1 FROM well WHERE ngdu::bigint=? AND department::bigint=?) AS present", r.NGDUID, *r.DepartmentID)))
+		if e != nil {
+			return e
+		}
+		if !row.Exists {
+			return domain.NewError(domain.Invalid, "workplace_pair_not_found")
+		}
+	}
+	return nil
 }

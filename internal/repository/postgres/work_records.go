@@ -80,7 +80,7 @@ func (r *Repository) SetWorkActivation(ctx context.Context, requestID, mode stri
 		return out, e
 	}
 	var version int
-	if e = tx.QueryRow(ctx, `SELECT max(version) FROM backend_schema_migration`).Scan(&version); e != nil || version != 20 {
+	if e = tx.QueryRow(ctx, `SELECT max(version) FROM backend_schema_migration`).Scan(&version); e != nil || version < 20 {
 		return out, domain.WorkError(domain.Unavailable, "work_schema_not_ready")
 	}
 	var prior string
