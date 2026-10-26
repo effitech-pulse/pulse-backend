@@ -123,8 +123,42 @@ func boundedWorkbookPreflight(ctx context.Context, raw []byte, allowedSheets []s
 		}
 		parts[n] = b
 	}
+
+	// XML content types cannot redirect inspection to an unscanned extension.
+	// Reject noncanonical XML part names rather than relying on a filename's spelling.
+	if e = passportXML(ctx, parts["[Content_Types].xml"], func(tok xml.Token) error {
+		element, ok := tok.(xml.StartElement)
+		if !ok {
+			return nil
+		}
+		ct := strings.ToLower(passportAttr(element, "ContentType"))
+		if !strings.Contains(ct, "xml") {
+			return nil
+		}
+		if element.Name.Local == "Override" {
+			name := strings.ToLower(passportAttr(element, "PartName"))
+			if !strings.HasSuffix(name, ".xml") && !strings.HasSuffix(name, ".rels") {
+				return passportStructure("noncanonical XML part")
+			}
+		}
+		if element.Name.Local == "Default" {
+			ext := strings.ToLower(passportAttr(element, "Extension"))
+			if ext != "xml" && ext != "rels" {
+				return passportStructure("noncanonical XML extension")
+			}
+		}
+		return nil
+	}); e != nil {
+		return nil, e
+	}
 	for n, b := range parts {
-		if !strings.HasSuffix(n, ".xml") && !strings.HasSuffix(n, ".rels") {
+		lower := strings.ToLower(n)
+		if !strings.HasSuffix(lower, ".xml") && !strings.HasSuffix(lower, ".rels") {
+			head := bytes.TrimSpace(bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf}))
+			if bytes.HasPrefix(head, []byte("<")) {
+				return nil, passportStructure("noncanonical XML part")
+			}
+
 			continue
 		}
 		e = passportXML(ctx, b, func(tok xml.Token) error {
@@ -236,7 +270,7 @@ func boundedWorkbookPreflight(ctx context.Context, raw []byte, allowedSheets []s
 	allowedParts := map[string]bool{}
 	for _, name := range allowedSheets {
 		part := names[name]
-		if !strings.HasPrefix(part, "xl/worksheets/") || parts[part] == nil || allowedParts[part] {
+		if !strings.HasPrefix(part, "xl/worksheets/") || !strings.HasSuffix(strings.ToLower(part), ".xml") || parts[part] == nil || allowedParts[part] {
 			return nil, passportFailure("workbook_structure", nil)
 		}
 		allowedParts[part] = true
@@ -260,6 +294,8 @@ func boundedWorkbookPreflight(ctx context.Context, raw []byte, allowedSheets []s
 			switch v := tok.(type) {
 			case xml.StartElement:
 				switch v.Name.Local {
+				case "f":
+					return passportFailure("formula_forbidden", nil)
 				case "row":
 					var err error
 					row, err = strconv.Atoi(passportAttr(v, "r"))

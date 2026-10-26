@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -62,5 +63,46 @@ func TestWorkWorkbookBudgetsAndThreats(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWorkUppercaseWorksheetFormulaRejected(t *testing.T) {
+	raw := workTestExport(t, "archive_facts", []domain.WorkRecord{workTestRecord()})
+	for _, formula := range []string{`<f>1+1</f><v>2</v>`, `<f t="shared" si="0"/><v>2</v>`} {
+		candidate := passportRewriteZIP(t, raw, func(parts map[string][]byte) {
+			old := "xl/worksheets/sheet2.xml"
+			renamed := "xl/worksheets/sheet2.XML"
+			sheet := regexp.MustCompile(`<c r="M2"[^>]*>.*?</c>`).ReplaceAll(parts[old], []byte(`<c r="M2">`+formula+`</c>`))
+			parts[renamed] = sheet
+			delete(parts, old)
+			for _, name := range []string{"xl/_rels/workbook.xml.rels", "[Content_Types].xml"} {
+				parts[name] = bytes.ReplaceAll(parts[name], []byte("sheet2.xml"), []byte("sheet2.XML"))
+			}
+		})
+		_, e := (WorkCodec{}).Decode(context.Background(), bytes.NewReader(candidate))
+		if e == nil {
+			t.Fatal("renamed uppercase worksheet formula accepted")
+		}
+		var pe *domain.PassportError
+		if !errors.As(e, &pe) || pe.Code != "formula_forbidden" {
+			t.Fatal("formula guard not exercised", e)
+		}
+	}
+}
+
+func TestWorkNoncanonicalWorksheetPartRejected(t *testing.T) {
+	raw := workTestExport(t, "archive_facts", []domain.WorkRecord{workTestRecord()})
+	for _, body := range []string{`<f>1+1</f><v>2</v>`, `<v>2</v>`} {
+		candidate := passportRewriteZIP(t, raw, func(parts map[string][]byte) {
+			old := "xl/worksheets/sheet2.xml"
+			parts["xl/worksheets/sheet2.part"] = regexp.MustCompile(`<c r="M2"[^>]*>.*?</c>`).ReplaceAll(parts[old], []byte(`<c r="M2">`+body+`</c>`))
+			delete(parts, old)
+			for _, name := range []string{"xl/_rels/workbook.xml.rels", "[Content_Types].xml"} {
+				parts[name] = bytes.ReplaceAll(parts[name], []byte("sheet2.xml"), []byte("sheet2.part"))
+			}
+		})
+		if _, e := (WorkCodec{}).Decode(context.Background(), bytes.NewReader(candidate)); e == nil {
+			t.Fatal("noncanonical actual XML part accepted")
+		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -165,5 +166,25 @@ func TestPassportOOXMLPhoneticIdentity(t *testing.T) {
 				t.Fatalf("unsupported phonetic annotation must fail closed without commands: %+v %v", got, e)
 			}
 		})
+	}
+}
+
+func TestPassportRenamedWorksheetSecurityRegression(t *testing.T) {
+	raw := passportFixture(t, nil)
+	for _, extension := range []string{"XML", "part"} {
+		for _, formula := range []string{`<f>1+1</f><v>2</v>`, `<f t="shared" si="0"/><v>2</v>`} {
+			candidate := passportRewriteZIP(t, raw, func(parts map[string][]byte) {
+				old := "xl/worksheets/sheet2.xml"
+				renamed := "xl/worksheets/sheet2." + extension
+				parts[renamed] = regexp.MustCompile(`<c r="M2"[^>]*>.*?</c>`).ReplaceAll(parts[old], []byte(`<c r="M2">`+formula+`</c>`))
+				delete(parts, old)
+				for _, name := range []string{"xl/_rels/workbook.xml.rels", "[Content_Types].xml"} {
+					parts[name] = bytes.ReplaceAll(parts[name], []byte("sheet2.xml"), []byte("sheet2."+extension))
+				}
+			})
+			if _, e := (PassportCodec{}).Decode(context.Background(), bytes.NewReader(candidate)); e == nil {
+				t.Fatal("renamed passport formula accepted", extension)
+			}
+		}
 	}
 }
