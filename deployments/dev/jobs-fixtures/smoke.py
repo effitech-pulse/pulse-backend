@@ -75,7 +75,7 @@ def smoke(directory:Path)->None:
         return hashlib.sha256(json.dumps([counts,hashes]).encode()).hexdigest()
     exchange={'q1':'pulse.file-check.v1','q2-cohort':'pulse.cohort.v1','q2-collection':'pulse.collection.v1'}[profile]
     def queues()->dict:
-        rows=json.loads(compose(directory,'exec','-T','rabbit','rabbitmqctl','-q','list_queues','-p',run['vhost'],'name','messages_ready','messages_unacknowledged','--formatter','json'))
+        rows=json.loads(compose(directory,'exec','-T','--user','rabbitmq','rabbit','rabbitmqctl','-q','list_queues','-p',run['vhost'],'name','messages_ready','messages_unacknowledged','--formatter','json'))
         return {row['name']:row for row in rows}
     queue_before=queues()
     quarantine_before=queue_before[exchange+'.quarantine']['messages_ready']

@@ -57,7 +57,7 @@ services:
     logging: *logs
     labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      test: [CMD, gosu, rabbitmq, rabbitmq-diagnostics, -q, check_running]
       interval: 3s
       timeout: 5s
       retries: 40

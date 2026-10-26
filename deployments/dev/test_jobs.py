@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import subprocess
 from pathlib import Path
 import jobs_manifest as jobs
 
@@ -50,6 +51,23 @@ class LifecycleTests(unittest.TestCase):
             (run/'run.json').write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError,'identity'):
                 jobs.load_run(run,now=101)
+
+class RabbitIdentityTests(unittest.TestCase):
+    def test_resolved_health_uses_rabbitmq_identity(self):
+        with tempfile.TemporaryDirectory() as raw:
+            directory=Path(raw)
+            jobs.save(directory/'bootstrap.env','AUTH_MODE=local\n')
+            values={'JOBS_PROJECT':'pulse-devjobs-identity-test','JOBS_RUN_ID':'j1234567890abcdef','JOBS_DIR':str(directory),
+                    'JOBS_POSTGRES_IMAGE':'sha256:'+'1'*64,'JOBS_RABBIT_IMAGE':jobs.RABBIT,'JOBS_BACKEND_IMAGE':'sha256:'+'2'*64,
+                    'JOBS_ML_IMAGE':'sha256:'+'3'*64,'JOBS_MODELS_DIR':str(directory),'JOBS_PASSWORD':'synthetic',
+                    'JOBS_BROKER_PASSWORD':'synthetic','JOBS_VHOST':'pulse-q1-synthetic','JOBS_API_PORT':'18059',
+                    'JOBS_WORKER':'worker','JOBS_ML_KEY':'synthetic','JOBS_EXPIRES_AT':'2000000000'}
+            jobs.save(directory/'compose.env','\n'.join(k+'='+v for k,v in values.items())+'\n')
+            result=subprocess.run(['docker','compose','--env-file',str(directory/'compose.env'),'-f',str(jobs.HERE/'compose.jobs.yaml'),'config','--format','json'],capture_output=True,text=True,check=True)
+            config=json.loads(result.stdout)
+            command=config['services']['rabbit']['healthcheck']['test']
+            self.assertEqual(command[:3],['CMD','gosu','rabbitmq'])
+            self.assertEqual(command[3:],['rabbitmq-diagnostics','-q','check_running'])
 
 class FixtureSchemaTests(unittest.TestCase):
     def test_only_used_authoritative_tags_enter_synthetic_schema(self):

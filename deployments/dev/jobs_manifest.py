@@ -237,10 +237,10 @@ def initialize(directory:Path)->None:
     if (directory/'initializing.json').exists():raise ValueError('partial initialization; preserve evidence and create new run')
     save(directory/'initializing.json',{'started_at':int(time.time())})
     compose(directory,'up','-d','--pull','never','--wait','postgres','rabbit')
-    compose(directory,'exec','-T','rabbit','rabbitmqctl','await_startup')
+    compose(directory,'exec','-T','--user','rabbitmq','rabbit','rabbitmqctl','await_startup')
     # Restricted queue namespace; no foreign broker or broad vhost grants.
     pattern={'q1':r'^pulse\.file-check\.v1(\..*)?$','q2-cohort':r'^pulse\.cohort\.v1(\..*)?$','q2-collection':r'^pulse\.collection\.v1(\..*)?$'}[run['profile']]
-    compose(directory,'exec','-T','rabbit','rabbitmqctl','set_permissions','-p',run['vhost'],'jobs',pattern,pattern,pattern)
+    compose(directory,'exec','-T','--user','rabbitmq','rabbit','rabbitmqctl','set_permissions','-p',run['vhost'],'jobs',pattern,pattern,pattern)
     compose(directory,'run','--rm','--no-deps','--entrypoint','/jobs/seed','seed','--directory','/jobs')
     manifest_sha=digest(directory/'manifest.json')
     if run['profile']!='q2-collection':manifest_sha='sha256:'+manifest_sha
