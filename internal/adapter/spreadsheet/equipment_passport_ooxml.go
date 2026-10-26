@@ -132,7 +132,7 @@ func boundedWorkbookPreflight(ctx context.Context, raw []byte, allowedSheets []s
 			return nil
 		}
 		ct := strings.ToLower(passportAttr(element, "ContentType"))
-		if !strings.Contains(ct, "xml") {
+		if !strings.HasSuffix(ct, "+xml") && ct != "application/xml" && ct != "text/xml" {
 			return nil
 		}
 		if element.Name.Local == "Override" {

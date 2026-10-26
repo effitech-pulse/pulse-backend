@@ -186,7 +186,7 @@ func TestWorkHTTPWorkbookRoundtrip(t *testing.T) {
 	historyExport := authRequest(t, h, "POST", "/api/v1/work-records/export", `{"well_ids":["1"],"mode":"history"}`, owner, 200)
 	historyImport := imported(historyExport.Body.Bytes(), 422)
 	if dir := os.Getenv("WORK_CONTRACT_DIR"); dir != "" {
-		for name, out := range map[string]*httptest.ResponseRecorder{"http-inactive-error": inactive, "http-import-preview": noOp, "http-redacted-detail": detail, "http-history-import-error": historyImport} {
+		for name, out := range map[string]*httptest.ResponseRecorder{"http-inactive-error": inactive, "http-import-preview": noOp, "http-redacted-detail": detail, "http-history-import-error": historyImport, "http-consumed-preview": retired} {
 			if e = os.WriteFile(filepath.Join(dir, name+".json"), out.Body.Bytes(), 0600); e != nil {
 				t.Fatal(e)
 			}

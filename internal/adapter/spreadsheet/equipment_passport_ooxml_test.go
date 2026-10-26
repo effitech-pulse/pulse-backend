@@ -188,3 +188,13 @@ func TestPassportRenamedWorksheetSecurityRegression(t *testing.T) {
 		}
 	}
 }
+
+func TestPassportBinaryVendorContentTypeIsNotXML(t *testing.T) {
+	raw := passportRewriteZIP(t, passportFixture(t, nil), func(parts map[string][]byte) {
+		parts["xl/printerSettings/printerSettings1.bin"] = []byte{0, 1, 2, 3}
+		parts["[Content_Types].xml"] = bytes.Replace(parts["[Content_Types].xml"], []byte("</Types>"), []byte(`<Override PartName="/xl/printerSettings/printerSettings1.bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/></Types>`), 1)
+	})
+	if _, e := (PassportCodec{}).Decode(context.Background(), bytes.NewReader(raw)); e != nil {
+		t.Fatal("vendor openxml namespace was confused with XML media type", e)
+	}
+}
