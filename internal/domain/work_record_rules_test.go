@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
 
 func workTestRow() WorkMutation {
 	return WorkMutation{RowKey: "r", Action: "create", WellID: 1, ExpectedWellRevision: 1, SourceNamespace: "archive", SourceRecordKey: "doc-1", Kind: Field[string]{Present: true, Value: "repair"}, Description: Field[string]{Present: true, Value: "Ремонт"}}
@@ -86,5 +90,57 @@ func TestWorkAppliedEffectSurvivesDocumentCorrection(t *testing.T) {
 	}
 	if !warned || p.Diff[0].After.Effect != "applied_replacement" {
 		t.Fatal("void lost physical preservation warning", p)
+	}
+}
+
+func TestWorkReplacementReasonUnicodeBoundary(t *testing.T) {
+	for _, n := range []int{500, 501, 512, 513} {
+		t.Run(stringID(PassportID(n)), func(t *testing.T) {
+			m := workTestRow()
+			m.ExpectedWellRevision = 2
+			m.Intent = "apply_replacement"
+			m.Kind.Value = "replacement"
+			m.Description.Value = strings.Repeat("Я", 499) + strings.Repeat("🔧", n-499)
+			m.CompletedOn = Field[PassportDate]{Present: true, Value: "2026-10-24"}
+			m.Equipment = &WorkEquipmentPatch{Slot: "pump"}
+			replacement := passportCommand("replace")
+			replacement.Model = Field[string]{Present: true, Value: "Новый"}
+			m.Replacement = &replacement
+			p, e := PrepareWorkChanges(WorkChangeSet{SchemaVersion: WorkSchemaVersion, Rows: []WorkMutation{m}}, WorkBasis{Passports: []PassportBasis{passportBasis()}}, "2026-10-26")
+			if e != nil {
+				t.Fatal(e)
+			}
+			errors := false
+			for _, issue := range p.Issues {
+				if issue.Severity == "error" {
+					errors = true
+				}
+			}
+			if n == 513 {
+				if !errors {
+					t.Fatal("description513 accepted")
+				}
+				return
+			}
+			if errors {
+				t.Fatal(p.Issues)
+			}
+			want := m.Description.Value
+			if n > 500 {
+				want = strings.Repeat("Я", 499) + "…"
+			}
+			if p.ChangeSet.Rows[0].Replacement.ChangeReason != want || p.Passport.ChangeSet.Rows[0].ChangeReason != want || p.Diff[0].After.Description != m.Description.Value || utf8.RuneCountInString(want) != 500 {
+				t.Fatal("preview or fact mismatch", p)
+			}
+			if m.Replacement.ChangeReason != "Уточнение" {
+				t.Fatal("input mutated")
+			}
+		})
+	}
+	direct := passportCommand("replace")
+	direct.ChangeReason = strings.Repeat("🔧", 501)
+	direct.Model = Field[string]{Present: true, Value: "Новый"}
+	if !passportHasIssue(passportPrepare(t, direct, passportBasis()), "field_not_allowed") {
+		t.Fatal("direct passport limit bypassed")
 	}
 }

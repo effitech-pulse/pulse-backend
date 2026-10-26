@@ -386,3 +386,67 @@ func TestWorkAppliedEffectSurvivesDocumentCorrection(t *testing.T) {
 		t.Fatal("document correction/void changed physical history")
 	}
 }
+
+func TestWorkAppliedDescriptionBoundaryPreservesFullFact(t *testing.T) {
+	for _, length := range []int{500, 501, 512} {
+		t.Run(fmt.Sprint(length), func(t *testing.T) {
+			p, r, ctx := workFixture(t)
+			m := workApply(t, r, ctx)
+			m.Description.Value = strings.Repeat("Я", 499) + strings.Repeat("🔧", length-499)
+			m.Replacement.ChangeReason = "Замена по акту"
+			v := workPrepare(t, r, ctx, m)
+			for _, issue := range v.Issues {
+				if issue.Severity == "error" {
+					t.Fatalf("valid 512-character work rejected: %+v", issue)
+				}
+			}
+			out := workCommit(t, r, ctx, v)
+			if out.Rows[0].Work.Description != m.Description.Value || equipmentCount(t, p, "equipment_passport_event") != 2 {
+				t.Fatal("full work fact or atomic replacement lost", out)
+			}
+			var reason string
+			if err := p.QueryRow(ctx, `SELECT payload->>'reason' FROM equipment_passport_event WHERE revision=2`).Scan(&reason); err != nil {
+				t.Fatal(err)
+			}
+			wantReason := m.Description.Value
+			if length > 500 {
+				wantReason = strings.Repeat("Я", 499) + "…"
+			}
+			if reason != wantReason || v.Commands.Rows[0].Replacement.ChangeReason != reason {
+				t.Fatal("preview and persisted summary disagree")
+			}
+			original := out.Rows[0].Work.CreateFingerprint
+			m.ExpectedWellRevision = 999
+			m.Replacement.ExpectedPassportRevision = 999
+			again := workPrepare(t, r, ctx, m)
+			if again.UnchangedCount != 1 || again.ChangedCount != 0 {
+				t.Fatal("business replay lost", again)
+			}
+			replay := workCommit(t, r, ctx, again)
+			if replay.Rows[0].Work.CreateFingerprint != original || replay.Rows[0].Work.Description != m.Description.Value || equipmentCount(t, p, "equipment_passport_event") != 2 {
+				t.Fatal("replay changed fact")
+			}
+			m.Description.Value = strings.Repeat("Я", 499) + strings.Repeat("🔧", length-500) + "Ю"
+			_, err := r.PrepareWork(ctx, equipmentPolicy, domain.WorkChangeSet{SchemaVersion: domain.WorkSchemaVersion, Rows: []domain.WorkMutation{m}}, domain.PassportProvenance{Source: "manual"}, "2026-10-26")
+			equipmentKind(t, err, domain.Duplicate)
+			correction := workFact()
+			correction.Kind = domain.Field[string]{}
+			correction.Action = "correct"
+			correction.WorkID = &out.Rows[0].Work.ID
+			correction.ExpectedRevision = 1
+			correction.Description.Value = "Уточнено"
+			correction.Reason = "Уточнение документа"
+			workCommit(t, r, ctx, workPrepare(t, r, ctx, correction))
+			correction.Action = "void"
+			correction.ExpectedRevision = 2
+			workCommit(t, r, ctx, workPrepare(t, r, ctx, correction))
+			var unchangedReason string
+			if err := p.QueryRow(ctx, `SELECT payload->>'reason' FROM equipment_passport_event WHERE revision=2`).Scan(&unchangedReason); err != nil {
+				t.Fatal(err)
+			}
+			if unchangedReason != reason || equipmentCount(t, p, "equipment_passport_event") != 2 {
+				t.Fatal("documentary edit rewrote passport snapshot")
+			}
+		})
+	}
+}

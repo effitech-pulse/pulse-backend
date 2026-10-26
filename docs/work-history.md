@@ -20,6 +20,12 @@ Source identity — `(well_id, source_namespace, source_record_key)`, точны
 клиентский CREATE получает422. CORRECT существующей производной записи допускается
 с точным work_id и stored identity; mismatch получает409.
 
+Описание работы хранится полностью, до512 Unicode code points. Для work-origin
+apply паспортная причина совпадает с описанием до500 символов; для501–512 сервер
+использует первые499 символов и «…». Canonical preview и паспортный audit содержат
+один краткий текст, а факт работы и fingerprint — полное описание. Обычный
+passport-origin ввод сохраняет прежний limit500 без этого преобразования.
+
 CORRECT требует expected_revision/reason; omission сохраняет поле, null очищает,
 значение заменяет. Исправление применяется только к сведениям работы. У applied
 replacement нельзя изменить kind/даты/slot/IDs/исходный snapshot; паспорт меняется

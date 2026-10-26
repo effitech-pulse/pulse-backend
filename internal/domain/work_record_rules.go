@@ -82,6 +82,7 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 	if in.SchemaVersion != WorkSchemaVersion || len(in.Rows) < 1 || len(in.Rows) > 300 {
 		return out, WorkError(Invalid, "invalid_work_change_set")
 	}
+	out.ChangeSet.Rows = slices.Clone(in.Rows)
 	seen := map[string]bool{}
 	identities := map[string]bool{}
 	works := map[PassportID]bool{}
@@ -91,7 +92,7 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 		f := field
 		out.Issues = append(out.Issues, PassportIssue{RowKey: m.RowKey, Field: &f, Code: code, Severity: "error", Message: code})
 	}
-	for _, m := range in.Rows {
+	for rowIndex, m := range in.Rows {
 		if m.RowKey == "" || len(m.RowKey) > 64 || seen[m.RowKey] {
 			return out, WorkError(Invalid, "duplicate_row_key")
 		}
@@ -331,7 +332,8 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 				if next.CompletedOn != nil {
 					v.ReplacementOn.Value = *next.CompletedOn
 				}
-				v.ChangeReason = next.Description
+				v.ChangeReason = workPassportReason(next.Description)
+				out.ChangeSet.Rows[rowIndex].Replacement = &v
 				k := stringID(m.WellID) + string(v.Slot)
 				if slots[k] {
 					return out, WorkError(Invalid, "duplicate_replacement_slot")
@@ -420,4 +422,13 @@ func workEquipmentValue(p *WorkEquipmentPatch, old *WorkEquipment) *WorkEquipmen
 	v.NewModel = workValue(v.NewModel, p.NewModel)
 	v.NewSerial = workValue(v.NewSerial, p.NewSerial)
 	return &v
+}
+
+// workPassportReason keeps the full work fact while fitting its linked passport
+// audit summary into the existing 500-code-point passport contract.
+func workPassportReason(description string) string {
+	if utf8.RuneCountInString(description) <= 500 {
+		return description
+	}
+	return string([]rune(description)[:499]) + "…"
 }
