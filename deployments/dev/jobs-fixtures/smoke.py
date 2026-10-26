@@ -36,7 +36,9 @@ def smoke(directory:Path)->None:
     compose(directory,'stop','worker')
     if profile=='q1':
         boundary='pulseJobsSyntheticBoundary'
-        fields={'request_id':'jobs-smoke-request-0001','parse_spec':(directory/'parse-spec.json').read_text()}
+        client_spec=json.loads((directory/'parse-spec.json').read_text())
+        client_spec.pop('schema_sha256',None)  # server-owned field must be absent on the HTTP wire
+        fields={'request_id':'jobs-smoke-request-0001','parse_spec':json.dumps(client_spec)}
         chunks=[]
         for key,value in fields.items():chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
         chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="synthetic.csv"\r\nContent-Type: text/csv\r\n\r\n'.encode()+(directory/'input.csv').read_bytes()+f'\r\n--{boundary}--\r\n'.encode())
@@ -57,9 +59,13 @@ def smoke(directory:Path)->None:
     compose(directory,'start','worker')
     terminal={'succeeded','failed','cancelled','expired','revoked','quarantined'}
     deadline=time.monotonic()+1800
+    mid_compute_restart=None
     while True:
         status=request('GET',status_url)
         if status['state'] in terminal:break
+        if profile=='q2-cohort' and mid_compute_restart is None and 0<status.get('completed_count',0)<100:
+            mid_compute_restart={'completed_count_before':status['completed_count'],'at':int(time.time())}
+            compose(directory,'restart','worker')
         if time.monotonic()>deadline:raise TimeoutError('actual job did not become terminal')
         time.sleep(2)
     def snapshot()->str:
@@ -93,8 +99,23 @@ def smoke(directory:Path)->None:
     if int(inbox)<1:raise AssertionError('no durable worker inbox')
     proof={'profile':profile,'job_id':job,'state':final['state'],'error_code':final.get('error_code'),
            'accept_job_outbox':accepted_counts,'outbox_count':int(outbox),'inbox_count':int(inbox),
-           'restart_duplicate_effects_unchanged':True,'duplicate_wake_confirmed_and_queue_drained':True,'quarantine_unchanged':True,'effects_sha256':after,'status':final,
+           'restart_duplicate_effects_unchanged':True,'mid_compute_worker_restart':mid_compute_restart,'duplicate_wake_confirmed_and_queue_drained':True,'quarantine_unchanged':True,'effects_sha256':after,'status':final,
            'model_output':'actual; scientific not assessed' if profile!='q2-collection' else 'no ML invoked by collection path'}
+    if profile=='q2-collection':
+        counters=json.loads(compose(directory,'run','--rm','--no-deps','--entrypoint','/jobs/seed','api','--directory','/jobs','--fixture-counters'))
+        if counters['ml_rpc_calls']!=0 or counters['source_gets']<1:raise AssertionError('collection fixture RPC/source counters mismatch')
+        if sql('SELECT count(*) FROM ml_run')!='0':raise AssertionError('collection path created ML output')
+        proof['fixture_counters']=counters
+    resources={}
+    for role in ('api','worker')+ (('fixture',) if profile=='q2-collection' else ('ml',)):
+        values=compose(directory,'exec','-T',role,'/jobs/fixture','cgroup').splitlines()
+        if len(values)!=2:raise AssertionError('cgroup resource observation unavailable')
+        resources[role]={'current_bytes':int(values[0]),'peak_bytes':int(values[1])}
+    for role in ('postgres','rabbit'):
+        current=int(compose(directory,'exec','-T',role,'cat','/sys/fs/cgroup/memory.current'))
+        peak=int(compose(directory,'exec','-T',role,'cat','/sys/fs/cgroup/memory.peak'))
+        resources[role]={'current_bytes':current,'peak_bytes':peak}
+    proof['owned_cgroup_memory']=resources
     save(directory/('smoke-'+str(int(time.time()))+'.json'),proof)
     print(json.dumps({k:proof[k] for k in ('profile','job_id','state','error_code','restart_duplicate_effects_unchanged')}))
 

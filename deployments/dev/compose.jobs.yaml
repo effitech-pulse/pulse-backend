@@ -57,7 +57,7 @@ services:
     logging: *logs
     labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      test: [CMD, rabbitmq-diagnostics, -q, check_running]
       interval: 3s
       timeout: 5s
       retries: 40
@@ -75,6 +75,7 @@ services:
     labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
   api:
     <<: *app
+    networks: [jobs, ingress]
     entrypoint: [/jobs/guard, /app/api]
     ports: ["127.0.0.1:${JOBS_API_PORT:?exclusive loopback port required}:8000"]
     mem_limit: 256m
@@ -112,6 +113,7 @@ services:
     entrypoint: [/jobs/guard, /jobs/fixture]
     mem_limit: 64m
 networks:
+  ingress: {labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}
   jobs: {internal: true, labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}
 volumes:
   postgres: {labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}

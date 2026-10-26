@@ -9,8 +9,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,6 +62,66 @@ func read(dir, name string, v any) error {
 	}
 	return json.Unmarshal(raw, v)
 }
+func syntheticCSV(start time.Time, schema *domain.TelemetrySchemaSnapshot) (string, error) {
+	names := []string{"F_out", "Ia", "Ib", "Ic", "Ped_load", "CosF"}
+	values := map[string]float64{"F_out": 50, "Ia": 20, "Ib": 20, "Ic": 20, "Ped_load": 65, "CosF": 0.85}
+	var output strings.Builder
+	output.WriteString("timestamp," + strings.Join(names, ",") + "\n")
+	for hour := 0; hour <= 31*24; hour++ {
+		output.WriteString(start.Add(time.Duration(hour) * time.Hour).Format(time.RFC3339))
+		for _, name := range names {
+			value := values[name]
+			if schema != nil {
+				found := false
+				for _, channel := range schema.Channels {
+					if channel.Canonical == name {
+						if channel.Scale == 0 {
+							return "", fmt.Errorf("invalid synthetic scale")
+						}
+						value = (value - channel.Offset) / channel.Scale
+						found = true
+						break
+					}
+				}
+				if !found {
+					return "", fmt.Errorf("synthetic channel missing")
+				}
+			}
+			output.WriteString("," + strconv.FormatFloat(value, 'g', -1, 64))
+		}
+		output.WriteString("\n")
+	}
+	return output.String(), nil
+}
+
+func cohortCSV(start time.Time) string {
+	var output strings.Builder
+	output.WriteString("timestamp,CosF,F_out,Ia,Motor_winding_temperature,Ped_load,Pump_intake_pressure_kgs,qg\n")
+	for hour := 0; hour <= 31*24; hour++ {
+		fmt.Fprintf(&output, "%s,0.85,50,20,90,65,80,100\n", start.Add(time.Duration(hour)*time.Hour).Format(time.RFC3339))
+	}
+	return output.String()
+}
+func validateCohortFixture(f domain.CohortFixtureManifest, canonical string, start time.Time) error {
+	raw, e := domain.CanonicalCohortFixture(f)
+	if e != nil {
+		return e
+	}
+	sha := domain.FileSHA256(raw)
+	commit, e := domain.CohortRequestCommitment(1, f.FixtureID, sha)
+	if e != nil {
+		return e
+	}
+	prepared := domain.PreparedCohortJob{ActorAccountID: 1, RequestKey: "jobs-seed-validation", RequestCommitmentSHA256: commit, Fixture: f, FixtureJSON: raw, FixtureSHA256: sha}
+	last := start.Add(31 * 24 * time.Hour)
+	end := last.Add(time.Nanosecond)
+	for id := int64(1); id <= 100; id++ {
+		input := domain.CohortFrozenInput{Identity: domain.PinnedInputIdentity{SourceKind: "cohort_snapshot", CanonicalSHA256: domain.FileSHA256([]byte(canonical)), CanonicalBytes: int64(len(canonical))}, Canonical: []byte(canonical), Bounds: domain.TelemetryBounds{Start: &start, End: &end}, Watermark: &last, Resolution: "supplied_canonical", Rows: 745, Columns: 7}
+		prepared.Members = append(prepared.Members, domain.CohortFrozenMember{Ordinal: int(id), Well: domain.Well{ID: id, Active: true}, Input: &input})
+	}
+	return domain.ValidatePreparedCohortJob(prepared)
+}
+
 func run(dir string) error {
 	var record runRecord
 	if e := read(dir, "run.json", &record); e != nil {
@@ -107,14 +170,27 @@ func run(dir string) error {
 		return e
 	}
 	for id := 1; id <= 2; id++ {
-		if _, e = tx.Exec(ctx, `INSERT INTO auth_user(id,login,name,password_hash,role,scope) OVERRIDING SYSTEM VALUE VALUES($1,$2,'Synthetic jobs','unused','admin','{"funds":["presentation"],"ngdus":[-900],"departments":[-900]}')`, id, fmt.Sprintf("jobs-%d", id)); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO auth_user(id,login,name,password_hash,role,scope,organization_scope) OVERRIDING SYSTEM VALUE VALUES($1,$2,'Synthetic jobs','unused','admin','{"funds":["operational","presentation"],"ngdus":null,"departments":null}','{"kind":"organization","ngdu_id":null,"department_id":null}')`, id, fmt.Sprintf("jobs-%d", id)); e != nil {
 			return e
 		}
+	}
+	if _, e = tx.Exec(ctx, `INSERT INTO auth_user_role(user_id,role_id) SELECT u.id,r.id FROM auth_user u CROSS JOIN auth_role r WHERE u.id IN (1,2) AND r.builtin_key='admin'`); e != nil {
+		return e
 	}
 	for id := 1; id <= 100; id++ {
 		if _, e = tx.Exec(ctx, `INSERT INTO well(id,unitek_id,ngdu,department,active,fund_type) OVERRIDING SYSTEM VALUE VALUES($1,$2,-900,-900,true,'presentation')`, id, -900000-(id-1)); e != nil {
 			return e
 		}
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return e
+	}
+	cohort, e := postgres.New(pool).CaptureCohort(ctx, "jobs-synthetic-v1")
+	if e != nil {
+		return e
+	}
+	if e = postgres.New(pool).ActivateRBAC(ctx); e != nil {
+		return e
 	}
 	tokenBytes := make([]byte, 32)
 	if _, e = rand.Read(tokenBytes); e != nil {
@@ -122,14 +198,7 @@ func run(dir string) error {
 	}
 	token := hex.EncodeToString(tokenBytes)
 	h := sha256.Sum256([]byte(token))
-	if _, e = tx.Exec(ctx, `INSERT INTO auth_session(token_hash,user_id,expires_at,authz_epoch) SELECT $1,id,to_timestamp($2),authz_epoch FROM auth_user WHERE id=1`, hex.EncodeToString(h[:]), record.ExpiresAt); e != nil {
-		return e
-	}
-	if e = tx.Commit(ctx); e != nil {
-		return e
-	}
-	cohort, e := postgres.New(pool).CaptureCohort(ctx, "jobs-synthetic-v1")
-	if e != nil {
+	if _, e = pool.Exec(ctx, `INSERT INTO auth_session(token_hash,user_id,expires_at,authz_epoch) SELECT $1,id,to_timestamp($2),authz_epoch FROM auth_user WHERE id=1`, hex.EncodeToString(h[:]), record.ExpiresAt); e != nil {
 		return e
 	}
 	_, e = write(dir, "session-token", token)
@@ -174,14 +243,9 @@ func run(dir string) error {
 		return e
 	}
 	channels := []string{"F_out", "Ia", "Ib", "Ic", "Ped_load", "CosF"}
-	var csv strings.Builder
-	csv.WriteString("timestamp," + strings.Join(channels, ",") + "\n")
 	start := time.Date(2026, 9, 19, 0, 0, 0, 0, time.UTC)
-	for hour := 0; hour <= 31*24; hour++ {
-		fmt.Fprintf(&csv, "%s,50,20,20,20,65,0.85\n", start.Add(time.Duration(hour)*time.Hour).Format(time.RFC3339))
-	}
-	canonical := csv.String()
-	if _, e = write(dir, "input.csv", canonical); e != nil {
+	canonical, e := syntheticCSV(start, nil)
+	if e != nil {
 		return e
 	}
 	if record.Profile == "q1" {
@@ -189,11 +253,18 @@ func run(dir string) error {
 		if e != nil {
 			return e
 		}
+		rawInput, err := syntheticCSV(start, &schema)
+		if err != nil {
+			return err
+		}
+		if _, e = write(dir, "input.csv", rawInput); e != nil {
+			return e
+		}
 		spec := domain.FileParseSpec{Version: "file_input_v1", Format: "csv", Delimiter: ",", HeaderRow: 1, TimeColumn: "timestamp", TimestampLayout: "rfc3339", Timezone: "UTC", Mappings: []domain.Mapping{}}
 		for _, name := range channels {
 			for _, c := range schema.Channels {
 				if c.Canonical == name {
-					spec.Mappings = append(spec.Mappings, domain.Mapping{Field: name, Parameter: name, Unit: c.Unit, Scale: 1})
+					spec.Mappings = append(spec.Mappings, domain.Mapping{Field: name, Parameter: name, Unit: c.Unit, Scale: c.Scale, Offset: c.Offset})
 				}
 			}
 		}
@@ -208,9 +279,13 @@ func run(dir string) error {
 		policy.RunID = record.RunID
 		policy.CohortVersion = cohort.Version
 		policy.CohortManifestSHA256 = cohort.ManifestSHA256
-		policy.AllowedInputs = []domain.FileJobAllowedInput{{WellID: 1, RawSHA256: domain.FileSHA256([]byte(canonical)), Format: "csv", ClientSpecJSON: specRaw, ClientSpecSHA256: domain.FileSHA256(specRaw), ExecutionPin: pin}}
+		policy.AllowedInputs = []domain.FileJobAllowedInput{{WellID: 1, RawSHA256: domain.FileSHA256([]byte(rawInput)), Format: "csv", ClientSpecJSON: specRaw, ClientSpecSHA256: domain.FileSHA256(specRaw), ExecutionPin: pin}}
 		manifest = bootstrap.SyntheticFileManifest{RunID: record.RunID, TestSchema: record.Schema, AccountIDs: []int64{1, 2}, SchemaPath: "/jobs/schema.json", SchemaSHA256: schema.SHA256, Policy: policy}
 	} else if record.Profile == "q2-cohort" {
+		canonical = cohortCSV(start)
+		if _, e = write(dir, "input.csv", canonical); e != nil {
+			return e
+		}
 		var images struct {
 			APISHA string `json:"api_sha256"`
 		}
@@ -222,6 +297,9 @@ func run(dir string) error {
 		for id := int64(1); id <= 100; id++ {
 			fixture.Members = append(fixture.Members, domain.CohortFixtureMember{WellID: id, CanonicalSHA256: domain.FileSHA256([]byte(canonical)), CanonicalBytes: int64(len(canonical))})
 			inputs = append(inputs, bootstrap.SyntheticCohortInput{WellID: id, Path: "input.csv"})
+		}
+		if e = validateCohortFixture(fixture, canonical, start); e != nil {
+			return e
 		}
 		manifest = bootstrap.SyntheticCohortManifest{RunID: record.RunID, TestSchema: record.Schema, AllowedAccountIDs: []int64{1, 2}, CohortVersion: cohort.Version, CohortManifestSHA256: cohort.ManifestSHA256, Fixtures: []bootstrap.SyntheticCohortFixture{{Manifest: fixture, Inputs: inputs}}}
 	} else {
@@ -307,9 +385,28 @@ func duplicate(dir, job string) error {
 func main() {
 	directory := flag.String("directory", "", "own run directory")
 	job := flag.String("duplicate-job", "", "republish persisted event for own job")
+	counters := flag.Bool("fixture-counters", false, "read fixed own collection fixture counters")
 	flag.Parse()
 	if *directory == "" {
 		os.Exit(2)
+	}
+	if *counters {
+		client := http.Client{Timeout: 3 * time.Second}
+		response, err := client.Get("http://fixture:8080/counters")
+		if err != nil || response.StatusCode != 200 {
+			os.Exit(1)
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(io.LimitReader(response.Body, 65537))
+		if err != nil || len(raw) > 65536 {
+			os.Exit(1)
+		}
+		var values map[string]json.RawMessage
+		if json.Unmarshal(raw, &values) != nil {
+			os.Exit(1)
+		}
+		fmt.Println(string(raw))
+		return
 	}
 	var e error
 	if *job != "" {
@@ -318,7 +415,8 @@ func main() {
 		e = run(*directory)
 	}
 	if e != nil {
-		fmt.Fprintln(os.Stderr, "isolated jobs seed failed")
+		_, _ = write(*directory, "seed-error-"+fmt.Sprint(time.Now().UnixNano())+".private", e.Error())
+		fmt.Fprintln(os.Stderr, "isolated jobs seed failed; private error receipt saved")
 		os.Exit(1)
 	}
 }

@@ -35,6 +35,17 @@ def digest(path:Path)->str:
     return result.hexdigest()
 
 
+def synthetic_schema(source:dict[str,Any])->dict[str,Any]:
+    """Копирует exact authoritative tags использованных synthetic каналов без их изменения."""
+    names={'F_out','Ia','Ib','Ic','Ped_load','CosF'}
+    tags=[];found=[]
+    for tag in source['tags']:
+        name=re.sub(r'^[34]x[0-9a-fA-F]{4}\s+','',tag['alias'])
+        if name in names:tags.append(tag);found.append(name)
+    if len(found)!=6 or set(found)!=names:raise ValueError('exact six synthetic channel tags required')
+    return dict(source,tags=tags)
+
+
 def new_run(root:Path,profile:str,*,now:int|None=None,lifetime:int=3600)->Path:
     """Создаёт новый run; предыдущие guards, DB и receipts не продлеваются."""
     if profile not in PROFILES or not 60<=lifetime<=86400:raise ValueError('invalid profile or finite lifetime')
@@ -56,6 +67,8 @@ def load_run(directory:Path,*,now:int|None=None,allow_expired:bool=False)->dict[
     path=directory/'run.json'
     if path.is_symlink() or path.stat().st_mode&0o777!=0o600:raise ValueError('private regular run required')
     record=json.loads(path.read_text())
+    expected_keys={'version','run_id','profile','project','schema','scope','vhost','worker','prefix','created_at','expires_at','synthetic_only','allow_real'}
+    if set(record)!=expected_keys or record.get('version')!=1:raise ValueError('unknown run identity field or version')
     profile=record.get('profile')
     if profile not in PROFILES:raise ValueError('unknown profile identity')
     scope,vhost,worker,prefix=PROFILES[profile]
@@ -108,10 +121,13 @@ def prepare(directory:Path)->None:
         done=subprocess.run([os.environ.get('GO_BIN','go'),'build','-trimpath','-o',str(binary),str(source)],env=environment,cwd=HERE.parent.parent,capture_output=True,timeout=180)
         if done.returncode:raise RuntimeError('current isolated helper build failed')
     call(['docker','create','--label','pulse.devjobs.run='+run['run_id'],'--label','pulse.devstand.jobs=true','--name',run['project']+'-extract','--entrypoint','/app/api',images['backend']])
-    try:call(['docker','cp',run['project']+'-extract:/app/api',str(directory/'current-api')])
+    try:
+        call(['docker','cp',run['project']+'-extract:/app/api',str(directory/'current-api')])
+        call(['docker','cp',run['project']+'-extract:/app/'+run['worker'],str(directory/'current-worker')])
     finally:call(['docker','rm',run['project']+'-extract'])
     schema=Path(os.environ['PULSE_MODEL_DIR'])/'esp/params/large.json'
-    save(directory/'schema.json',schema.read_text())
+    save(directory/'source-schema.json',schema.read_text())
+    save(directory/'schema.json',synthetic_schema(json.loads(schema.read_text())))
     if run['profile']=='q2-collection':
         import sys
         sys.path.insert(0,str(HERE.parent.parent/'test/runtime/collection'))
@@ -128,10 +144,10 @@ def prepare(directory:Path)->None:
     password=secrets.token_hex(24);broker_password=secrets.token_hex(24);ml_key=secrets.token_hex(32)
     database='postgresql://jobs:'+password+'@postgres:5432/jobs?sslmode=disable&search_path='+run['schema']
     worker_url='amqp://jobs:'+broker_password+'@rabbit:5672/'+run['vhost']
-    fields={'DATABASE_URL':database,'HTTP_ADDR':':8000','AUTH_MODE':'local','AUTH_COOKIE_SECURE':'false','RBAC_MODE':'compat',
+    fields={'DATABASE_URL':database,'HTTP_ADDR':':8000','AUTH_MODE':'local','AUTH_COOKIE_SECURE':'false','RBAC_MODE':'enforce',
             'APP_SCOPE':run['scope'],'COHORT_VERSION':'jobs-synthetic-v1','ML_AUTORUN_ENABLED':'false','DAILY_FLOW_MODE':'off',
             'FILE_CHECK_MODE':'off','COHORT_JOB_MODE':'off','COLLECTION_JOB_MODE':'off','FILE_CHECK_ALLOW_REAL':'false',
-            'COHORT_JOB_ALLOW_REAL':'false','COLLECTION_JOB_ALLOW_REAL':'false','ML_SERVICE_TARGET':'unused:50051' if run['profile']=='q2-cohort' else 'ml:50051',
+            'COHORT_JOB_ALLOW_REAL':'false','COLLECTION_JOB_ALLOW_REAL':'false','ML_SERVICE_TARGET':('unused:50051' if run['profile']=='q2-cohort' else ('fixture:50051' if run['profile']=='q2-collection' else 'ml:50051')),
             'ML_SERVICE_API_KEY':ml_key,'PARAM_DICT_PATH':'/jobs/parameters.json','INTEGRATION_ALLOWED_HOSTS':'fixture','DB_POOL_SIZE':'5',
             'CORS_ORIGINS':'http://'+run['run_id']+'.pulse-jobs.localhost:'+str(port),'INTEGRATION_SECRET_KEY':__import__('base64').b64encode(secrets.token_bytes(32)).decode(),
             'TZ':'UTC','JOBS_EXPIRES_AT':str(run['expires_at'])}
@@ -141,9 +157,17 @@ def prepare(directory:Path)->None:
         'JOBS_BACKEND_IMAGE':images['backend'],'JOBS_ML_IMAGE':images['ml'],'JOBS_MODELS_DIR':Path(os.environ['PULSE_MODELS_DIR']).resolve(),
         'JOBS_PASSWORD':password,'JOBS_BROKER_PASSWORD':broker_password,'JOBS_VHOST':run['vhost'],'JOBS_API_PORT':port,
         'JOBS_WORKER':run['worker'],'JOBS_ML_KEY':ml_key,'JOBS_EXPIRES_AT':run['expires_at']}.items())+'\n')
-    save(directory/'images.json',{'images':images,'api_sha256':'sha256:'+digest(directory/'current-api'),
-         'seed_sha256':digest(directory/'seed'),'fixture_sha256':digest(directory/'fixture'),'guard_sha256':digest(directory/'guard'),'schema_sha256':digest(directory/'schema.json')})
-    immutable=['run.json','schema.json','seed','fixture','guard','current-api','images.json','bootstrap.env','compose.env','go.work']
+    save(directory/'images.json',{'images':images,'api_sha256':'sha256:'+digest(directory/'current-api'),'worker_sha256':'sha256:'+digest(directory/'current-worker'),
+         'seed_sha256':digest(directory/'seed'),'fixture_sha256':digest(directory/'fixture'),'guard_sha256':digest(directory/'guard'),'schema_sha256':digest(directory/'schema.json'),'source_schema_sha256':digest(directory/'source-schema.json')})
+    sources={}
+    for name,key in [('backend','PULSE_BACKEND_DIR'),('contracts','PULSE_CONTRACTS_DIR'),('model','PULSE_MODEL_DIR'),('ml','PULSE_ML_DIR')]:
+        if os.environ.get(key):
+            path=Path(os.environ[key]).resolve()
+            sources[name]={'head':call(['git','-C',str(path),'rev-parse','HEAD']),
+                           'tracked_diff_sha256':hashlib.sha256(call(['git','-C',str(path),'diff','--binary','HEAD']).encode()).hexdigest()}
+    helper_sources={str(path.relative_to(HERE)):digest(path) for path in (HERE/'jobs-fixtures').rglob('*') if path.is_file() and path.suffix in ('.go','.py') and '__pycache__' not in path.parts}
+    save(directory/'source-identity.json',{'sources':sources,'helper_source_sha256':helper_sources,'go_version':call([os.environ.get('GO_BIN','go'),'version'])})
+    immutable=['run.json','source-identity.json','source-schema.json','schema.json','seed','fixture','guard','current-api','current-worker','images.json','bootstrap.env','compose.env','go.work']
     if (directory/'pin.json').exists():immutable.append('pin.json')
     if (directory/'collection-policy.json').exists():immutable.append('collection-policy.json')
     inventory={name:digest(directory/name) for name in immutable}
@@ -166,7 +190,7 @@ def verify_files(directory:Path)->None:
 
 def check_budget(*,existing_caps:float,used_bytes:float,total_bytes:float,profile:str)->None:
     """Admission считает selected stack полностью, включая ML; неизвестное не равно нулю."""
-    selected=(512+512+256+384+(64 if profile=='q2-collection' else 2048))*2**20
+    selected=(512+512+256+384+256+(64 if profile=='q2-collection' else 2048))*2**20
     if existing_caps+selected>14*2**30:raise ValueError('selected caps exceed 14 GiB; stop own optional diagnostics first')
     if total_bytes-used_bytes-selected<2*2**30:raise ValueError('Docker memory headroom below 2 GiB')
 
@@ -194,7 +218,14 @@ def admission(directory:Path)->None:
         match=re.fullmatch(r'([0-9.]+)([a-zA-Z]+)',value)
         if not match or match[2] not in units:raise ValueError('unknown memory observation')
         used+=float(match[1])*units[match[2]]
-    check_budget(existing_caps=own_caps,used_bytes=used,total_bytes=total,profile=run['profile'])
+    observation={'at':int(time.time()),'profile':run['profile'],'existing_owned_caps_bytes':own_caps,'docker_used_bytes':int(used),'docker_total_bytes':total,'selected_caps_bytes':(512+512+256+384+256+(64 if run['profile']=='q2-collection' else 2048))*2**20}
+    try:check_budget(existing_caps=own_caps,used_bytes=used,total_bytes=total,profile=run['profile'])
+    except ValueError as error:
+        observation['status']='refused';observation['reason']=str(error)
+        save(directory/('admission-'+str(time.time_ns())+'.json'),observation)
+        raise
+    observation['status']='accepted'
+    save(directory/('admission-'+str(time.time_ns())+'.json'),observation)
     import shutil
     if shutil.disk_usage(directory).free<10*2**30:raise ValueError('disk headroom below 10 GiB')
 
@@ -206,6 +237,7 @@ def initialize(directory:Path)->None:
     if (directory/'initializing.json').exists():raise ValueError('partial initialization; preserve evidence and create new run')
     save(directory/'initializing.json',{'started_at':int(time.time())})
     compose(directory,'up','-d','--pull','never','--wait','postgres','rabbit')
+    compose(directory,'exec','-T','rabbit','rabbitmqctl','await_startup')
     # Restricted queue namespace; no foreign broker or broad vhost grants.
     pattern={'q1':r'^pulse\.file-check\.v1(\..*)?$','q2-cohort':r'^pulse\.cohort\.v1(\..*)?$','q2-collection':r'^pulse\.collection\.v1(\..*)?$'}[run['profile']]
     compose(directory,'exec','-T','rabbit','rabbitmqctl','set_permissions','-p',run['vhost'],'jobs',pattern,pattern,pattern)
@@ -261,5 +293,13 @@ def main()->None:
 
 if __name__=='__main__':
     try:main()
-    except (ValueError,RuntimeError,subprocess.TimeoutExpired,OSError,KeyError):
+    except (ValueError,RuntimeError,subprocess.TimeoutExpired,OSError,KeyError,AssertionError) as error:
+        evidence=os.environ.get('PULSE_JOBS_EVIDENCE_DIR')
+        if evidence:
+            import traceback
+            detail={'type':type(error).__name__,'message':str(error),'traceback':traceback.format_exc()}
+            if hasattr(error,'read'):
+                try:detail['response']=error.read(8192).decode('utf-8','replace')
+                except Exception:pass
+            save(Path(evidence)/('operation-failure-'+str(time.time_ns())+'.private'),detail)
         raise SystemExit('jobs operation failed closed; inspect private run evidence; previous results preserved') from None

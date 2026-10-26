@@ -34,6 +34,14 @@ class LifecycleTests(unittest.TestCase):
                 with self.assertRaises(ValueError):jobs.new_run(Path(raw),profile,now=100,lifetime=lifetime)
             self.assertEqual(list(Path(raw).iterdir()),[])
 
+    def test_unknown_private_flag_refuses_startup(self):
+        with tempfile.TemporaryDirectory() as raw:
+            run=jobs.new_run(Path(raw),'q1',now=100,lifetime=60)
+            record=json.loads((run/'run.json').read_text());record['allow_private']=True
+            (run/'run.json').write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError,'identity'):
+                jobs.load_run(run,now=101)
+
     def test_private_and_tamper_guards(self):
         with tempfile.TemporaryDirectory() as raw:
             run=jobs.new_run(Path(raw),'q1',now=100,lifetime=60)
@@ -42,6 +50,18 @@ class LifecycleTests(unittest.TestCase):
             (run/'run.json').write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError,'identity'):
                 jobs.load_run(run,now=101)
+
+class FixtureSchemaTests(unittest.TestCase):
+    def test_only_used_authoritative_tags_enter_synthetic_schema(self):
+        names=['F_out','Ia','Ib','Ic','Ped_load','CosF']
+        tags=[{'alias':'4x0101 '+name,'displayname':name,'server_parameter':{'is_set':False,'coef_k':1,'coef_b':0}} for name in names]
+        source={'tags':tags+[{'alias':'unrelated_a','displayname':'ambiguous'},{'alias':'unrelated_b','displayname':'ambiguous'}],'device_id':7}
+        selected=jobs.synthetic_schema(source)
+        self.assertEqual(selected['tags'],tags)
+        self.assertEqual(selected['device_id'],7)
+        self.assertEqual(len(source['tags']),8)
+        with self.assertRaisesRegex(ValueError,'exact'):
+            jobs.synthetic_schema({'tags':tags[:-1]})
 
 class ImmutableFilesTests(unittest.TestCase):
     def test_changed_fixture_refuses_resume(self):
