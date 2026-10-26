@@ -35,6 +35,16 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(watchdog.cutoff(9*gib, 2*gib, 0), 'own_store_growth')
         self.assertEqual(watchdog.cutoff(9*gib, None, 0), 'unobservable')
 
+    def test_unobservable_engine_latches_cutoff_before_stop_attempt(self) -> None:
+        import json
+        import os
+        from unittest.mock import patch
+        with TemporaryDirectory() as directory:
+            state=Path(directory)/'watchdog.json'
+            with patch.dict(os.environ,{'COMPOSE_PROJECT_NAME':'pulse-devstand'}), patch('sys.argv',['watchdog','--state',str(state),'--once']), patch.object(watchdog,'store_bytes',side_effect=RuntimeError('unavailable')), patch.object(watchdog,'run',side_effect=RuntimeError('unavailable')):
+                watchdog.main()
+            self.assertEqual(json.loads(state.read_text())['stopped_reason'],'unobservable')
+
     def test_source_identity_changes_on_untracked_content(self) -> None:
         import subprocess
         with TemporaryDirectory() as directory:

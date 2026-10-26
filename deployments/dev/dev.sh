@@ -71,7 +71,13 @@ case ${1:-status} in
     touch "$PULSE_PRIVATE_DIR/observability.enabled"
     "${COMPOSE[@]}" --profile observability up -d otel-collector loki tempo prometheus grafana
     if ! watchdog_owned; then
-      nohup python3 "$HERE/watchdog.py" --state "$PULSE_PRIVATE_DIR/watchdog.json" >"$PULSE_PRIVATE_DIR/watchdog.log" 2>&1 & echo $! >"$PULSE_PRIVATE_DIR/watchdog.pid"
+      python3 - "$HERE/watchdog.py" "$PULSE_PRIVATE_DIR/watchdog.json" "$PULSE_PRIVATE_DIR/watchdog.pid" "$PULSE_PRIVATE_DIR/watchdog.log" <<'PYLAUNCH'
+import os,subprocess,sys
+with open(sys.argv[4],'ab') as log:
+    child=subprocess.Popen([sys.executable,sys.argv[1],'--state',sys.argv[2]],stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,start_new_session=True,close_fds=True)
+fd=os.open(sys.argv[3],os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+with os.fdopen(fd,'w') as out:out.write(str(child.pid)+'\n')
+PYLAUNCH
     fi ;;
   observability-recover)
     "$0" preflight
