@@ -213,11 +213,13 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 	if e != nil {
 		return zero, e
 	}
+	// Every preview binds its activation generation, including documentary
+	// passport updates prepared before activation or during a pause.
+	if activation.Generation != header.WorkGeneration {
+		return zero, domain.WorkError(domain.Duplicate, "activation_generation_changed")
+	}
 	if slices.ContainsFunc(saved.Preview.Commands.Rows, func(m domain.PassportMutation) bool { return m.Action == "replace" }) && activation.Mode == "writes_paused" {
 		return zero, domain.WorkError(domain.Unavailable, "work_records_paused")
-	}
-	if slices.ContainsFunc(saved.Preview.Commands.Rows, func(m domain.PassportMutation) bool { return m.Action == "replace" }) && activation.Generation != header.WorkGeneration {
-		return zero, domain.WorkError(domain.Duplicate, "activation_generation_changed")
 	}
 	wells, e := passportWells(ctx, tx, policy, a, passportIDs(saved.Preview.Commands.Rows), true)
 	if e != nil {
