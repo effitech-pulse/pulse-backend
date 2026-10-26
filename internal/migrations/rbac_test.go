@@ -97,8 +97,12 @@ func TestRBACMigrationScopeTruthTable(t *testing.T) {
 		}
 
 		var unchanged bool
-		if e = p.QueryRow(ctx, `SELECT (to_jsonb(u)-'organization_scope'-'authz_epoch'-'job_title'-'workplace_organization'-'workplace_division'-'workplace_department'-'manager_account_id'-'profile_revision')=$1::jsonb FROM auth_user u WHERE id=$2`, before[i], id).Scan(&unchanged); e != nil || !unchanged {
+		if e = p.QueryRow(ctx, `SELECT (to_jsonb(u)-'workplace_ngdu_id'-'workplace_department_id'-'organization_scope'-'authz_epoch'-'job_title'-'workplace_organization'-'workplace_division'-'workplace_department'-'manager_account_id'-'profile_revision')=$1::jsonb FROM auth_user u WHERE id=$2`, before[i], id).Scan(&unchanged); e != nil || !unchanged {
 			t.Fatal("original account fields changed", i, e)
+		}
+		var ngduID, departmentID *int64
+		if e = p.QueryRow(ctx, `SELECT workplace_ngdu_id,workplace_department_id FROM auth_user WHERE id=$1`, id).Scan(&ngduID, &departmentID); e != nil || ngduID != nil || departmentID != nil {
+			t.Fatal("migration inferred workplace from legacy scope", i, ngduID, departmentID, e)
 		}
 		var old struct {
 			ID    int64           `json:"id"`
