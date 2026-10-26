@@ -1,0 +1,118 @@
+# Every run owns its project, DB, network, vhost, durable volumes and finite guard.
+# Use jobs.sh; never merge this into the core portal compose.
+name: ${JOBS_PROJECT:?explicit run required}
+x-logs: &logs
+  driver: local
+  options: {max-size: "4m", max-file: "2"}
+x-app: &app
+  user: "0:0"
+  image: ${JOBS_BACKEND_IMAGE:?current exact image required}
+  env_file: [{path: "${JOBS_DIR:?required}/application.env", required: false}]
+  volumes: ["${JOBS_DIR}:/jobs:ro"]
+  read_only: true
+  tmpfs: [/tmp:size=16m]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: "no"
+  networks: [jobs]
+  logging: *logs
+  cpus: 1
+  pids_limit: 128
+  labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
+services:
+  postgres:
+    image: ${JOBS_POSTGRES_IMAGE:?pinned image required}
+    environment:
+      POSTGRES_USER: jobs
+      POSTGRES_DB: jobs
+      POSTGRES_PASSWORD: ${JOBS_PASSWORD:?private password required}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    command: [postgres, -c, shared_buffers=64MB, -c, max_connections=30]
+    mem_limit: 512m
+    cpus: 1
+    restart: "no"
+    networks: [jobs]
+    logging: *logs
+    labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
+    healthcheck:
+      test: [CMD, pg_isready, -U, jobs, -d, jobs]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  rabbit:
+    image: ${JOBS_RABBIT_IMAGE:?pinned Rabbit4.3.6 required}
+    hostname: rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: jobs
+      RABBITMQ_DEFAULT_PASS: ${JOBS_BROKER_PASSWORD:?private password required}
+      RABBITMQ_DEFAULT_VHOST: ${JOBS_VHOST:?isolated vhost required}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: +S 2:2 +SDcpu 1 +SDio 1
+    volumes:
+      - rabbit:/var/lib/rabbitmq
+      - ../q1-synthetic/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    mem_limit: 512m
+    cpus: 1
+    restart: "no"
+    networks: [jobs]
+    logging: *logs
+    labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  seed:
+    user: "0:0"
+    image: ${JOBS_BACKEND_IMAGE}
+    env_file: ${JOBS_DIR}/bootstrap.env
+    volumes: ["${JOBS_DIR}:/jobs"]
+    entrypoint: [/jobs/seed]
+    mem_limit: 256m
+    cpus: 1
+    networks: [jobs]
+    profiles: [initialize]
+    logging: *logs
+    labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
+  api:
+    <<: *app
+    entrypoint: [/jobs/guard, /app/api]
+    ports: ["127.0.0.1:${JOBS_API_PORT:?exclusive loopback port required}:8000"]
+    mem_limit: 256m
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+  worker:
+    <<: *app
+    entrypoint: [/jobs/guard, "/app/${JOBS_WORKER:?explicit profile worker required}"]
+    mem_limit: 384m
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+  ml:
+    entrypoint: [/jobs/guard, python, -m, pulse_ml.server]
+    image: ${JOBS_ML_IMAGE:?current exact ML image required}
+    environment:
+      ML_GRPC_BIND: 0.0.0.0:50051
+      ML_DATA_ROOT: /data
+      ML_SERVICE_API_KEY: ${JOBS_ML_KEY:?private required}
+      ML_BUNDLE_REGISTRY: /registry
+      JOBS_EXPIRES_AT: ${JOBS_EXPIRES_AT:?finite deadline required}
+    volumes:
+      - ${JOBS_MODELS_DIR:?readonly models required}:/data/models:ro
+      - ${JOBS_DIR}/registry:/registry:ro
+      - ${JOBS_DIR}:/jobs:ro
+    mem_limit: 2048m
+    cpus: 2
+    restart: "no"
+    networks: [jobs]
+    logging: *logs
+    labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}
+  fixture:
+    <<: *app
+    entrypoint: [/jobs/guard, /jobs/fixture]
+    mem_limit: 64m
+networks:
+  jobs: {internal: true, labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}
+volumes:
+  postgres: {labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}
+  rabbit: {labels: {pulse.devjobs.run: "${JOBS_RUN_ID}", pulse.devstand.jobs: "true"}}

@@ -1,0 +1,153 @@
+# Постоянный локальный dev-стенд
+
+Изолированный Compose project `pulse-devstand` предназначен для ручных проверок
+изменяемого приложения на синтетическом `dev100-v1`. PREP/ANA и промысловые источники
+имеют другие проекты, volumes и hostname. Оценка научного качества модели здесь
+не проводится. C4: [редактируемая схема](diagrams/dev-stand.drawio).
+
+Основной адрес: **http://pulse-dev.localhost:8118/**. Если инструмент не разрешает
+`*.localhost`, используйте `curl --resolve pulse-dev.localhost:8118:127.0.0.1`.
+Не заменяйте browser hostname на `127.0.0.1`: host-only cookie изолирует PREP/ANA.
+Диагностические loopback адреса: API8058, PostgreSQL56679, Data8098, Grafana3318.
+Superset имеет только внутренний порт; доступ через `/bi/` с текущим входом Pulse.
+Нативная BI cookie `pulse_dev_bi_session` имеет Path `/bi`, HttpOnly, SameSite Strict.
+Nginx расширяет Path только Pulse cookie с `/api/v1` до `/`, включая logout.
+
+## Подготовка и воспроизводимость
+
+Нужны Docker Desktop (arm64), выделенная RAM≥16GiB, свободный диск≥8GiB, Python3.11+
+и шесть checkout исходников. Backend/FE/Data собираются из выделенных веток;
+ML/model/contracts подключаются явными build contexts. Model и contracts являются
+библиотеками, отдельных контейнеров у них нет. Команды исполняются из backend.
+
+```sh
+python3 deployments/dev/init-private.py --private-dir /absolute/private/devstand \
+  --backend-dir "$PWD" --frontend-dir /absolute/pulse-frontend \
+  --data-dir /absolute/pulse-data --ml-dir /absolute/pulse-ml-service \
+  --model-dir /absolute/pulse-model --contracts-dir /absolute/pulse-contracts \
+  --models-dir /absolute/workspace-data/models
+export PULSE_DEV_ENV=/absolute/private/devstand/dev.env
+./deployments/dev/dev.sh preflight
+./deployments/dev/dev.sh build
+./deployments/dev/dev.sh seed
+./deployments/dev/dev.sh up
+./deployments/dev/dev.sh bi-refresh
+./deployments/dev/dev.sh observability-up
+./deployments/dev/dev.sh smoke
+# После завершения actual acceptance и фиксации исходников:
+./deployments/dev/dev.sh freeze
+```
+
+`init-private.py` отказывает при существующем каталоге. Секреты и private keys
+создаются однократно0600, каталог0700. `accounts.json` содержит10 логинов/паролей;
+он создаётся seed CLI и не включается в Git. Не выводите `docker compose config`
+без `--quiet`: его environment содержит секреты. `source-lock.json` сохраняет SHA,
+digest diff/untracked и безопасный inventory. Финальный release фиксирует также
+image ID/platform и установленные Python версии. Запрещён автоматический pull
+плавающих тегов. Два dependency-base тега `o1-f1` проверяются по полному immutable
+local ID; текущие Data/ML/model/contracts устанавливаются заново в новые final
+images. Старые package source directories удаляются перед COPY; собственные
+пакеты uninstall/reinstall, зависимости OTel1.38 устанавливаются под constraints.
+Go, Node, Nginx, distroless, PG, Superset и O2 имеют точные pin.
+
+Миграция22 и seed выполняются **только** явной `seed`: сначала отдельная схема
+`dev_stand`, migrate, затем scaffold/domain/verify. До manifest ready `up` запускает
+только собственный PG и сообщает initialization. Повтор ready seed — no-op; он не
+возвращает изменённые пользователем пароли/профили/оборудование к исходному виду.
+`up`, restart и `down` не выполняют migrate/seed/reset/BI publication.
+
+После первой успешной `bi-refresh` команда `up` возобновляет имеющиеся BI сервисы
+без bootstrap. После `observability-up` diagnostics также возобновляется, если
+watchdog не зафиксировал cutoff. `down` сохраняет все volumes; `-v` не используется.
+
+## Что проверяется вручную
+
+| Возможность | Режим и данные |
+| --- | --- |
+| Личный вход, люди/права | 10 personas; реальные локальные sessions/RBAC, разные НГДУ/ЦДНГ |
+| Фонд, паспорта, работы, события | Общие100 Pulse PK2001–2100, mutable PostgreSQL, штатные операции/receipts |
+| Уведомления | Персональный read state; F4 включается seed отдельно |
+| Суточный дебит | 365availabledays, query≤90, `dev_synthetic`, нули/null сохраняются |
+| Телеметрия | 90дней×13каналов, Data RO views, fixed as_of2026-10-26T00:00Z |
+| ML | Настоящий gRPC сервис и модели:ro; autorun выключен; ответ модели не подменяется |
+| BI | Отдельная frozen7UTCday projection `dev_test/dev_seed_v2/sampled_hourly`; live ACL на каждый запрос |
+| O2 | Собственные stores и ограниченные очереди; диагностика может теряться при outage/restart |
+| Q1/C1/C2 | Отдельные конечные synthetic runs; main portal по умолчанию не включает jobs |
+
+Нормальная остановка сохраняет F_out/токи/дебит0. Явный NULL, отсутствующая точка и
+frozen интервал различаются. Sensor markers очищаются до агрегации; уставки в BI
+не попадают. Новый reader не загружает `.env`, не подключает archive и не генерирует
+вторые ряды. У него SELECT только dev_dataset.registry/telemetry/identity; auth,
+journal и receipts не доступны. Export читает одну PG REPEATABLE READ READ ONLY
+транзакцию, проверяет bindings и публикует private manifest последним.
+
+BI loader пишет только pulse_dev_bi; pulse_dev доступна отдельной read-only ролью.
+Он не вызывает PREP replace_catalog. Mutable archive/revision не инвалидируют весь
+BI; target/cohort/external drift закрывает доступ. Три curated views и statement
+45s ограничивают native reader; SQL/AST/XML/proof/CSRF/RLS guards сохранены.
+Источник журнала закрыт для reader: BI journal пуст и явно обозначен как недоступный,
+что не означает отсутствие отказов. Refresh создаёт новую immutable версию и
+атомарно переключает pointer; пользовательские chart/dashboard IDs/layout остаются.
+Несохранённые Explore формы имеют SimpleCache TTL300s и могут теряться при restart.
+
+## Наблюдаемость и ресурсы
+
+Core+BI+O2 caps укладываются в12GiB. Эти caps являются admission budget, а не
+измеренным RSS/SLO. Loki retention168h, Tempo72h, Prometheus15d/256MB; Grafana имеет
+собственный persistent volume и private пароль, обновления/reporting выключены.
+Collector принимает только принятый privacy allowlist; Docker socket не монтируется.
+Producer log/offset volumes — bounded tmpfs, поэтому возможны потери/повторы логов.
+
+Watchdog каждые300s измеряет только собственные stores. При hostfree<8GiB,
+own O2growth≥2GiB или невозможности измерения он останавливает собственные O2 stores
+и запрещает BI refresh. Приложение/PG продолжают работать. Cutoff latched; после
+устранения причины восстановление только `dev.sh observability-recover`.
+Global prune и автоматический reset запрещены. `status` показывает runtime и cutoff.
+
+## Backup, восстановление и reset
+
+```sh
+./deployments/dev/dev.sh backup
+./deployments/dev/dev.sh restore --backup-dir /private/backups/ID \
+  --restore-project pulse-devstand-restore-UNIQUE --port 56789
+```
+
+Backup останавливает own writers/BI, создаёт проверяемые custom-format dumps трёх
+DB и private artifacts, затем возобновляет ранее работающие сервисы. Active jobs
+надо quiesce отдельно; backup отказывает при active own jobs label. Он сохраняет
+source lock, credentials, snapshots и keys. Restore разрешён только в новый own
+project/volume, сверяет checksums и не трогает source stand. После восстановления
+возвращаются least-privilege grants; порт принадлежит отдельной PG копии. Для
+полной проверки login используйте отдельные app endpoints/ports этой копии.
+
+`reset` требует `--confirm-target` с точным UUID, `--backup-dir` с проверенным
+backup не старше1часа и повторённый `--confirm-volume NAME` для **всех** own volumes.
+Проверяются live target и Compose labels. Без полного exact подтверждения команда
+отказывает. Restore в отдельную копию предпочтителен для проверки backup.
+
+## Конечные synthetic jobs
+
+Main portal оставляет Q1/C1/C2 выключенными. Перед отдельным jobs run остановите
+O2, чтобы суммарные caps core+BI+selectedjobs оставались около11.91GiB (лимит14GiB).
+Профили запускаются поочерёдно в своих project/DB/schema/vhost/worker identity:
+
+```sh
+./deployments/dev/dev.sh observability-down
+./deployments/dev/dev.sh jobs-new-run q1 --lifetime 3600
+# Команда печатает новый абсолютный RUN_DIR; сохраните его.
+bash deployments/dev/jobs.sh up "$RUN_DIR"
+bash deployments/dev/jobs.sh smoke "$RUN_DIR"
+bash deployments/dev/jobs.sh status "$RUN_DIR"
+bash deployments/dev/jobs.sh restart-worker "$RUN_DIR"
+bash deployments/dev/jobs.sh down "$RUN_DIR"
+# После down создайте отдельный fresh run для q2-cohort или q2-collection.
+./deployments/dev/dev.sh observability-up
+```
+
+`new-run` создаёт новый finite guard, по умолчанию1час. Истёкший run не стартует и
+не продлевается; renewal — только явный новый run с сохранением старых DB/results.
+`down` не использует `-v`. True ML bundle pin проверяется фактическим descriptor;
+ошибка модели остаётся реальной ошибкой. Guard является отдельным Linux Go binary,
+поэтому distroless backend не получает shell. Jobs admin session-token приватный0600
+и конечный; внутренний synthetic local/compat realm отделён от core local/enforce.
+Actual поддержка каждого профиля фиксируется отдельно от core/BI health.

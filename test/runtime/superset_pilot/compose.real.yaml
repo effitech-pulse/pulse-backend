@@ -1,0 +1,29 @@
+name: pulse-ana03-bi
+services:
+  superset:
+    build:
+      context: .
+    image: pulse-ana03-superset:6.1.0
+    container_name: pulse-ana03-superset
+    ports:
+      - "127.0.0.1:8107:8088"
+    environment:
+      SUPERSET_APP_ROOT: /bi
+      SUPERSET_CONFIG_PATH: /app/pilot/superset_config.py
+      PYTHONPATH: /app/pilot
+      PULSE_BI_MODE: prep_test
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?required}
+      SUPERSET_DATABASE_URI: ${SUPERSET_DATABASE_URI:?required}
+      PULSE_BI_DATA_URI: ${PULSE_BI_DATA_URI:?required}
+      PULSE_BI_GATEWAY_SECRET: ${PULSE_BI_GATEWAY_SECRET:?required}
+    volumes:
+      - .:/app/pilot:ro
+    command: ["/app/.venv/bin/gunicorn", "--bind", "0.0.0.0:8088", "--workers", "1", "--threads", "8", "--timeout", "65", "superset.app:create_app()"]
+    networks:
+      - pilot
+    mem_limit: 3g
+    cpus: 2
+networks:
+  pilot:
+    external: true
+    name: ${PULSE_BI_NETWORK:-pulse-ana03}

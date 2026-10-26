@@ -1,0 +1,413 @@
+/* ANA03 approved static hooks, verified on assembled Superset6.1.0 DOM. */
+.superset-list-view .header .controls { column-gap: 16px; row-gap: 16px; }
+[data-test="listview-table"] .ant-table-thead > tr > th {
+  font-size: 12px; line-height: 17px; font-weight: 400;
+  padding-inline: 12px;
+}
+[data-test="listview-table"] .ant-table-tbody > tr > td {
+  font-size: 14px; line-height: 20px; padding-inline: 12px;
+}
+.superset-button[data-test="run-query-button"],
+.superset-button[data-test="query-save-button"],
+.menu .nav-right > button.superset-button-primary,
+[data-test="save-modal-footer"] .superset-button#btn_modal_save_goto_dash,
+[data-test="save-modal-footer"] .superset-button#btn_modal_save,
+[data-test="save-modal-footer"] .superset-button#btn_cancel,
+.superset-button[data-test="modal-confirm-button"],
+.superset-button[data-test="modal-cancel-button"] {
+  height: 40px; min-height: 40px; font-size: 14px; line-height: 20px;
+  font-weight: 500; padding-inline: 16px;
+}
+.superset-button:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #2f6fed); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .superset-button[data-test="modal-confirm-button"],
+  .superset-button[data-test="modal-cancel-button"] { transition: none; }
+}
+/* Chart creation uses the available workspace; preserve native 16px padding. */
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) {
+  width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box;
+}
+
+/* Chart form refinement: native grid areas, flow and optional details stay intact. */
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) {
+  --pulse-chart-canvas: light-dark(#f3f5f7, #0c131d);
+  --pulse-chart-surface: light-dark(#ffffff, #141e2b);
+  --pulse-chart-ink: light-dark(#1d2b3a, #e5edf7);
+  --pulse-chart-muted: light-dark(#657487, #9eafc4);
+  --pulse-chart-divider: light-dark(#dce3ea, #2d3e53);
+  --pulse-chart-control-border: light-dark(#dce3ea, #607893);
+  --pulse-chart-selected: light-dark(#edf3ff, #1d3455);
+  --pulse-chart-accent: light-dark(#2f6fed, #82adff);
+  min-height: 0; overflow: auto;
+  color: var(--pulse-chart-ink); font-size: 14px; line-height: 20px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > h3 {
+  flex: 0 0 auto; margin-block: 16px 24px; padding: 0; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps .ant-steps-item-title {
+  padding-bottom: 12px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps .ant-steps-item:not(:last-child) .ant-steps-item-description {
+  padding-bottom: 24px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset {
+  margin-block: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset > div {
+  flex: 0 1 320px; min-width: 0; max-width: 100%;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select {
+  width: 320px; max-width: 100%; min-width: 0; height: 44px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select-selector {
+  height: 44px; padding-inline: 12px; border-radius: 4px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select:not(.ant-select-disabled):not(.ant-select-status-error) .ant-select-selector {
+  border-color: var(--pulse-chart-control-border); background: var(--pulse-chart-surface); color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select-selection-item {
+  line-height: 42px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery {
+  grid-template-columns: 224px minmax(0, 1fr); grid-template-rows: auto minmax(200px, 1fr) auto; margin-block: 0; height: auto; min-width: 0; border: 1px solid var(--pulse-chart-divider); border-radius: 4px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] {
+  padding: 8px; min-width: 0; border-right: 1px solid var(--pulse-chart-divider); background: var(--pulse-chart-canvas); color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] [role="tab"] {
+  box-sizing: border-box; min-height: 40px; padding: 8px; gap: 8px; border-radius: 4px; white-space: normal; overflow-wrap: anywhere; color: var(--pulse-chart-ink); background: transparent; font-size: 14px; line-height: 20px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] [role="tab"]:hover {
+  background: var(--pulse-chart-surface);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] [role="tab"][aria-selected="true"] {
+  background: var(--pulse-chart-selected); color: light-dark(#1e51c7, #82adff); font-weight: 500;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] .ant-collapse {
+  margin-top: 16px; background: transparent; color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] .ant-collapse-header {
+  padding: 8px; color: var(--pulse-chart-ink); font-size: 14px; line-height: 20px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] .ant-collapse-content-box {
+  padding: 0 0 8px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > div:has(> .ant-input-affix-wrapper) {
+  min-width: 0; padding: 16px 16px 12px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > div:has(> [data-test="viz-type-control__viz-row"]) {
+  min-width: 0; padding: 0 16px 16px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery .ant-input-affix-wrapper:has([data-test="viz-type-control__search-input"]) {
+  box-sizing: border-box; width: 100%; height: 44px; padding-inline: 12px; gap: 8px; border: 1px solid var(--pulse-chart-control-border); border-radius: 4px; background: var(--pulse-chart-surface); color: var(--pulse-chart-ink); box-shadow: none;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__search-input"] {
+  min-width: 0; padding: 0; border: 0; background: transparent; color: var(--pulse-chart-ink); font-size: 14px; line-height: 20px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__search-input"]::placeholder {
+  color: var(--pulse-chart-muted); opacity: 1;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select:not(.ant-select-disabled):not(.ant-select-status-error):hover .ant-select-selector {
+  border-color: var(--pulse-chart-accent);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .dataset .ant-select-focused:not(.ant-select-disabled):not(.ant-select-status-error) .ant-select-selector {
+  border-color: var(--pulse-chart-accent); outline: 2px solid var(--pulse-chart-accent); outline-offset: 2px; box-shadow: none;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery .ant-input-affix-wrapper:has([data-test="viz-type-control__search-input"]):hover {
+  border-color: var(--pulse-chart-accent);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery .ant-input-affix-wrapper:has([data-test="viz-type-control__search-input"]):focus-within {
+  border-color: var(--pulse-chart-accent); outline: 2px solid var(--pulse-chart-accent); outline-offset: 2px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; min-width: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"][role="button"] {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-width: 0; min-height: 168px; padding: 8px; border: 1px solid var(--pulse-chart-divider); border-radius: 4px; background: var(--pulse-chart-surface); color: var(--pulse-chart-ink);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"][role="button"]:not(.selected):not([aria-disabled="true"]):not([disabled]):hover {
+  background: var(--pulse-chart-canvas); border-color: var(--pulse-chart-accent);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"][role="button"].selected {
+  background: var(--pulse-chart-selected); border-color: var(--pulse-chart-accent);
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"] img.viztype-selector {
+  box-sizing: border-box; flex: 0 0 auto; width: 96px; height: 96px; max-width: 100%; margin: 0; border: 0; border-radius: 0; object-fit: contain; background: transparent; box-shadow: none;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] .viztype-label[data-test="viz-type-control__viztype-label"] {
+  width: 100%; min-width: 0; min-height: 40px; height: auto; margin: 0; color: var(--pulse-chart-ink); font-size: 14px; line-height: 20px; font-weight: 400; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"].selected .viztype-label {
+  font-weight: 500;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery [role="tab"]:focus-visible {
+  outline: 2px solid var(--pulse-chart-accent); outline-offset: 2px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer {
+  display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 16px; padding-block: 16px; border-top: 1px solid var(--pulse-chart-divider); color: var(--pulse-chart-ink); font-size: 14px; line-height: 20px;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer > span {
+  min-width: 0; overflow-wrap: anywhere;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer > button.superset-button {
+  height: 40px; min-height: 40px; padding-inline: 16px; border-radius: 4px; font-size: 14px; line-height: 20px; font-weight: 500;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer > button.superset-button-primary:not(:disabled):not([aria-disabled="true"]):not(.ant-btn-loading) {
+  background: #2f6fed; border-color: #2f6fed; color: #ffffff;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer > button.superset-button-primary:not(:disabled):not([aria-disabled="true"]):not(.ant-btn-loading):hover {
+  background: #285fd8; border-color: #285fd8; color: #ffffff;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .footer > button.superset-button-primary:not(:disabled):not([aria-disabled="true"]):not(.ant-btn-loading):active {
+  background: #1e51c7; border-color: #1e51c7; color: #ffffff;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps {
+  flex: 1 1 0%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.dataset) {
+  flex: 0 0 auto;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.viz-gallery) {
+  flex: 1 1 0%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.viz-gallery) > .ant-steps-item-container {
+  height: 100%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.viz-gallery) .ant-steps-item-content {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.viz-gallery) .ant-steps-item-title {
+  flex: 0 0 auto;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps > .ant-steps-item:has(.viz-gallery) .ant-steps-item-description {
+  display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .ant-steps-item-description > div:has(> .viz-gallery) {
+  margin-block: 0; display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) > .ant-steps .ant-steps-item-description {
+  margin-top: 0;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) .viz-gallery > [role="tablist"] [role="tab"] svg {
+  color: inherit; fill: currentColor;
+}
+main.ant-layout-content > div:has(> h3):has([data-test="viz-type-control__search-input"]) [data-test="viz-type-control__viz-row"] [data-test="viztype-selector-container"][role="button"]:focus-visible {
+  outline: 2px solid var(--pulse-chart-accent); outline-offset: -4px;
+}
+/* Pulse owns theme selection; keep native system mode for live iframe updates. */
+#main-menu .ant-menu-submenu:has(> .ant-menu-submenu-title[data-menu-id$="-theme-sub-menu"]) {
+  display: none;
+}
+
+/* Native list filters share Pulse geometry; preserve order, portals and view semantics. */
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header {
+  --pulse-filter-surface: light-dark(#ffffff, #141e2b);
+  --pulse-filter-ink: light-dark(#1d2b3a, #e5edf7);
+  --pulse-filter-muted: light-dark(#657487, #9eafc4);
+  --pulse-filter-border: light-dark(#dce3ea, #607893);
+  --pulse-filter-accent: light-dark(#2f6fed, #82adff);
+  --pulse-filter-selected: light-dark(#edf3ff, #1d3455);
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; margin-bottom: 16px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls[data-test="filters-select"] {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(176px, calc((100% - 48px) / 4))), 1fr)); flex: 1 1 0%; min-width: 0; gap: 12px 16px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls > :is([data-test="search-filter-container"], [data-test="select-filter-container"]) {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: none; min-width: 0; margin: 0;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="search-filter-container"] > .ant-flex {
+  width: 100%; min-width: 0; gap: 8px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="select-filter-container"] > div {
+  width: 100%; min-width: 0;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header :is([data-test="search-filter-container"], [data-test="select-filter-container"]) label {
+  margin: 0; color: var(--pulse-filter-ink); font-size: 12px; line-height: 17px; font-weight: 400; white-space: normal;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="search-filter-container"] .ant-input-affix-wrapper {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding-inline: 12px; border-radius: 4px; font-size: 14px; line-height: 20px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="search-filter-container"] .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-status-error) {
+  border-color: var(--pulse-filter-border); background: var(--pulse-filter-surface); color: var(--pulse-filter-ink);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="filters-search"] {
+  min-width: 0; padding: 0; border: 0; background: transparent; font-size: 14px; line-height: 20px; color: inherit;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="filters-search"]:not(:disabled)::placeholder {
+  color: var(--pulse-filter-muted); opacity: 1;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select {
+  width: 100%; min-width: 0; height: 44px; font-size: 14px; line-height: 20px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select-selector {
+  height: 44px; padding-inline: 12px; border-radius: 4px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select:not(.ant-select-disabled):not(.ant-select-status-error) .ant-select-selector {
+  border-color: var(--pulse-filter-border); background: var(--pulse-filter-surface); color: var(--pulse-filter-ink);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select-selection-item {
+  line-height: 42px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select:not(.ant-select-disabled) .ant-select-selection-placeholder {
+  color: var(--pulse-filter-muted);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select:not(.ant-select-disabled):not(.ant-select-status-error):hover .ant-select-selector {
+  border-color: var(--pulse-filter-accent);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls .ant-select-focused:not(.ant-select-disabled):not(.ant-select-status-error) .ant-select-selector {
+  border-color: var(--pulse-filter-accent); outline: 2px solid var(--pulse-filter-accent); outline-offset: 2px; box-shadow: none;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="search-filter-container"] .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-status-error):hover {
+  border-color: var(--pulse-filter-accent);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header [data-test="search-filter-container"] .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-status-error):focus-within {
+  border-color: var(--pulse-filter-accent); outline: 2px solid var(--pulse-filter-accent); outline-offset: 2px; box-shadow: none;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > div:has(> .toggle-button) {
+  display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; align-items: center; margin-top: 29px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header .toggle-button[role="button"] {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-width: 40px; padding: 0; margin: 0; border-radius: 4px; color: var(--pulse-filter-ink);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header .toggle-button[role="button"]:hover {
+  background: var(--pulse-filter-surface);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header .toggle-button[role="button"][aria-pressed="true"] {
+  background: var(--pulse-filter-selected); color: light-dark(#1e51c7, #82adff);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header .toggle-button[role="button"] svg {
+  color: inherit; fill: currentColor;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header .toggle-button[role="button"]:focus-visible {
+  outline: 2px solid var(--pulse-filter-accent); outline-offset: 2px;
+}
+
+/* ANA04: residual native list/card chrome; previews and native grids are untouched. */
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls > div:has([data-test="card-sort-select"]) {
+  width: 100%; min-width: 0; margin: 0;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls > div:has([data-test="card-sort-select"]) > div {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls > div:has([data-test="card-sort-select"]) label {
+  margin: 0; color: var(--pulse-filter-ink); font-size: 12px; line-height: 17px; font-weight: 400; white-space: normal;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"], [data-test="dataset-list-view"]).superset-list-view > .header > .controls > div:has([data-test="card-sort-select"]) > div > span {
+  display: block;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card {
+  border: 1px solid light-dark(#dce3ea, #2d3e53); border-radius: 4px; background: light-dark(#ffffff, #141e2b); color: light-dark(#1d2b3a, #e5edf7);
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card .ant-card-body {
+  padding: 16px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card .ant-card-meta-title {
+  min-width: 0; margin-bottom: 8px; color: light-dark(#1d2b3a, #e5edf7); font-size: 14px; line-height: 20px; font-weight: 500;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card .titleRow {
+  gap: 8px; min-width: 0; flex-wrap: wrap; align-items: center;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card [data-test="card-actions"] {
+  flex-shrink: 0; gap: 8px;
+}
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card .ant-card-meta-description {
+  margin-top: 8px; font-size: 12px; line-height: 17px; color: light-dark(#657487, #9eafc4); white-space: normal; overflow-wrap: anywhere;
+}
+
+/* ANA04: native editor/dashboard chrome; chart content and compact actions stay native. */
+#explore-container :is(.explore-column.data-source-selection, .controls-column) {
+  min-width: 0; min-height: 0; background: light-dark(#ffffff, #141e2b); color: light-dark(#1d2b3a, #e5edf7); border-right: 1px solid light-dark(#dce3ea, #2d3e53);
+}
+#explore-container .main-explore-content {
+  min-width: 0; min-height: 0; background: light-dark(#f3f5f7, #0c131d);
+}
+#explore-container .controls-column .ControlHeader {
+  margin-bottom: 8px;
+}
+#explore-container .controls-column .ControlHeader label {
+  margin: 0; color: light-dark(#1d2b3a, #e5edf7); font-size: 12px; line-height: 17px; font-weight: 400;
+}
+#explore-container [data-test="dnd-labels-container"] {
+  min-height: 44px; height: auto; border-radius: 4px;
+}
+[data-test="dashboard-header-container"] [data-test="editable-title-input"].dynamic-title-input {
+  font-size: 16px; line-height: 24px; font-weight: 500; color: light-dark(#1d2b3a, #e5edf7);
+}
+[data-test="dashboard-header-container"] button[data-test="edit-dashboard-button"],
+[data-test="dashboard-edit-actions"] button:is([data-test="discard-changes-button"], [data-test="header-save-button"]) {
+  height: 40px; min-height: 40px; padding-inline: 16px; border-radius: 4px; font-size: 14px; line-height: 20px; font-weight: 500;
+}
+[data-test="dashboard-edit-actions"] {
+  gap: 8px;
+}
+[data-test="dashboard-component-chart-holder"] [data-test="slice-header"] {
+  font-size: 14px; line-height: 20px; font-weight: 500;
+}
+[data-test="dashboard-builder-sidepane"] {
+  box-sizing: border-box; padding: 16px; background: light-dark(#ffffff, #141e2b); color: light-dark(#1d2b3a, #e5edf7); border-left: 1px solid light-dark(#dce3ea, #2d3e53);
+}
+[data-test="dashboard-builder-sidepane"] [data-test="dashboard-charts-filter-search-input"] {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding-inline: 12px; border-radius: 4px; font-size: 14px; line-height: 20px;
+}
+[data-test="dashboard-builder-sidepane"] [data-test="chart-card"] {
+  border: 1px solid light-dark(#dce3ea, #2d3e53); border-radius: 4px; padding: 12px; background: light-dark(#ffffff, #141e2b); color: light-dark(#1d2b3a, #e5edf7);
+}
+[data-test="dashboard-builder-sidepane"] [data-test="chart-card"] [data-test="card-title"] {
+  min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500;
+}
+[data-test="filter-bar"].open {
+  box-sizing: border-box; padding: 16px; background: light-dark(#ffffff, #141e2b); color: light-dark(#1d2b3a, #e5edf7); border-right: 1px solid light-dark(#dce3ea, #2d3e53);
+}
+[data-test="filterbar-action-buttons"] {
+  gap: 8px; flex-wrap: wrap;
+}
+[data-test="filter-bar"].open button:is([data-test="filter-bar__apply-button"], [data-test="filter-bar__clear-button"]) {
+  height: 40px; min-height: 40px; padding-inline: 16px; border-radius: 4px; font-size: 14px; line-height: 20px; font-weight: 500;
+}
+[data-test="save-modal-footer"] {
+  gap: 12px; flex-wrap: wrap;
+}
+.ant-modal:has([data-test="save-modal-body"]) .ant-modal-title,
+.ant-modal:has([data-test="filters-config-modal__name-input"]) .ant-modal-title {
+  font-size: 16px; line-height: 24px; font-weight: 500; color: light-dark(#1d2b3a, #e5edf7);
+}
+.ant-modal:has([data-test="filters-config-modal__name-input"]) button:is([data-test="native-filter-modal-cancel-button"], [data-test="native-filter-modal-save-button"]) {
+  height: 40px; min-height: 40px; padding-inline: 16px; border-radius: 4px; font-size: 14px; line-height: 20px; font-weight: 500;
+}
+
+.ant-modal:has([data-test="save-modal-body"]) [data-test="save-modal-body"] .ant-form-item-label {
+  padding-bottom: 8px;
+}
+.ant-modal:has([data-test="save-modal-body"]) [data-test="save-modal-body"] .ant-form-item-label > label {
+  color: light-dark(#1d2b3a, #e5edf7); font-size: 12px; line-height: 17px; font-weight: 400;
+}
+
+:is([data-test="chart-list-view"], [data-test="dashboard-list-view"]) [data-test="styled-card"].ant-card .titleRow > span:has(.ant-tag) {
+  flex-shrink: 0;
+}
+.ant-modal:has([data-test="filters-config-modal__name-input"]) [data-test="filter-title-container"] [role="tab"].active {
+  color: light-dark(#1e51c7, #82adff); background: light-dark(#edf3ff, #1d3455);
+}
+[data-test="filter-bar"].open button[data-test="filter-bar__apply-button"] {
+  margin-bottom: 0;
+}
+/* Dashboard status belongs to the card flow, not an absolute overlay on metadata. */
+[data-test="dashboard-list-view"] [data-test="styled-card"].ant-card,
+[data-test="dashboard-list-view"] [data-test="styled-card"].ant-card .ant-card-body {
+  height: auto;
+}
+[data-test="dashboard-list-view"] [data-test="styled-card"].ant-card .titleRow > span:has(.ant-tag) {
+  position: static; inset: auto; flex: 0 0 100%; order: 1;
+}
+[data-test="dashboard-list-view"] [data-test="styled-card"].ant-card .titleRow {
+  height: auto;
+}
+[data-test="dashboard-list-view"] [data-test="styled-card"].ant-card .ant-card-meta-title {
+  height: auto; max-height: none; overflow: visible; white-space: normal;
+}
+/* Published keeps its native Pulse success foreground with a quiet semantic fill. */
+[data-test="dashboard-list-view"] .ant-tag:has([data-test="check-circle"]) {
+  background: light-dark(#edf8f1, #1c3329); border-color: light-dark(#dce3ea, #2d3e53);
+}
