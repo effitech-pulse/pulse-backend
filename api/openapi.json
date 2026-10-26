@@ -12326,6 +12326,57 @@
           "integrations.read"
         ]
       }
+    },
+    "/api/v1/auth/workplace-options": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Metadata-only global workplace options",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkplaceOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed, mixed modern/legacy authority fields or non-string new IDs."
+          },
+          "401": {
+            "description": "Missing/expired/revoked session or epoch."
+          },
+          "403": {
+            "description": "Missing current operation permission/prerequisite/grant authority."
+          },
+          "404": {
+            "description": "Missing or concealed target."
+          },
+          "409": {
+            "description": "Stale revision/receipt, dependency, last manager or legacy_access_write_unsupported. No partial mutation."
+          },
+          "422": {
+            "description": "Invalid business input."
+          },
+          "503": {
+            "description": "Unavailable in legacy/compat; modern mutation requires enforce."
+          }
+        },
+        "x-authorization-scope": "M",
+        "description": "Current personal session; effective users.create OR users.update, including existing permission prerequisites. No separate users.scope.assign condition or actor_scope. Existing reference IDs and DISTINCT well pairs, independent from fund/active/archive and access scope.",
+        "x-authorization-any": [
+          [
+            "users.create"
+          ],
+          [
+            "users.update"
+          ]
+        ]
+      }
     }
   },
   "components": {
@@ -17827,12 +17878,36 @@
               "null"
             ],
             "maxLength": 200
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkplaceReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
+          },
+          "reference_names": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkplaceReferenceNames"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           }
         },
         "required": [
           "organization",
           "division",
-          "department"
+          "department",
+          "reference",
+          "reference_names"
         ]
       },
       "ManagedProfile": {
@@ -17885,7 +17960,7 @@
             "maxLength": 200
           },
           "workplace": {
-            "$ref": "#/components/schemas/Workplace"
+            "$ref": "#/components/schemas/WorkplaceInput"
           },
           "manager_id": {
             "anyOf": [
@@ -17904,7 +17979,7 @@
           "workplace",
           "manager_id"
         ],
-        "description": "Full replacement. Every key required; nullable metadata clears fields. Create revision=\"0\", edit positive canonical decimal. Omission of whole profile preserves existing metadata; profile:null invalid."
+        "description": "Full legacy metadata replacement with revision; optional workplace.reference preserves existing link when omitted, null clears. Create revision=\"0\". reference_names is read-only and rejected."
       },
       "ColleagueRef": {
         "type": "object",
@@ -21215,14 +21290,14 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "base64url without padding of compact JSON typed full nullable path; server ordering/key must be retained."
+            "description": "Opaque base64url typed path. Linked keys use company and signed IDs, exclude labels; legacy keys retain their prior encoding."
           },
           "value": {
             "type": [
               "string",
               "null"
             ],
-            "maxLength": 200
+            "maxLength": 255
           },
           "employee_count": {
             "type": "integer",
@@ -21235,6 +21310,9 @@
               "$ref": "#/components/schemas/OrganizationEmployee"
             },
             "maxItems": 5000
+          },
+          "reference": {
+            "$ref": "#/components/schemas/WorkplaceReference"
           }
         },
         "required": [
@@ -21250,14 +21328,14 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "base64url without padding of compact JSON typed full nullable path; server ordering/key must be retained."
+            "description": "Opaque base64url typed path. Linked keys use company and signed IDs, exclude labels; legacy keys retain their prior encoding."
           },
           "value": {
             "type": [
               "string",
               "null"
             ],
-            "maxLength": 200
+            "maxLength": 255
           },
           "employee_count": {
             "type": "integer",
@@ -21270,6 +21348,9 @@
               "$ref": "#/components/schemas/DepartmentNode"
             },
             "maxItems": 5000
+          },
+          "reference": {
+            "$ref": "#/components/schemas/WorkplaceReference"
           }
         },
         "required": [
@@ -21936,6 +22017,161 @@
           "code",
           "message",
           "detail"
+        ],
+        "additionalProperties": false
+      },
+      "WorkplaceDecimal": {
+        "type": "string",
+        "pattern": "^(0|-?[1-9][0-9]*)$",
+        "description": "Canonical signed int64 decimal string, -9223372036854775808..9223372036854775807; zero and negative IDs are preserved."
+      },
+      "WorkplaceReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ngdu_id": {
+            "$ref": "#/components/schemas/WorkplaceDecimal"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkplaceDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ngdu_id",
+          "department_id"
+        ]
+      },
+      "WorkplaceReferenceNames": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ngdu": {
+            "type": "string"
+          },
+          "department": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ngdu",
+          "department"
+        ]
+      },
+      "WorkplaceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "division": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "department": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkplaceReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omission preserves the existing link on update; null clears it. No inference from legacy text or access scope."
+          }
+        },
+        "required": [
+          "organization",
+          "division",
+          "department"
+        ]
+      },
+      "WorkplaceOptions": {
+        "type": "object",
+        "properties": {
+          "ngdus": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/WorkplaceDecimal"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/WorkplaceDecimal"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ngdu_id": {
+                  "$ref": "#/components/schemas/WorkplaceDecimal"
+                },
+                "department_id": {
+                  "$ref": "#/components/schemas/WorkplaceDecimal"
+                }
+              },
+              "required": [
+                "ngdu_id",
+                "department_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ngdus",
+          "departments",
+          "pairs"
         ],
         "additionalProperties": false
       }

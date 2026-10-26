@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5"
@@ -58,6 +59,9 @@ func translate(err error) error {
 		case "23505":
 			return &domain.Error{Kind: domain.Duplicate, Message: "Запись с такими идентификаторами уже существует", Cause: err}
 		case "23503":
+			if strings.HasPrefix(pg.ConstraintName, "auth_user_workplace_") {
+				return &domain.Error{Kind: domain.Duplicate, Message: "workplace_reference_in_use", Cause: err}
+			}
 			return &domain.Error{Kind: domain.Invalid, Message: "Связанная запись не найдена или используется", Cause: err}
 		}
 	}

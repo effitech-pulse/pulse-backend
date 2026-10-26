@@ -161,3 +161,33 @@ func TestOrganizationTreeLimitsAndDeadline(t *testing.T) {
 		t.Fatal("oversized query accepted")
 	}
 }
+
+func TestWorkplaceTreeIdentitySurvivesLabels(t *testing.T) {
+	text := func(s string) *string { return &s }
+	dept := int64(12)
+	rows := []domain.OrganizationTreePerson{}
+	for i, id := range []int64{0, -1, 9223372036854775807} {
+		rows = append(rows, domain.OrganizationTreePerson{ID: int64(i + 1), Name: "Person", Workplace: domain.Workplace{Organization: text("Company"), Reference: &domain.WorkplaceReference{NGDUID: id, DepartmentID: &dept}, ReferenceNames: &domain.WorkplaceReferenceNames{NGDU: "Same", Department: text("Same")}}})
+	}
+	rows = append(rows, domain.OrganizationTreePerson{ID: 5, Workplace: domain.Workplace{Organization: text("Company"), Reference: &domain.WorkplaceReference{NGDUID: 0}, ReferenceNames: &domain.WorkplaceReferenceNames{NGDU: "Same"}}})
+	rows = append(rows, domain.OrganizationTreePerson{ID: 4, Workplace: domain.Workplace{Organization: text("Company"), Division: text("Same"), Department: text("Same")}})
+	tree := BuildOrganizationTree(rows)
+	if len(tree.Organizations) != 1 || len(tree.Organizations[0].Divisions) != 4 {
+		t.Fatalf("merged ID/legacy branches: %+v", tree)
+	}
+	if tree.EmployeeCount != 5 {
+		t.Fatal(tree.EmployeeCount)
+	}
+	keys := map[string]bool{}
+	for _, d := range tree.Organizations[0].Divisions {
+		keys[d.Key] = true
+	}
+	rows[0].Workplace.ReferenceNames.NGDU = "Renamed"
+	rows[3].Workplace.ReferenceNames.NGDU = "Renamed"
+	renamed := BuildOrganizationTree(rows)
+	for _, d := range renamed.Organizations[0].Divisions {
+		if !keys[d.Key] {
+			t.Fatal("label rename changed identity")
+		}
+	}
+}

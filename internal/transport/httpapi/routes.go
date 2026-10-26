@@ -53,6 +53,7 @@ func (s *Server) routes() *gin.Engine {
 	api.POST("/auth/login", s.wrap(s.authLogin))
 	api.POST("/auth/logout", s.wrap(s.authLogout))
 	api.GET("/auth/permissions", s.wrap(s.authPermissions))
+	api.GET("/auth/workplace-options", s.wrap(s.authWorkplaces))
 	api.GET("/auth/organization-options", s.wrap(s.authOrganizations))
 	api.GET("/people/organization/tree", s.wrap(s.organizationTree))
 	api.GET("/people", s.wrap(s.people))

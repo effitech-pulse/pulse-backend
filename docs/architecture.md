@@ -192,3 +192,14 @@ HTTP → Notifications → NotificationStore в существующем Postgre
 Writers публикуют факт в исходной транзакции, доставки/fanout нет. Cursor AES-GCM
 живёт30min и привязан к текущей boundary; service5s/statement3s. C4 containers
 и межсервисные контракты сохраняются. [Подробности](notifications.md).
+
+## Принадлежность сотрудника · schema20
+
+Существующий профиль расширен двумя nullable FK `auth_user.workplace_ngdu_id` /
+`workplace_department_id`. Это metadata, независимые от `organization_scope` и
+worker/session authority. Preview/apply сохраняет прежний revision receipt;
+реальное изменение ссылки повышает только profile revision. Read-only canonical
+названия разрешаются JOIN существующих справочников в одном snapshot, без N+1;
+они исключены из сравнения identity. Новая пара проверяется по фонду при назначении,
+unchanged историческая пара не требует наличия текущей скважины. Schema20 применяется
+явно; readiness новой версии не обслуживает schema19. Подробнее: [RBAC](rbac.md#место-работы-по-нгдуцднг--schema20).
