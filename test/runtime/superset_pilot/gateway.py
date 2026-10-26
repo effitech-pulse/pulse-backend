@@ -67,12 +67,20 @@ def guarded_snapshot() -> dict[str, Any]:
 
 
 def validate_principal(value: dict[str, Any]) -> dict[str, Any]:
-    """Принимает только персональный local-сеанс разрешённой роли."""
-    p = value.get("principal")
-    if (value.get("mode") != "local" or not isinstance(p, dict)
+    """Допускает fresh personal session по modern capability либо legacy role."""
+    p = value.get("principal") if isinstance(value, dict) else None
+    if (not isinstance(value, dict) or value.get("mode") != "local" or not isinstance(p, dict)
             or p.get("authenticated") is not True or p.get("mechanism") != "session"
-            or p.get("role") not in {"technologist", "admin"}
+            or not isinstance(p.get("role"), str) or not p["role"]
             or type(p.get("account_id")) is not int or p["account_id"] <= 0):
+        raise AccessDenied("Pulse session required")
+    model = p.get("access_model", "legacy")
+    if model == "rbac_v1":
+        permissions = p.get("permission_keys")
+        if (not isinstance(permissions, list) or any(not isinstance(key, str) for key in permissions)
+                or "analytics.read" not in permissions):
+            raise AccessDenied("Pulse analytics permission required")
+    elif model != "legacy" or p["role"] not in {"technologist", "admin"}:
         raise AccessDenied("Pulse session required")
     return p
 

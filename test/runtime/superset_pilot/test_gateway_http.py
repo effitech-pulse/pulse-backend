@@ -33,6 +33,8 @@ class Upstream(BaseHTTPRequestHandler):
     bi_requests: list[dict] = []
     status = 200
     redirect = ""
+    principal_fields: dict = {}
+    principal_sequence: list[dict] = []
 
     def log_message(self, *args):
         pass
@@ -42,6 +44,7 @@ class Upstream(BaseHTTPRequestHandler):
         if self.path.startswith("/api/v1/auth/me"):
             account = 3 if "pulse_session=b" in self.headers.get("Cookie", "") else 2
             data = {"mode": Upstream.mode, "principal": {"account_id": account, "name": "Технолог", "authenticated": True, "mechanism": "session", "role": Upstream.role, "scope": {"funds": ["operational"], "ngdus": None, "departments": None}}}
+            data['principal'].update(Upstream.principal_sequence.pop(0) if Upstream.principal_sequence else Upstream.principal_fields)
         elif self.path.startswith("/api/v1/wells"):
             data = [{"id": 51}] if "pulse_session=b" in self.headers.get("Cookie", "") else [{"id": 1}]
         else:
@@ -61,6 +64,7 @@ class GatewayHTTPTests(unittest.TestCase):
     def setUp(self):
         Upstream.mode, Upstream.role, Upstream.status, Upstream.redirect = "local", "technologist", 200, ""
         Upstream.requests, Upstream.bi_requests = [], []
+        Upstream.principal_fields, Upstream.principal_sequence = {}, []
         self.stack = ExitStack()
         port = self.stack.enter_context(serve(Upstream))
         self.stack.enter_context(patch.dict(os.environ, {"PULSE_BI_MODE": "synthetic", "PULSE_API_URL": f"http://127.0.0.1:{port}", "SUPERSET_URL": f"http://127.0.0.1:{port}", "PULSE_BI_GATEWAY_SECRET": "s"*32}))
@@ -108,6 +112,33 @@ class GatewayHTTPTests(unittest.TestCase):
         Upstream.status = 500
         self.assertEqual(self.request("pulse_session=a", path="/bi/pulse-session")[0], 503)
         self.assertEqual(Upstream.bi_requests, [])
+
+    def test_modern_viewer_probe_proof_account_switch_and_live_revoke(self):
+        Upstream.role='viewer'
+        Upstream.principal_fields={'access_model':'rbac_v1','permission_keys':['analytics.read'],'authz_epoch':'2'}
+        status,_,body=self.request('pulse_session=a',path='/bi/pulse-session')
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(body),{'allowed':True,'account_id':2,'role':'viewer'})
+        for session,account,ids in [('a',2,[1]),('b',3,[51])]:
+            status,_,body=self.request('pulse_session='+session+'; pulse_bi_session=old')
+            self.assertEqual(status,200);identity=json.loads(body)
+            self.assertEqual((identity['account_id'],identity['role'],identity['allowed_well_ids']),(account,'viewer',ids))
+            self.assertEqual(identity['permission_keys'],['analytics.read'])
+            self.assertEqual(identity['authz_epoch'],'2')
+        requests=len(Upstream.bi_requests)
+        Upstream.principal_fields['permission_keys']=[]
+        self.assertEqual(self.request('pulse_session=b; pulse_bi_session=old')[0],403)
+        self.assertEqual(len(Upstream.bi_requests),requests)
+        Upstream.principal_fields['permission_keys']=['analytics.read'];Upstream.status=500
+        self.assertEqual(self.request('pulse_session=b; pulse_bi_session=old')[0],503)
+
+    def test_modern_authority_change_between_probes_never_reaches_bi(self):
+        Upstream.role='viewer'
+        principal={'access_model':'rbac_v1','permission_keys':['analytics.read'],'authz_epoch':'2'}
+        for changes in ({'permission_keys':['analytics.read','wells.read']},{'authz_epoch':'3'},{'scope':{'ngdus':[9]}},{'account_id':9}):
+            Upstream.principal_sequence=[dict(principal),dict(principal,**changes)]
+            with self.subTest(changes=changes):self.assertEqual(self.request('pulse_session=a')[0],403)
+        self.assertEqual(Upstream.bi_requests,[])
 
     def test_prep_uses_full_archive_scope_and_snapshot_bound_identity(self):
         snapshot = {"cohort_ids": [1, 1001], "snapshot_id": "test-snapshot", "catalog_hash": "catalog"}

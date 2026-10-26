@@ -18,6 +18,37 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaises(gateway.AccessDenied):
             gateway.validate_principal(dict(valid, mode="legacy"))
 
+    def test_modern_permission_authority_preserves_original_projection_and_fields(self) -> None:
+        for source in ('custom-only','group-source'):
+            principal={'account_id':7,'authenticated':True,'mechanism':'session','role':'viewer',
+                       'access_model':'rbac_v1','permission_keys':['analytics.read'],'authz_epoch':'epoch-2',
+                       'roles':[source],'organization_scope':{'kind':'department'}}
+            self.assertIs(gateway.validate_principal({'mode':'local','principal':principal}),principal)
+
+    def test_modern_malformed_missing_permissions_and_unknown_models_fail_closed(self) -> None:
+        principal={'account_id':7,'authenticated':True,'mechanism':'session','role':'viewer',
+                   'access_model':'rbac_v1','permission_keys':['analytics.read']}
+        for role in ('viewer','admin','technologist'):
+            for permissions in ([],None,'analytics.read',{'analytics.read':True},['analytics.read',1],['analytics.read',False],['analytics.reader']):
+                with self.subTest(role=role,permissions=permissions),self.assertRaises(gateway.AccessDenied):
+                    gateway.validate_principal({'mode':'local','principal':dict(principal,role=role,permission_keys=permissions)})
+        missing=dict(principal);del missing['permission_keys']
+        with self.assertRaises(gateway.AccessDenied):gateway.validate_principal({'mode':'local','principal':missing})
+        for model in (None,'','future',[],{},1):
+            with self.subTest(model=model),self.assertRaises(gateway.AccessDenied):
+                gateway.validate_principal({'mode':'local','principal':dict(principal,access_model=model,role='admin')})
+        for changes in ({'account_id':True},{'role':''},{'role':None},{'mechanism':'legacy'},{'authenticated':False}):
+            with self.subTest(changes=changes),self.assertRaises(gateway.AccessDenied):
+                gateway.validate_principal({'mode':'local','principal':dict(principal,**changes)})
+
+    def test_legacy_explicit_and_absent_model_keep_original_role_gate(self) -> None:
+        for model in ({},{'access_model':'legacy'}):
+            for role in ('admin','technologist','viewer'):
+                principal={'account_id':7,'authenticated':True,'mechanism':'session','role':role,'permission_keys':['analytics.read'],**model}
+                if role=='viewer':
+                    with self.assertRaises(gateway.AccessDenied):gateway.validate_principal({'mode':'local','principal':principal})
+                else:self.assertIs(gateway.validate_principal({'mode':'local','principal':principal}),principal)
+
     def test_session_cookie_is_only_cookie_passed_to_pulse(self) -> None:
         self.assertEqual(gateway.pulse_cookie("superset=old; pulse_session=abc; junk=1"), "pulse_session=abc")
         with self.assertRaises(gateway.AccessDenied):

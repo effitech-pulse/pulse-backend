@@ -75,6 +75,13 @@ watchdog не зафиксировал cutoff. `down` сохраняет все 
 receipt переносится в `bi-publication.recovery-required`; автоматический `up`
 не возобновляет неопределённую публикацию. Raw lifecycle logs остаются private0600.
 
+Superset/gateway имеют отдельные healthchecks: native `/bi/health` возвращает
+ожидаемый403 `Pulse session required`, gateway `/bi/pulse-session` —401 с точным
+JSON auth-отказом. Probes не передают cookie/proof и не обходят authorization;
+проверка DB и реальной сессии выполняется отдельно. Для `rbac_v1` BI требует
+fresh personal session и `analytics.read`; deprecated role сохраняется в identity.
+
+
 ## Что проверяется вручную
 
 | Возможность | Режим и данные |

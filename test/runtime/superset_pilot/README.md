@@ -150,3 +150,12 @@ Host Python выбирается через `PULSE_BI_PYTHON` и требует 
 Дублирующее native theme submenu скрыто узким CSS-hook `data-menu-id` с суффиксом
 `-theme-sub-menu`, чтобы его явный mode не отключал синхронизацию. Native меню
 создания и настройки остаются доступны; разрешения и содержимое не меняются.
+
+
+Modern `principal.access_model=rbac_v1` допускается только с JSON array строк
+`permission_keys`, содержащим точный `analytics.read`. Deprecated `role` остаётся
+исходной строкой identity (включая viewer), не повышает native Superset privileges.
+Отсутствующая модель либо `legacy` сохраняет прежнюю allowlist admin/technologist;
+unknown/null model и malformed permissions закрывают доступ. Fresh personal
+local/session и auth→scope→auth проверяются на каждом BI запросе; native RLS hook
+повторно использует тот же validator. Все пользователи сохраняют Gamma+curated.

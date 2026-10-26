@@ -151,12 +151,11 @@ class DockerRuntime:
         self.call(['up','-d','superset','bi-gateway'])
         # Native hooks must be loaded, not only a bound TCP listener. No identity
         # is supplied:403/401 confirms the deliberate fail-closed auth surfaces.
-        for service,port,path,status in [('superset',8088,'/bi/health',403),('bi-gateway',8096,'/bi/pulse-session',401)]:
-            code=f"import urllib.request,urllib.error;\ntry:\n urllib.request.urlopen('http://127.0.0.1:{port}{path}',timeout=3); raise SystemExit(1)\nexcept urllib.error.HTTPError as e:\n raise SystemExit(0 if e.code=={status} else 1)"
+        for service in ('superset','bi-gateway'):
             deadline=time.monotonic()+60
             while True:
                 try:
-                    self.call(['exec','-T',service,'/app/.venv/bin/python','-c',code],timeout=5)
+                    self.call(['exec','-T',service,'/app/.venv/bin/python','/app/pilot/healthcheck.py',service],timeout=5)
                     break
                 except (RuntimeError,subprocess.TimeoutExpired):
                     if time.monotonic()>=deadline:raise RuntimeError('own BI startup health deadline') from None

@@ -159,6 +159,12 @@ services:
       SUPERSET_URL: http://superset:8088
     volumes: ["../../test/runtime/superset_pilot:/app/pilot:ro", "${PULSE_PRIVATE_DIR:?required}:/private"]
     command: [/app/.venv/bin/gunicorn, --bind, "0.0.0.0:8088", --workers, "1", --threads, "8", --timeout, "65", "superset.app:create_app()"]
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, /app/pilot/healthcheck.py, superset]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     mem_limit: 3g
     cpus: 2
     logging: *logs
@@ -172,6 +178,12 @@ services:
       PULSE_BI_GATEWAY_PORT: "8096"
     volumes: ["../../test/runtime/superset_pilot:/app/pilot:ro"]
     command: [/app/.venv/bin/python, /app/pilot/gateway.py]
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, /app/pilot/healthcheck.py, bi-gateway]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     mem_limit: 256m
     cpus: 0.5
     logging: *logs
