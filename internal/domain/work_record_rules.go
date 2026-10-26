@@ -243,6 +243,12 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 				issue(m, "equipment", "slot_required")
 			}
 			if next.Equipment != nil {
+				for _, v := range []*string{next.Equipment.OldModel, next.Equipment.OldSerial, next.Equipment.NewModel, next.Equipment.NewSerial} {
+					if v != nil && utf8.RuneCountInString(*v) > 512 {
+						issue(m, "equipment", "text_limit")
+					}
+				}
+
 				if !slices.Contains([]PassportSlot{"pump", "motor", "control_station"}, next.Equipment.Slot) {
 					issue(m, "equipment", "invalid_slot")
 				}
@@ -311,6 +317,9 @@ func PrepareWorkChanges(in WorkChangeSet, basis WorkBasis, today PassportDate) (
 				}
 				if pb.Well.ArchivedAt != nil {
 					return out, WorkError(Duplicate, "well_archived")
+				}
+				if next.Equipment.TargetInstallationID != nil && (m.Replacement.InstallationID == nil || *next.Equipment.TargetInstallationID != *m.Replacement.InstallationID) {
+					issue(m, "equipment", "installation_mismatch")
 				}
 				v := *m.Replacement
 				v.RowKey = m.RowKey

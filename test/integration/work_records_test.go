@@ -302,3 +302,50 @@ func TestWorkContractFixtures(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkSharedPreviewQuotaAndGC(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	v := workPrepare(t, r, ctx, workFact())
+	pv := equipmentPreview(t, r, ctx, equipmentRows(equipmentRegister(2)))
+	m := workFact()
+	m.SourceRecordKey = "second"
+	_, e := r.PrepareWork(ctx, equipmentPolicy, domain.WorkChangeSet{SchemaVersion: domain.WorkSchemaVersion, Rows: []domain.WorkMutation{m}}, domain.PassportProvenance{Source: "manual"}, "2026-10-26")
+	equipmentKind(t, e, domain.Limited)
+	if e = r.CancelPassportPreview(ctx, equipmentPolicy, pv.ID); e != nil {
+		t.Fatal(e)
+	}
+	v2 := workPrepare(t, r, ctx, m)
+	if e = r.CancelWorkPreview(ctx, equipmentPolicy, v2.ID); e != nil {
+		t.Fatal(e)
+	}
+	receipt := workCommit(t, r, ctx, v)
+	if _, e = p.Exec(ctx, `UPDATE work_preview SET expires_at=clock_timestamp()-interval '1 day'`); e != nil {
+		t.Fatal(e)
+	}
+	if e = r.PurgeExpiredWorkPreviews(ctx); e != nil {
+		t.Fatal(e)
+	}
+	var n int
+	if e = p.QueryRow(ctx, `SELECT count(*) FROM work_preview WHERE payload IS NOT NULL`).Scan(&n); e != nil || n != 0 {
+		t.Fatal("private payload retained", n, e)
+	}
+	if _, e = r.ReadWorkReceipt(ctx, equipmentPolicy, receipt.ID); e != nil {
+		t.Fatal("GC deleted receipt", e)
+	}
+	if equipmentCount(t, p, "work_record_event") != 1 {
+		t.Fatal("GC deleted history")
+	}
+}
+
+func TestWorkApplyRejectsConflictingEquipmentReference(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	m := workApply(t, r, ctx)
+	other := domain.PassportID(999)
+	m.Equipment.TargetInstallationID = &other
+	v := workPrepare(t, r, ctx, m)
+	_, e := r.CommitWork(ctx, equipmentPolicy, domain.WorkCommitRequest{PreviewID: v.ID, Digest: v.Digest, IdempotencyKey: uuid.NewString(), AcknowledgeWarnings: true}, "2026-10-26")
+	equipmentKind(t, e, domain.Duplicate)
+	if equipmentCount(t, p, "work_record") != 0 || equipmentCount(t, p, "equipment_passport_event") != 1 {
+		t.Fatal("conflicting target partially committed")
+	}
+}

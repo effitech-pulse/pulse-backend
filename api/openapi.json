@@ -23850,14 +23850,10 @@
             "$ref": "#/components/schemas/PassportID"
           },
           "source_namespace": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
+            "type": "string"
           },
           "source_record_key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
+            "type": "string"
           },
           "id": {
             "$ref": "#/components/schemas/PassportID"
@@ -23918,7 +23914,7 @@
           "effect",
           "equipment_redacted"
         ],
-        "description": "Preview CREATE has no assigned ID/actor. Persisted records have exact string ID and server actor/time. Applied snapshot describes the original operation, not current passport."
+        "description": "Preview CREATE has no assigned ID/actor. Persisted records have exact string ID and server actor/time. Applied snapshot describes the original operation, not current passport. Passport-derived preview has empty source identity until its event is persisted; the receipt always has the final server namespace/key."
       },
       "WorkChangeSet": {
         "type": "object",

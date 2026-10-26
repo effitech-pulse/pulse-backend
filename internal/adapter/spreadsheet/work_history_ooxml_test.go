@@ -3,9 +3,12 @@ package spreadsheet
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
@@ -34,11 +37,16 @@ func TestWorkWorkbookBudgetsAndThreats(t *testing.T) {
 		},
 		"cells": func(p map[string][]byte) {
 			var b strings.Builder
-			b.WriteString(`<row r="400">`)
-			for i := 0; i < workMaxCells; i++ {
-				fmt.Fprintf(&b, `<c r="A400" t="inlineStr"><is><t>x</t></is></c>`)
+			for row := 400; row < 403; row++ {
+				fmt.Fprintf(&b, `<row r="%d">`, row)
+				for col := 1; col <= 10000; col++ {
+					name, _ := excelize.CoordinatesToCellName(col, row)
+					fmt.Fprintf(&b, `<c r="%s" t="inlineStr"><is><t>x</t></is></c>`, name)
+				}
+				b.WriteString(`</row>`)
 			}
-			b.WriteString(`</row></sheetData>`)
+			b.WriteString(`</sheetData>`)
+
 			p["xl/worksheets/sheet2.xml"] = bytes.Replace(p["xl/worksheets/sheet2.xml"], []byte("</sheetData>"), []byte(b.String()), 1)
 		},
 	} {
@@ -46,6 +54,12 @@ func TestWorkWorkbookBudgetsAndThreats(t *testing.T) {
 			_, e := (WorkCodec{}).Decode(context.Background(), bytes.NewReader(passportRewriteZIP(t, raw, edit)))
 			if e == nil {
 				t.Fatal("unsafe workbook accepted")
+			}
+			if name == "cells" {
+				var pe *domain.PassportError
+				if !errors.As(e, &pe) || pe.Code != "file_limit_exceeded" {
+					t.Fatal("cell cap was not exercised", e)
+				}
 			}
 		})
 	}
