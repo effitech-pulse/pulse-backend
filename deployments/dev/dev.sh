@@ -67,6 +67,7 @@ case ${1:-status} in
     "${COMPOSE[@]}" --profile observability stop otel-collector loki tempo prometheus grafana
     rm -f "$PULSE_PRIVATE_DIR/observability.enabled" ;;
   observability-up)
+    "$0" preflight
     if cutoff_latched; then echo 'Cutoff latched; explicit observability-recover required';exit 1; fi
     touch "$PULSE_PRIVATE_DIR/observability.enabled"
     "${COMPOSE[@]}" --profile observability up -d otel-collector loki tempo prometheus grafana
@@ -87,16 +88,8 @@ PYLAUNCH
   bi-refresh)
     ready || { echo 'Core must be ready';exit 1; }
     if cutoff_latched; then echo 'BI refresh disabled by watchdog';exit 1; fi
-    "${COMPOSE[@]}" --profile analytics stop bi-gateway
-    snapshot="snapshot-$(date -u +%Y%m%dT%H%M%SZ)"
-    "${COMPOSE[@]}" run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PULSE_PRIVATE_DIR:/private" data python -m scripts.export_dev_bi_snapshot --output "/private/$snapshot"
-    "${COMPOSE[@]}" exec -T postgres psql -X -U pulse_dev -d pulse_dev_bi <"$HERE/provision-bi.sql"
-    "${COMPOSE[@]}" run --rm --no-deps --user "$(id -u):$(id -g)" superset /app/.venv/bin/python -c 'import os,sys; from pathlib import Path; from dev_data import load_dev_snapshot; print(load_dev_snapshot(Path(sys.argv[1]),os.environ["PULSE_BI_OWNER_DSN"],os.environ["PULSE_BI_APP_DSN"]))' "/private/$snapshot/manifest.json" >"$PULSE_PRIVATE_DIR/.bi-publication.pending"
-    "${COMPOSE[@]}" run --rm --no-deps superset /app/.venv/bin/superset db upgrade
-    "${COMPOSE[@]}" run --rm --no-deps superset /app/.venv/bin/superset init
-    "${COMPOSE[@]}" run --rm --no-deps superset /app/.venv/bin/python /app/pilot/bootstrap.py
-    "${COMPOSE[@]}" --profile analytics up -d superset bi-gateway
-    mv "$PULSE_PRIVATE_DIR/.bi-publication.pending" "$PULSE_PRIVATE_DIR/bi-publication.txt" ;;
+    "$0" preflight
+    python3 "$HERE/bi_refresh.py" ;;
   smoke)
     curl --fail --silent --show-error --resolve pulse-dev.localhost:8118:127.0.0.1 http://pulse-dev.localhost:8118/health
     curl --fail --silent --show-error http://127.0.0.1:8098/health

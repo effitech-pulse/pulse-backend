@@ -60,6 +60,58 @@ class GuardTests(unittest.TestCase):
             self.assertNotEqual(second['dirty_sha256'],third['dirty_sha256'])
             self.assertEqual(first['sha'],third['sha'])
 
+    def test_release_ref_drift_does_not_inspect_old_reference(self) -> None:
+        from unittest.mock import patch
+        frozen={'images':{'backend':{'reference':'approved:locked','id':'sha256:approved'}},'configuration_sha256':'c'*64}
+        with patch.object(preflight,'run',return_value='sha256:approved'):
+            with self.assertRaisesRegex(ValueError,'image selection'):
+                preflight.verify_release_selection(frozen,{'backend':'foreign:changed'},'c'*64)
+
+    def test_release_rebound_current_tag_and_configuration_drift_fail_closed(self) -> None:
+        from unittest.mock import patch
+        frozen={'images':{'backend':{'reference':'approved:locked','id':'sha256:approved'}},'configuration_sha256':'c'*64}
+        with patch.object(preflight,'run',return_value='sha256:changed'):
+            with self.assertRaisesRegex(ValueError,'image changed'):
+                preflight.verify_release_selection(frozen,{'backend':'approved:locked'},'c'*64)
+        with patch.object(preflight,'run',return_value='sha256:approved'):
+            with self.assertRaisesRegex(ValueError,'configuration changed'):
+                preflight.verify_release_selection(frozen,{'backend':'approved:locked'},'d'*64)
+
+    def test_effective_configuration_digest_changes_without_exporting_secrets(self) -> None:
+        import json
+        from unittest.mock import patch
+        config={'services':{'backend':{'image':'approved:locked','environment':{'KEY':'synthetic-secret','FEATURE':'off'}}}}
+        with patch.object(preflight,'run',return_value=json.dumps(config)):
+            first=preflight.runtime_selection(Path('/private/dev.env'),'pulse-devstand')
+        config['services']['backend']['environment']['FEATURE']='on'
+        with patch.object(preflight,'run',return_value=json.dumps(config)):
+            second=preflight.runtime_selection(Path('/private/dev.env'),'pulse-devstand')
+        self.assertNotEqual(first[1],second[1])
+        self.assertNotIn('synthetic-secret',json.dumps(first))
+        self.assertEqual(first[0],{'backend':'approved:locked'})
+
+    def test_configuration_selects_all_profiles_for_pins_and_capacity(self) -> None:
+        import json
+        from unittest.mock import patch
+        config={'services':{'backend':{'image':'core:locked','mem_limit':100},'superset':{'image':'bi:locked','mem_limit':200},'grafana':{'image':'o2:locked','mem_limit':300}}}
+        with patch.object(preflight,'run',return_value=json.dumps(config)) as run:
+            self.assertEqual(preflight.profile_capacity(Path('/private/dev.env'),'pulse-devstand'),600)
+            args=run.call_args.args[0]
+            self.assertEqual([args[index+1] for index,value in enumerate(args) if value=='--profile'],['analytics','observability'])
+        with patch.object(preflight,'run',return_value=json.dumps(config)):
+            refs,_=preflight.runtime_selection(Path('/private/dev.env'),'pulse-devstand')
+            self.assertEqual(set(refs),{'backend','superset','grafana'})
+
+    def test_foreign_usage_plus_requested_caps_needs_two_gib_headroom(self) -> None:
+        gib=1024**3
+        with self.assertRaisesRegex(ValueError,'headroom'):
+            preflight.admit_memory(16*gib,[{'id':'foreign','project':'pulse-prep','running':True}],{'foreign':8*gib},12*gib,'pulse-devstand')
+        # Own running RSS is replaced by reserved caps, not added a second time.
+        result=preflight.admit_memory(20*gib,[{'id':'foreign','project':'pulse-prep','running':True},{'id':'own','project':'pulse-devstand','running':True}],{'foreign':4*gib,'own':8*gib},12*gib,'pulse-devstand')
+        self.assertEqual(result['headroom_bytes'],4*gib)
+        with self.assertRaisesRegex(ValueError,'unobservable'):
+            preflight.admit_memory(20*gib,[{'id':'foreign','project':'pulse-prep','running':True}],{},12*gib,'pulse-devstand')
+
     def test_private_path_rejects_permissive_file(self) -> None:
         with TemporaryDirectory() as directory:
             p = Path(directory)/'private.env'; p.write_text('opaque')

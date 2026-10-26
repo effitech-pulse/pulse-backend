@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+from decimal import Decimal
 from pathlib import Path
 import shutil
 import socket
@@ -53,6 +55,7 @@ def container_inventory() -> list[dict[str, Any]]:
         return []
     records = json.loads(run(['docker', 'inspect', *ids]))
     return [{'id':r['Id'], 'name':r['Name'], 'image':r['Image'],
+             'running':r['State']['Running'],
              'project':(r['Config'].get('Labels') or {}).get('com.docker.compose.project', ''),
              'ports':[int(p['HostPort']) for bindings in (r['NetworkSettings'].get('Ports') or {}).values() for p in (bindings or [])],
              'volumes':[m['Name'] for m in r['Mounts'] if m['Type']=='volume']} for r in records]
@@ -67,6 +70,79 @@ def source_identity(path: Path) -> dict[str, Any]:
     for name in sorted(untracked):
         h.update(name.encode()); h.update((path/name).read_bytes())
     return {'path':str(path.resolve()), 'sha':sha, 'dirty_sha256':h.hexdigest(), 'dirty':bool(patch or untracked)}
+
+
+def effective_configuration(env_file: Path, project: str) -> dict[str, Any]:
+    """Читает private resolvedconfig только в память; не печатает и не сохраняет."""
+    here=Path(__file__).resolve().parent
+    raw=run(['docker','compose','--env-file',str(env_file),'--project-name',project,
+             '-f',str(here/'compose.yaml'),'-f',str(here/'compose.observability.yaml'),
+             '--profile','analytics','--profile','observability','config','--format','json'])
+    return json.loads(raw)
+
+
+def runtime_selection(env_file: Path, project: str) -> tuple[dict[str,str],str]:
+    """Хеширует effective Compose/секреты в памяти; возвращает только refs и digest."""
+    config=effective_configuration(env_file,project)
+    refs={name:service['image'] for name,service in config['services'].items()}
+    if not refs or any(not isinstance(value,str) or not value for value in refs.values()):raise ValueError('invalid image selection')
+    # File-backed secrets are not expanded by Compose; bind their content as hashes.
+    secret_hashes={}
+    for name,secret in config.get('secrets',{}).items():
+        if 'file' in secret:secret_hashes[name]=hashlib.sha256(Path(secret['file']).read_bytes()).hexdigest()
+    digest=hashlib.sha256(json.dumps({'compose':config,'secret_file_hashes':secret_hashes},sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    return refs,digest
+
+
+def verify_release_selection(frozen: dict[str, Any], refs: dict[str,str], digest: str) -> None:
+    """Проверяет именно текущие выбранные refs/IDs, а не оставшиеся старые images."""
+    expected=frozen['images']
+    if refs!={name:item['reference'] for name,item in expected.items()}:raise ValueError('image selection changed since release freeze')
+    for name,reference in refs.items():
+        actual=run(['docker','image','inspect',reference,'--format','{{.Id}}']).strip()
+        if actual!=expected[name]['id']:raise ValueError('image changed since release freeze')
+    if digest!=frozen.get('configuration_sha256'):raise ValueError('configuration changed since release freeze')
+
+
+def memory_bytes(raw: str) -> int:
+    """Разбирает только наблюдаемые численные Docker stats bytes, не '--'/NaN."""
+    found=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB|TiB)',raw.strip())
+    if not found:raise ValueError('Docker memory usage unobservable')
+    return int(Decimal(found[1])*{'B':1,'KiB':1024,'MiB':1024**2,'GiB':1024**3,'TiB':1024**4}[found[2]])
+
+
+def memory_usage(containers: list[dict[str,Any]]) -> dict[str,int]:
+    """Сопоставляет текущие stats с exact inspected IDs; отсутствующая метрика не0."""
+    lines=run(['docker','stats','--no-stream','--format','{{.ID}} {{.MemUsage}}']).splitlines()
+    result={}
+    for line in lines:
+        short,usage=line.split(None,1)
+        matches=[item['id'] for item in containers if item['id'].startswith(short)]
+        if len(matches)!=1:raise ValueError('Docker memory attachment unobservable')
+        result[matches[0]]=memory_bytes(usage.split('/',1)[0])
+    return result
+
+
+def admit_memory(total: int, containers: list[dict[str,Any]], usage: dict[str,int], requested: int, project: str) -> dict[str,int]:
+    """Резервирует own configured caps вместо own RSS плюс foreign RSS и2GiB margin."""
+    if total<=0 or requested<=0:raise ValueError('memory budget unobservable')
+    foreign=0
+    for item in containers:
+        if not item.get('running'):continue
+        used=usage.get(item['id'])
+        if type(used) is not int or used<0:raise ValueError('Docker memory usage unobservable')
+        if item['project']!=project:foreign+=used
+    headroom=total-foreign-requested
+    if headroom<2*GIB:raise ValueError('insufficient Docker memory headroom for requested profiles')
+    return {'foreign_usage_bytes':foreign,'requested_own_caps_bytes':requested,'headroom_bytes':headroom}
+
+
+def profile_capacity(env_file: Path, project: str) -> int:
+    """Консервативно резервирует все core+BI+O2 profiles из текущего Compose."""
+    config=effective_configuration(env_file,project)
+    caps=[int(service.get('mem_limit',0)) for service in config['services'].values()]
+    if not caps or any(cap<=0 for cap in caps):raise ValueError('all services require explicit memory caps')
+    return sum(caps)
 
 
 def check(project: str, target: str, env_file: Path, sources: dict[str, Path]) -> dict[str, Any]:
@@ -85,6 +161,7 @@ def check(project: str, target: str, env_file: Path, sources: dict[str, Path]) -
     memory = int(run(['docker','info','--format','{{.MemTotal}}']).strip())
     if free < 8*GIB: raise ValueError('host free disk below8GiB')
     if memory < 16*GIB: raise ValueError('Docker memory below16GiB')
+    admission=admit_memory(memory,inventory,memory_usage(inventory),profile_capacity(env_file,project),project)
     identities={name:source_identity(path) for name,path in sources.items()}
     release=env_file.parent/'release-lock.json'
     if release.exists():
@@ -99,11 +176,10 @@ def check(project: str, target: str, env_file: Path, sources: dict[str, Path]) -
             with path.open('rb') as stream:
                 for chunk in iter(lambda:stream.read(1024*1024),b''):digest.update(chunk)
             if path.stat().st_size!=expected['bytes'] or digest.hexdigest()!=expected['sha256']:raise ValueError('model artifact changed since release freeze')
-        for name,expected in frozen['images'].items():
-            actual=run(['docker','image','inspect',expected['reference'],'--format','{{.Id}}']).strip()
-            if actual!=expected['id']: raise ValueError('image changed since release freeze')
+        refs,digest=runtime_selection(env_file,project)
+        verify_release_selection(frozen,refs,digest)
     return {'project':project, 'target_uuid':target, 'host_free_bytes':free, 'docker_memory_bytes':memory,
-            'sources':identities, 'containers':inventory}
+            'sources':identities, 'containers':inventory,'memory_admission':admission}
 
 
 def main() -> None:

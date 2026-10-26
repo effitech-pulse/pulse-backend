@@ -16,7 +16,10 @@ Nginx расширяет Path только Pulse cookie с `/api/v1` до `/`, �
 ## Подготовка и воспроизводимость
 
 Нужны Docker Desktop (arm64), выделенная RAM≥16GiB, свободный диск≥8GiB, Python3.11+
-и шесть checkout исходников. Backend/FE/Data собираются из выделенных веток;
+и шесть checkout исходников. Перед запуском preflight измеряет текущий Docker RSS:
+чужие контейнеры + полные caps core/BI/O2 + минимум2GiB свободного резерва.
+Уже работающие own services заменяются их caps и не учитываются дважды;
+неизвестная метрика блокирует запуск. Backend/FE/Data собираются из выделенных веток;
 ML/model/contracts подключаются явными build contexts. Model и contracts являются
 библиотеками, отдельных контейнеров у них нет. Команды исполняются из backend.
 
@@ -43,7 +46,10 @@ export PULSE_DEV_ENV=/absolute/private/devstand/dev.env
 он создаётся seed CLI и не включается в Git. Не выводите `docker compose config`
 без `--quiet`: его environment содержит секреты. `source-lock.json` сохраняет SHA,
 digest diff/untracked и безопасный inventory. Финальный release фиксирует также
-image ID/platform и установленные Python версии. Запрещён автоматический pull
+текущие выбранные service image refs/IDs/platform всех core/BI/O2, установленные
+Python версии и SHA256 effective Compose configuration вместе с file secrets.
+Resolved environment и содержимое secrets в release-lock не сохраняются.
+Смена ref, повторное назначение tag или изменение конфигурации блокирует запуск. Запрещён автоматический pull
 плавающих тегов. Два dependency-base тега `o1-f1` проверяются по полному immutable
 local ID; текущие Data/ML/model/contracts устанавливаются заново в новые final
 images. Старые package source directories удаляются перед COPY; собственные
@@ -59,6 +65,15 @@ Go, Node, Nginx, distroless, PG, Superset и O2 имеют точные pin.
 После первой успешной `bi-refresh` команда `up` возобновляет имеющиеся BI сервисы
 без bootstrap. После `observability-up` diagnostics также возобновляется, если
 watchdog не зафиксировал cutoff. `down` сохраняет все volumes; `-v` не используется.
+
+`bi-refresh` выполняется под отдельным lock: останавливает own Superset/gateway,
+экспортирует новый snapshot и переключает BI projection. Существующая metadata
+не переинициализируется; пользовательские charts/layout сохраняются. Receipt
+заменяется атомарно после готовности обоих сервисов. Ошибка export/load/start
+возвращает прежние pointer/views и ранее работающие BI services. Ошибка первой
+публикации оставляет BI явно недоступным, без receipt. При невозможности rollback
+receipt переносится в `bi-publication.recovery-required`; автоматический `up`
+не возобновляет неопределённую публикацию. Raw lifecycle logs остаются private0600.
 
 ## Что проверяется вручную
 
