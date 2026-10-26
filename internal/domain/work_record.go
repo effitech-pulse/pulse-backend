@@ -217,3 +217,12 @@ type WorkExport struct {
 	Records    []WorkRecord
 	History    []WorkEvent
 }
+
+// WorkPreviewRetiredError раскрывает recovery ID только после current receipt authority/scope checks.
+type WorkPreviewRetiredError struct {
+	ReceiptID PassportID
+	Err       error
+}
+
+func (e *WorkPreviewRetiredError) Error() string { return e.Err.Error() }
+func (e *WorkPreviewRetiredError) Unwrap() error { return e.Err }

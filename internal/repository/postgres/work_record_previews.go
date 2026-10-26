@@ -61,7 +61,14 @@ func workPreviewAccess(ctx context.Context, tx pgx.Tx, policy domain.WorkPolicy,
 		return saved, e
 	}
 	if h.Consumed {
-		return saved, domain.WorkError(domain.Missing, "preview_consumed")
+		receipt, e := one[workReceiptHeader](ctx, tx, workReceiptQuery().Where(sq.Eq{"owner_id": a.AccountID, "preview_id": int64(h.ID)}))
+		if e != nil {
+			return saved, e
+		}
+		if e = workReceiptAccess(ctx, tx, policy, a, receipt); e != nil {
+			return saved, e
+		}
+		return saved, &domain.WorkPreviewRetiredError{ReceiptID: receipt.Payload.ID, Err: domain.WorkError(domain.Missing, "preview_consumed")}
 	}
 	if h.Expired || h.CancelledAt != nil || len(h.Payload) == 0 || string(h.Payload) == "null" {
 		return saved, domain.WorkError(domain.Missing, "preview_expired")

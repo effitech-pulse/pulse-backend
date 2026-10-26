@@ -12345,7 +12345,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12375,7 +12375,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12385,7 +12385,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12395,7 +12395,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12405,7 +12405,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12415,7 +12415,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12425,7 +12425,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12445,7 +12445,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12505,7 +12505,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12535,7 +12535,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12545,7 +12545,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12555,7 +12555,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12565,7 +12565,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12575,7 +12575,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12585,7 +12585,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12605,7 +12605,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12641,7 +12641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12671,7 +12671,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12681,7 +12681,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12691,7 +12691,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12701,7 +12701,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12711,7 +12711,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12721,7 +12721,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12741,7 +12741,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12799,7 +12799,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12829,7 +12829,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12839,7 +12839,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12849,7 +12849,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12859,7 +12859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12869,7 +12869,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12879,7 +12879,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12899,7 +12899,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12925,7 +12925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12955,7 +12955,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12965,7 +12965,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12975,7 +12975,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12985,7 +12985,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -12995,7 +12995,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13005,7 +13005,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13025,7 +13025,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13061,7 +13061,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13091,7 +13091,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13101,7 +13101,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13111,7 +13111,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13121,7 +13121,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13131,7 +13131,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13141,7 +13141,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13161,7 +13161,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13207,7 +13207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13237,7 +13237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13247,7 +13247,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13257,7 +13257,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13267,7 +13267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13277,7 +13277,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13287,7 +13287,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13307,7 +13307,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13341,7 +13341,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13371,7 +13371,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13381,7 +13381,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13391,7 +13391,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13401,7 +13401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13411,7 +13411,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13421,7 +13421,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13431,7 +13431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13470,7 +13470,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13500,7 +13500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13510,7 +13510,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13520,7 +13520,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13530,7 +13530,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13540,7 +13540,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13550,7 +13550,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13570,7 +13570,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13625,7 +13625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13655,7 +13655,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13665,7 +13665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13675,7 +13675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13685,7 +13685,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13695,7 +13695,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13705,7 +13705,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13725,7 +13725,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13761,7 +13761,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13791,7 +13791,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13801,7 +13801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13811,7 +13811,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13821,7 +13821,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13831,7 +13831,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13841,7 +13841,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13862,7 +13862,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13898,7 +13898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13928,7 +13928,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13938,7 +13938,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13948,7 +13948,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13958,7 +13958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13968,7 +13968,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13978,7 +13978,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -13999,7 +13999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PassportProblem"
+                  "$ref": "#/components/schemas/WorkProblem"
                 }
               }
             }
@@ -24282,6 +24282,40 @@
           "slot"
         ],
         "description": "Typed equipment PATCH: absent documentary old/new model/serial preserves on CORRECT, null clears. Structural IDs/slot remain immutable on existing work; absent structural fields preserve. applied_snapshot is output-only."
+      },
+      "WorkProblem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "issues": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PassportIssue"
+                }
+              },
+              "receipt_id": {
+                "$ref": "#/components/schemas/PassportID",
+                "description": "Only consumed owner preview410 after current receipt authority/scope checks; absent on deny/stranger/expired without commit."
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ]
       }
     },
     "securitySchemes": {

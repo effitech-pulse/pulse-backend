@@ -123,7 +123,29 @@ func TestWorkHTTPWorkbookRoundtrip(t *testing.T) {
 		t.Fatal("retry duplicated")
 	}
 	commit(v, uuid.NewString(), 409)
-	authRequest(t, h, "GET", fmt.Sprintf("/api/v1/work-records/previews/%d", v.ID), "", owner, 410)
+	retired := authRequest(t, h, "GET", fmt.Sprintf("/api/v1/work-records/previews/%d", v.ID), "", owner, 410)
+	var retiredBody struct {
+		Detail struct {
+			ReceiptID domain.PassportID `json:"receipt_id"`
+		} `json:"detail"`
+	}
+	if e = json.Unmarshal(retired.Body.Bytes(), &retiredBody); e != nil || retiredBody.Detail.ReceiptID != receipt.ID {
+		t.Fatalf("retired owner preview lost discoverable receipt: %s %v", retired.Body.String(), e)
+	}
+	strangerRetired := authRequest(t, h, "GET", fmt.Sprintf("/api/v1/work-records/previews/%d", v.ID), "", stranger, 404)
+	if strings.Contains(strangerRetired.Body.String(), "receipt_id") {
+		t.Fatal("receipt leaked to stranger")
+	}
+	if _, e = pool.Exec(ctx, `DELETE FROM auth_role_permission WHERE role_id=(SELECT id FROM auth_role WHERE name='work-http') AND permission_key='work_records.update'`); e != nil {
+		t.Fatal(e)
+	}
+	deniedRetired := authRequest(t, h, "GET", fmt.Sprintf("/api/v1/work-records/previews/%d", v.ID), "", owner, 403)
+	if strings.Contains(deniedRetired.Body.String(), "receipt_id") {
+		t.Fatal("receipt leaked after revocation")
+	}
+	if _, e = pool.Exec(ctx, `INSERT INTO auth_role_permission SELECT id,'work_records.update' FROM auth_role WHERE name='work-http'`); e != nil {
+		t.Fatal(e)
+	}
 	export := authRequest(t, h, "POST", "/api/v1/work-records/export", `{"well_ids":["1"],"mode":"archive_facts"}`, owner, 200)
 	template := authRequest(t, h, "POST", "/api/v1/work-records/template", `{"well_ids":["1"],"mode":"archive_facts"}`, owner, 200)
 	if export.Header().Get("Content-Disposition") != `attachment; filename="work-history.xlsx"` {

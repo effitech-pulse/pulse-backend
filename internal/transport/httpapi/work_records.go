@@ -46,11 +46,13 @@ func (s *Server) workWrap(fn handler) gin.HandlerFunc {
 func writeWorkError(c *gin.Context, e error) {
 	var pe *domain.PassportError
 	var de *domain.Error
+	var retired *domain.WorkPreviewRetiredError
+	if errors.As(e, &retired) {
+		_ = writeJSON(c, 410, workProblemDTO{Code: "preview_consumed", Message: "Превью использовано. Доступна сохранённая квитанция.", Detail: workProblemDetailDTO{ReceiptID: &retired.ReceiptID}})
+		return
+	}
 	if errors.As(e, &pe) && errors.As(e, &de) && pe.Code == "preview_consumed" && de.Kind == domain.Duplicate {
-		_ = writeJSON(c, 409, struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		}{pe.Code, de.Message})
+		_ = writeJSON(c, 409, workProblemDTO{Code: pe.Code, Message: de.Message})
 		return
 	}
 	if errors.As(e, &pe) && errors.As(e, &de) && de.Kind == domain.Invalid && pe.Code != "file_limit_exceeded" && pe.Code != "invalid_json" {
