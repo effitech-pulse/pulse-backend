@@ -15767,13 +15767,17 @@
             ]
           },
           "last_window_data_ok": {
-            "type": "boolean",
-            "nullable": true,
+            "type": [
+              "boolean",
+              "null"
+            ],
             "description": "Existing Stage0 connection-loss check for the latest result window before ffill. Absent/null means unknown; does not change risk/verdict or prove channel completeness/current connectivity/model quality."
           },
           "last_window_rule_findings": {
-            "type": "array",
-            "nullable": true,
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             },
