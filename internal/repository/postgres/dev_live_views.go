@@ -7,13 +7,18 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 var devRecipeHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // PublishDevLiveViews подключает единственный exact synthetic upstream к RO reader.
 // Имена ролей экранируются как identifiers, target/recipe передаются параметрами.
-func (r *Repository) PublishDevLiveViews(ctx context.Context, target, reader, writer, recipe string) error {
+func (r *Repository) PublishDevLiveViews(ctx context.Context, target, reader, writer, recipe string, bindings ...domain.DevLiveConnectorBinding) error {
+	if len(bindings) > 1 {
+		return fmt.Errorf("one exact Connector binding required")
+	}
 	if !devRecipeHash.MatchString(recipe) || reader != "" && reader == writer {
 		return fmt.Errorf("dedicated live recipe/roles required")
 	}
@@ -97,6 +102,11 @@ func (r *Repository) PublishDevLiveViews(ctx context.Context, target, reader, wr
 			}
 		}
 		if _, e = tx.Exec(ctx, "GRANT USAGE ON SCHEMA dev_dataset,dev_ingress TO "+name+";GRANT SELECT ON dev_dataset.live_binding,dev_ingress.live_state,dev_ingress.live_measurement TO "+name+";GRANT INSERT,DELETE ON dev_ingress.live_measurement TO "+name+";GRANT UPDATE(committed_until,last_tick_at,status,error_code,skipped_until) ON dev_ingress.live_state TO "+name); e != nil {
+			return e
+		}
+	}
+	if len(bindings) == 1 {
+		if e = initializeDevLiveCheckpoint(ctx, tx, target, recipe, cutoff, bindings[0]); e != nil {
 			return e
 		}
 	}

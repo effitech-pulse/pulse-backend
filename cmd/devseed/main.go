@@ -127,6 +127,8 @@ func run(args []string, w io.Writer) error {
 	reader := f.String("reader-role", "", "existing dedicated read-only role")
 	liveWriter := f.String("live-writer-role", "", "existing dedicated upstream writer role")
 	liveRecipe := f.String("live-recipe-hash", "", "exact SHA256 live recipe")
+	liveSource := f.String("live-source-id", "", "optional exact paused unused Connector source")
+	liveProfile := f.Int("live-source-profile-version", 0, "expected Connector profile version for checkpoint initialization")
 	if e := f.Parse(args); e != nil {
 		return e
 	}
@@ -171,7 +173,14 @@ func run(args []string, w io.Writer) error {
 		if *reader == "" || *liveWriter == "" || *liveRecipe == "" {
 			return fmt.Errorf("live reader-role, live-writer-role and live-recipe-hash required")
 		}
-		if e = r.PublishDevLiveViews(ctx, *target, *reader, *liveWriter, *liveRecipe); e != nil {
+		var bindings []domain.DevLiveConnectorBinding
+		if *liveSource != "" || *liveProfile != 0 {
+			if *liveSource == "" || *liveProfile < 1 {
+				return fmt.Errorf("live-source-id and positive live-source-profile-version required together")
+			}
+			bindings = append(bindings, domain.DevLiveConnectorBinding{SourceID: *liveSource, ProfileVersion: *liveProfile})
+		}
+		if e = r.PublishDevLiveViews(ctx, *target, *reader, *liveWriter, *liveRecipe, bindings...); e != nil {
 			return e
 		}
 		return json.NewEncoder(w).Encode(struct {

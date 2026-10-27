@@ -15,6 +15,21 @@ DEV_DATABASE_URL='<private owner DSN>' bin/devseed --apply --phase live \
 Pulse2001…2100/external−910000…−910099 проверяются до публикации.
 Несовпадение target/recipe/схемы/прав ролей откатывает всю транзакцию.
 
+Для исходно пустого Connector можно явно добавить к той же команде
+`--live-source-id '<exact source ID>' --live-source-profile-version '<expected version>'`.
+Сначала сохранить полный профиль13 canonical каналов и остановить источник через
+поддерживаемый API. Подготовка проверяет json_pull endpoint
+`http://data:8092/v1/stream`, unitek identity и точный points/well_id/timestamp
+mapping; требует paused, отсутствия writer lease/job hold, принятых логов и
+source-owned measurements. Только при null last_measured устанавливает его
+равным seed cutoff, чтобы первый обычный Connector poll начинался с границы
+seed. Конфигурация, версия, история, error и last_received сохраняются.
+Инициализация, один audit и receipt фиксируются атомарно с публикацией views.
+Существующий checkpoint никогда не переписывается; повторная команда безопасна.
+Восстановление вручную очищенного checkpoint после receipt запрещено.
+После подготовки источник запускается через API; измерения по-прежнему пишет
+исключительно CommitTelemetry.
+
 `live_state` привязывает target/cohort/recipe/seed cutoff и committed watermark.
 Публикация повторяется только с той же binding. `live_binding` повторно проверяет
 immutable cohort и текущие exact external mappings при каждом чтении.
