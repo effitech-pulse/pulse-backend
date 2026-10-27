@@ -41,6 +41,21 @@ cutoff_latched() {
 }
 pg() { "${COMPOSE[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U pulse_dev -d pulse_dev "$@"; }
 ready() { pg -Atqc "SELECT EXISTS(SELECT FROM dev_stand.dev_seed_manifest WHERE state='ready' AND target_id='$PULSE_TARGET_UUID'::uuid)" 2>/dev/null | tail -1 | grep -qx t; }
+wait_postgres() {
+  # A recreated container may be running while PostgreSQL is still starting.
+  # Check the own service health and an actual SQL response before its manifest.
+  local attempt pg_id health
+  for ((attempt=1; attempt<=40; attempt++)); do
+    pg_id=$("${COMPOSE[@]}" ps -q postgres 2>/dev/null) || pg_id=''
+    health=''
+    if [ -n "$pg_id" ]; then
+      health=$(docker inspect --format '{{.State.Health.Status}}' "$pg_id" 2>/dev/null) || health=''
+    fi
+    if [ "$health" = healthy ] && pg -Atqc 'SELECT 1' 2>/dev/null | grep -qx 1; then return 0; fi
+    if [ "$attempt" -lt 40 ]; then sleep 3; fi
+  done
+  return 1
+}
 case ${1:-status} in
   freeze) python3 "$HERE/freeze.py" ;;
   preflight)
@@ -52,6 +67,10 @@ case ${1:-status} in
   up)
     "$0" preflight
     "${COMPOSE[@]}" up -d postgres
+    if ! wait_postgres; then
+      echo 'PostgreSQL unavailable after bounded readiness wait; core not started; no seed performed.'
+      exit 1
+    fi
     if ! ready; then echo 'Initialization required: run explicit seed; only PostgreSQL started.'; exit 0; fi
     "${COMPOSE[@]}" up -d backend data ml frontend
     if [ -s "$PULSE_PRIVATE_DIR/bi-publication.txt" ]; then

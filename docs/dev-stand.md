@@ -58,7 +58,11 @@ Go, Node, Nginx, distroless, PG, Superset и O2 имеют точные pin.
 
 Миграция22 и seed выполняются **только** явной `seed`: сначала отдельная схема
 `dev_stand`, migrate, затем scaffold/domain/verify. До manifest ready `up` запускает
-только собственный PG и сообщает initialization. Повтор ready seed — no-op; он не
+только собственный PG и сообщает initialization. После создания/recreate PG команда
+`up` сначала ждёт own-container healthy и успешный `SELECT 1` (до40попыток
+с интервалом3с), затем читает manifest. При недоступной БД завершает запуск
+с явным сообщением PostgreSQL unavailable; автоматического seed нет.
+Повтор ready seed — no-op; он не
 возвращает изменённые пользователем пароли/профили/оборудование к исходному виду.
 `up`, restart и `down` не выполняют migrate/seed/reset/BI publication.
 
