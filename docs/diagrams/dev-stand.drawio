@@ -1,2 +1,189 @@
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" version="24.7.17"><diagram name="Current — preserved PREP and ANA"><mxGraphModel dx="1200" dy="900" grid="1" gridSize="10"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Portal PREP&#10;8088 · existing volume" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="40" width="310" height="100" /></mxCell><mxCell id="3" value="Backend PREP&#10;8018 · own sessions/PG" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="40" width="310" height="100" /></mxCell><mxCell id="4" value="PostgreSQL PREP&#10;55439 · untouched" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="740" y="40" width="310" height="100" /></mxCell><mxCell id="5" value="ANA Superset&#10;8107 · existing metadata" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="200" width="310" height="100" /></mxCell><mxCell id="6" value="ANA PostgreSQL&#10;56667 · untouched" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="200" width="310" height="100" /></mxCell></root></mxGraphModel></diagram><diagram name="DEV-STAND — isolated deployment"><mxGraphModel dx="1200" dy="900" grid="1" gridSize="10"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="2" value="Browser&#10;pulse-dev.localhost:8118" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="40" width="310" height="100" /></mxCell><mxCell id="3" value="Nginx frontend&#10;/api → backend64MiB; /bi → gateway8MiB" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="40" width="310" height="100" /></mxCell><mxCell id="4" value="Go API&#10;8058 · local/enforce · dev100" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="740" y="40" width="310" height="100" /></mxCell><mxCell id="5" value="Data RO&#10;8098 · dev_dataset views, no generator" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="200" width="310" height="100" /></mxCell><mxCell id="6" value="PostgreSQL&#10;56679 · own persistent volume · app/BI/meta" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="200" width="310" height="100" /></mxCell><mxCell id="7" value="ML Python&#10;50051 internal · models:ro · no autorun" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="740" y="200" width="310" height="100" /></mxCell><mxCell id="8" value="BI gateway&#10;fresh me → scoped wells → me · HMAC proof" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="360" width="310" height="100" /></mxCell><mxCell id="9" value="Superset&#10;internal8088 · pulse_dev_bi_session · saved charts in meta" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="360" width="310" height="100" /></mxCell><mxCell id="10" value="O2 stores&#10;Grafana3318 · collector/loki/tempo/prometheus own volumes" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="740" y="360" width="310" height="100" /></mxCell><mxCell id="11" value="model + contracts&#10;build libraries, no network listeners" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="520" width="310" height="100" /></mxCell><mxCell id="edge0" value="same-origin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="2" target="3"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge1" value="/api; cookie Path→/" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="4"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge2" value="/bi; strip proof" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="8"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge3" value="app RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="6"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge4" value="HTTP telemetry" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="5"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge5" value="official gRPC SDK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="7"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge6" value="SELECT3views/RO45s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="5" target="6"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge7" value="fresh live authorization" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="4"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge8" value="signed request" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="9"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge9" value="BI SELECT/meta RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="9" target="6"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge10" value="bounded OTLP/logs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="10"><mxGeometry as="geometry" relative="1" /></mxCell></root></mxGraphModel></diagram></mxfile>
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram name="Historical PREP/ANA — preserved OFF">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="Portal PREP&#10;8088 · existing volume" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="3" value="Backend PREP&#10;8018 · own sessions/PG" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="4" value="PostgreSQL PREP&#10;55439 · untouched" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="5" value="ANA Superset&#10;8107 · existing metadata" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="6" value="ANA PostgreSQL&#10;56667 · untouched" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="200" width="310" height="100" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Current frozen 26.10 — isolated dev">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="Browser&#10;pulse-dev.localhost:8118" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="3" value="Nginx frontend&#10;/api → backend64MiB; /bi → gateway8MiB" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="4" value="Go API&#10;8058 · local/enforce · dev100" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="5" value="Data RO&#10;8098 · dev_dataset views, no generator" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="6" value="PostgreSQL&#10;56679 · own persistent volume · app/BI/meta" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="7" value="ML Python&#10;50051 internal · models:ro · no autorun" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="8" value="BI gateway&#10;fresh me → scoped wells → me · HMAC proof" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="9" value="Superset&#10;internal8088 · pulse_dev_bi_session · saved charts in meta" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="10" value="O2 stores&#10;Grafana3318 · collector/loki/tempo/prometheus own volumes" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="11" value="model + contracts&#10;build libraries, no network listeners" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="520" width="310" height="100" />
+        </mxCell>
+        <mxCell id="edge0" value="same-origin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="2" target="3">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge1" value="/api; cookie Path→/" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="4">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge2" value="/bi; strip proof" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="8">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge3" value="app RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge4" value="HTTP telemetry" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="5">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge5" value="official gRPC SDK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="7">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge6" value="SELECT3views/RO45s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="5" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge7" value="fresh live authorization" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="4">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge8" value="signed request" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="9">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge9" value="BI SELECT/meta RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="9" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge10" value="bounded OTLP/logs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="10">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Proposed live feedback27 — pending runtime acceptance">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" pageHeight="1100">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="Browser&#10;pulse-dev.localhost:8118" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="3" value="Nginx frontend&#10;/api → backend64MiB; /bi → gateway8MiB" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="4" value="Go API + Connector&#10;8058 · CommitTelemetry operational writes&#10;async scoped model runs" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="40" width="310" height="100" />
+        </mxCell>
+        <mxCell id="5" value="Data HTTP RO&#10;8098 · seed + committed live views&#10;external IDs; available_until" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="6" value="PostgreSQL own volume&#10;dev_stand operational + dev_ingress upstream&#10;BI/meta; preserved seed/history" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="7" value="ML Python&#10;50051 internal · models:ro · no autorun" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="200" width="310" height="100" />
+        </mxCell>
+        <mxCell id="8" value="BI gateway&#10;fresh me → scoped wells → me · HMAC proof" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="9" value="Superset&#10;internal8088 · pulse_dev_bi_session · saved charts in meta" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="10" value="O2 stores&#10;Grafana3318 · collector/loki/tempo/prometheus own volumes" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="360" width="310" height="100" />
+        </mxCell>
+        <mxCell id="11" value="model + contracts&#10;build libraries, no network listeners" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="520" width="310" height="100" />
+        </mxCell>
+        <mxCell id="edge0" value="same-origin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="2" target="3">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge1" value="/api; cookie Path→/" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="4">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge2" value="/bi; strip proof" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="3" target="8">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge3" value="app RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge4" value="HTTP stream → Connector acceptance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="5">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge5" value="official gRPC SDK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="7">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge6" value="SELECT3views/RO45s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="5" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge7" value="fresh live authorization" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="4">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge8" value="signed request" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="8" target="9">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge9" value="BI SELECT/meta RW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="9" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge10" value="bounded OTLP/logs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="4" target="10">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="live-producer" value="Synthetic Data producer&#10;exact100/13channels · 60s physics/300s publish&#10;writer-only DSN · 256MiB/1CPU" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="700" width="310" height="110" />
+        </mxCell>
+        <mxCell id="live-ingress" value="dev_ingress upstream tables&#10;atomic rows + watermark · target/recipe RLS&#10;14d retention; no operational delete" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="390" y="700" width="310" height="110" />
+        </mxCell>
+        <mxCell id="live-guard" value="Host live guard + producer lease&#10;READ ONLY aggregate; exact target/source&#10;cap450000/disk8GiB; stale≤60s exit" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="740" y="700" width="310" height="110" />
+        </mxCell>
+        <mxCell id="live-write" value="Own upstream DML only" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="live-producer" target="live-ingress">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="live-ro" value="Committed RO projection + frozen seed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="live-ingress" target="5">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="live-stop" value="Safe lease / stop ONLY producer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="live-guard" target="live-producer">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="live-observe" value="READ ONLY own counters; no app credential in producer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="live-guard" target="6">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

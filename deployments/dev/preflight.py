@@ -77,7 +77,7 @@ def effective_configuration(env_file: Path, project: str) -> dict[str, Any]:
     here=Path(__file__).resolve().parent
     raw=run(['docker','compose','--env-file',str(env_file),'--project-name',project,
              '-f',str(here/'compose.yaml'),'-f',str(here/'compose.observability.yaml'),
-             '--profile','analytics','--profile','observability','config','--format','json'])
+             '--profile','analytics','--profile','observability','--profile','live','config','--format','json'])
     return json.loads(raw)
 
 

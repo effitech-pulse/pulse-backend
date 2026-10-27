@@ -18,7 +18,7 @@ def main() -> None:
         records=json.loads(run(['docker','image','inspect',reference]))
         record=records[0]
         packages={}
-        if name in {'data','ml'}:
+        if name in {'data','data-producer','ml'}:
             packages=json.loads(run(['docker','run','--rm','--network','none','--read-only','--entrypoint','python',reference,'-c','import importlib.metadata,json;print(json.dumps({d.metadata["Name"]:d.version for d in importlib.metadata.distributions()},sort_keys=True))']))
         images[name]={'packages':packages,'reference':reference,'id':record['Id'],'repo_digests':record.get('RepoDigests',[]),'platform':record['Os']+'/'+record['Architecture']}
     artifacts={}

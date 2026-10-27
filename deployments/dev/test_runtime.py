@@ -97,7 +97,7 @@ class GuardTests(unittest.TestCase):
         with patch.object(preflight,'run',return_value=json.dumps(config)) as run:
             self.assertEqual(preflight.profile_capacity(Path('/private/dev.env'),'pulse-devstand'),600)
             args=run.call_args.args[0]
-            self.assertEqual([args[index+1] for index,value in enumerate(args) if value=='--profile'],['analytics','observability'])
+            self.assertEqual([args[index+1] for index,value in enumerate(args) if value=='--profile'],['analytics','observability','live'])
         with patch.object(preflight,'run',return_value=json.dumps(config)):
             refs,_=preflight.runtime_selection(Path('/private/dev.env'),'pulse-devstand')
             self.assertEqual(set(refs),{'backend','superset','grafana'})

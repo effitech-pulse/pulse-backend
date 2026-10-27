@@ -179,3 +179,89 @@ Actual поддержка каждого профиля фиксируется �
 principal текущих10personas даёт proof11059–27476байт. Permission/source/scope
 поля не сокращаются. Значение выше лимита отклоняется431 до native hook; лимиты
 числа полей, browser ingress/body, HMAC и fresh ACL остаются действующими.
+
+## Live dev100: явная активация и отдельный upstream
+
+Live — opt-in профиль `live`; обычный `up` его не включает. Q1/C1/C2 и ML autorun
+остаются OFF. Producer использует тот же закреплённый `PULSE_DATA_IMAGE`, что RO
+Data HTTP, с лимитами256MiB/1CPU/log10MiB×3 и `restart: no`. Новый приём телеметрии
+идёт только `producer → dev_ingress → Data HTTP RO → Connector → operational PG`.
+Producer не получает app/admin DSN и не пишет operational telemetry, auth, passports
+или model results. Старый seed и ручная история сохраняются.
+
+Перед изменением работающего target сохраните private env/release-lock и проверенный
+backup; новый candidate lock/images выбираются явно. Не редактируйте frozen source
+и не запускайте seed ради обновления views. В приватный0600 env добавляются:
+
+```sh
+# Новый отдельный32-byte random hex; не совпадает с app/reader/BI credentials.
+PULSE_LIVE_WRITER_PASSWORD=REPLACE_64_LOWERCASE_HEX
+DEV_LIVE_COHORT_SHA256=REPLACE_FROZEN_MANIFEST_COHORT_HASH
+DEV_LIVE_RECIPE_SHA256=e776e23b7ee457dc970525d0515d039269d57810a608af8cbbcda92a09173072
+```
+
+`init-private.py` генерирует независимый password для новых targets, но cohort остаётся
+пустым до проверки manifest. Compose передаёт producer только writer DSN роли
+`pulse_dev_live_writer`, target/cohort/recipe и synthetic opt-in. HTTP по-прежнему
+использует `pulse_dev_reader`/`DEV_DATA_READ_DSN`; writer password туда не передаётся.
+Views и RLS публикует backend CLI после явной migration25:
+
+```sh
+./deployments/dev/dev.sh live-prepare
+./deployments/dev/dev.sh live-up
+./deployments/dev/dev.sh live-status
+./deployments/dev/dev.sh live-down
+```
+
+`live-prepare` требует existing ready target и preflight, создаёт/ротирует только
+отдельную nonprivileged writer-role, явно применяет migrations и вызывает
+`devseed --phase live` с target/reader/writer/recipe. Эта фаза не запускает
+scaffold/domain и не пересоздаёт accounts, telemetry или equipment. Live binding
+закрывается при drift exact100 membership/externalIDs; mutable watermark не меняет
+frozen identity. Новый Data reader требует опубликованные live views.
+
+Перед первым стартом допустим явный bounded bootstrap до времени не дальше48часов
+после seed cutoff: `python -m utils.telemetry_emulator.dev_live --once
+--bootstrap-until <UTC ISO>` в writer-only Data окружении. Каждый вызов максимум1000
+строк; повторять до нужного committed_until. Это отдельная guarded операция после
+backup/preflight, а не автоматический reseed при `up`. Обычный restart догоняет
+не более24часов, больший пропуск отмечает `skipped_until`. Историческая дозагрузка
+ради model score не запускается без измеренного требования реального Upload.
+
+Host `live_guard.py` читает только READ ONLY агрегаты собственного PG по Compose
+labels, exact target/cohort/recipe и source
+`d6fd225b2de0d403c088a2f801f1a94e`. Guard останавливает только `data-producer` при
+450000 operational rows этого Connector, upstream relation≥1.5GiB, свободном
+диске<8GiB или недоступной метрике. Operational prune отсутствует. Подсчёт source
+консервативно включает все его старые rows; seed имеет отдельный source и не удаляется.
+Upstream producer дополнительно проверяет свой450000rows/1.5GiB cap и retention14d.
+
+Safe heartbeat содержит только time, target/cohort/recipe/source и агрегаты; он
+публикуется в private `live/guard.json` атомарно0600. Только этот0700 подкаталог
+смонтирован в producer RO, весь private directory и app secrets не монтируются.
+Producer перед каждым tick проверяет heartbeat возрастом≤60с и завершается при
+его отсутствии/stale/чужом binding/cutoff. Если host guard погибнет, новые ticks
+прекратятся после истечения lease. При недоступном Docker stop guard сохраняет
+cutoff и повторяет только own producer stop после восстановления engine.
+
+Cutoff latched; обычный `live-up` не снимает его. После проверки причины оператор
+явно выполняет `live-recover`: stop own producer/guard, preflight, снятие latch,
+повторная проверка условий перед стартом. При сохраняющейся проблеме старт снова
+запрещён. `live-down` безопасно останавливает только live; `down` включает live
+профиль в удаляемые own containers, volumes сохраняются.
+
+Backup quiesces также `data-producer`; полный `pulse_dev` dump включает upstream
+rows/state. Restore создаёт отдельный own project/volume и optional writer identity,
+но не включает producer автоматически. После restore least-privilege live grants
+нужно явно перепубликовать поддержанным `devseed --phase live` для restored target.
+Возврат старого release: сначала `live-down`, затем прежние согласованные
+image/env/source locks; additive schema остаётся. Frozen Data compatibility требует
+прежних views и reader image. Не удаляйте upstream/seed/history для rollback.
+
+Preflight/freeze учитывают profile live в memory reservation и exact service image
+refs/config digest, даже если он не активен. Дополнительные256MiB не поднимаются
+путём молчаливого увеличения других caps; неизвестный headroom запрещает запуск.
+Локальные проверки runtime: `python3 -m unittest discover -s deployments/dev
+-p 'test_*.py'`, `bash -n deployments/dev/dev.sh deployments/dev/init-db.sh
+ deployments/dev/prepare-live-role.sh`. Actual producer→HTTP→Connector, checksum,
+ресурсы, restore и работа deployed model подтверждаются отдельно перед freeze.

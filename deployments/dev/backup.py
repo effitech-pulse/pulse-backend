@@ -29,7 +29,7 @@ def main() -> None:
     project=os.environ['COMPOSE_PROJECT_NAME']
     if project!='pulse-devstand': raise ValueError('own source only')
     env=Path(os.environ['PULSE_DEV_ENV']);private_file(env)
-    compose=['docker','compose','--env-file',str(env),'--project-name',project,'-f',str(here/'compose.yaml'),'-f',str(here/'compose.observability.yaml')]
+    compose=['docker','compose','--env-file',str(env),'--project-name',project,'-f',str(here/'compose.yaml'),'-f',str(here/'compose.observability.yaml'),'--profile','live']
     def execute(command: list[str], output: Path | None=None, input_path: Path | None=None) -> None:
         with (output.open('wb') if output else open(os.devnull,'wb')) as out:
             with (input_path.open('rb') if input_path else open(os.devnull,'rb')) as src:
@@ -57,7 +57,7 @@ def main() -> None:
         output=args.backup_dir or private/'backups'/str(uuid.uuid4())
         output.mkdir(mode=0o700,parents=True,exist_ok=False)
         running=run(compose+['ps','--services','--status','running']).split()
-        writers=[s for s in running if s in ('backend','data','ml','frontend','superset','bi-gateway')]
+        writers=[s for s in running if s in ('backend','data','data-producer','ml','frontend','superset','bi-gateway')]
         if writers:run(compose+['stop',*writers])
         try:
             files={}
@@ -67,7 +67,7 @@ def main() -> None:
                 path.chmod(0o600);files[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
             artifacts=output/'private';artifacts.mkdir(mode=0o700)
             for path in private.iterdir():
-                if path.name in {'backups','watchdog.pid','watchdog.log','watchdog.json'} or path==output:continue
+                if path.name in {'backups','watchdog.pid','watchdog.log','watchdog.json','live-guard.pid','live-guard.log'} or path==output:continue
                 if path.is_symlink():raise ValueError('private artifacts must not be symlinks')
                 if path.is_file():shutil.copy2(path,artifacts/path.name)
                 elif path.is_dir() and path.name.startswith('snapshot-'):shutil.copytree(path,artifacts/path.name)
@@ -87,9 +87,9 @@ def main() -> None:
         if run(['docker','volume','ls','--format','{{.Name}}','--filter',f'name=^{volume}$']).strip():raise ValueError('restore volume already exists')
         run(['docker','volume','create','--label',f'com.docker.compose.project={target}',volume])
         name=target+'-postgres'
-        command=['docker','run','-d','--name',name,'--label',f'com.docker.compose.project={target}','--label','com.docker.compose.service=postgres','--memory','1536m','--cpus','2','-p',f'127.0.0.1:{args.port}:5432','--mount',f'type=volume,src={volume},dst=/var/lib/postgresql/data','--mount',f'type=bind,src={here.resolve()}/init-db.sh,dst=/docker-entrypoint-initdb.d/10-dev.sh,readonly','-e','POSTGRES_USER=pulse_dev','-e','POSTGRES_DB=pulse_dev']
+        command=['docker','run','-d','--name',name,'--label',f'com.docker.compose.project={target}','--label','com.docker.compose.service=postgres','--memory','1536m','--cpus','2','-p',f'127.0.0.1:{args.port}:5432','--mount',f'type=volume,src={volume},dst=/var/lib/postgresql/data','--mount',f'type=bind,src={here.resolve()}/init-db.sh,dst=/docker-entrypoint-initdb.d/10-dev.sh,readonly','--mount',f'type=bind,src={here.resolve()}/prepare-live-role.sh,dst=/runtime/prepare-live-role.sh,readonly','-e','POSTGRES_USER=pulse_dev','-e','POSTGRES_DB=pulse_dev']
         # Secret env values inherited by docker CLI, never command argv/stdout.
-        for key,value in {'POSTGRES_PASSWORD':os.environ['PULSE_DB_PASSWORD'],'PULSE_READER_PASSWORD':os.environ['PULSE_READER_PASSWORD'],'PULSE_BI_PASSWORD':os.environ['PULSE_BI_PASSWORD'],'PULSE_META_PASSWORD':os.environ['PULSE_META_PASSWORD']}.items():os.environ[key]=value;command+=['-e',key]
+        for key,value in {'POSTGRES_PASSWORD':os.environ['PULSE_DB_PASSWORD'],'PULSE_READER_PASSWORD':os.environ['PULSE_READER_PASSWORD'],'PULSE_BI_PASSWORD':os.environ['PULSE_BI_PASSWORD'],'PULSE_META_PASSWORD':os.environ['PULSE_META_PASSWORD'],'PULSE_LIVE_WRITER_PASSWORD':os.environ.get('PULSE_LIVE_WRITER_PASSWORD','')}.items():os.environ[key]=value;command+=['-e',key]
         command+=[os.environ['PULSE_POSTGRES_IMAGE']];run(command)
         for _ in range(60):
             result=subprocess.run(['docker','exec',name,'pg_isready','-U','pulse_dev','-d','pulse_dev'],capture_output=True)

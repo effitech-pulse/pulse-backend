@@ -40,10 +40,12 @@ services:
       PULSE_READER_PASSWORD: ${PULSE_READER_PASSWORD:?required}
       PULSE_BI_PASSWORD: ${PULSE_BI_PASSWORD:?required}
       PULSE_META_PASSWORD: ${PULSE_META_PASSWORD:?required}
+      PULSE_LIVE_WRITER_PASSWORD: ${PULSE_LIVE_WRITER_PASSWORD:-}
     ports: ["127.0.0.1:56679:5432"]
     volumes:
       - postgres:/var/lib/postgresql/data
       - ./init-db.sh:/docker-entrypoint-initdb.d/10-dev.sh:ro
+      - ./prepare-live-role.sh:/runtime/prepare-live-role.sh:ro
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U pulse_dev -d pulse_dev"]
       interval: 3s
@@ -122,6 +124,28 @@ services:
     cpus: 1
     logging: *logs
     restart: unless-stopped
+  data-producer:
+    profiles: [live]
+    image: ${PULSE_DATA_IMAGE:-pulse-devstand-data:locked}
+    command: [python, /runtime/live_entrypoint.py]
+    environment:
+      DEV_LIVE_MODE: synthetic
+      DEV_LIVE_WRITE_DSN: postgresql://pulse_dev_live_writer:${PULSE_LIVE_WRITER_PASSWORD:-}@postgres:5432/pulse_dev?sslmode=disable
+      DEV_DATA_TARGET_ID: ${PULSE_TARGET_UUID:?required}
+      DEV_LIVE_COHORT_SHA256: ${DEV_LIVE_COHORT_SHA256:-}
+      DEV_LIVE_RECIPE_SHA256: ${DEV_LIVE_RECIPE_SHA256:-}
+      DEV_LIVE_STEP_SECONDS: "300"
+    volumes:
+      - ./live_entrypoint.py:/runtime/live_entrypoint.py:ro
+      - ./live_guard.py:/runtime/live_guard.py:ro
+      - ./preflight.py:/runtime/preflight.py:ro
+      - ${PULSE_PRIVATE_DIR:?required}/live:/live:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 256m
+    cpus: 1
+    logging: *logs
+    restart: "no"
   frontend:
     image: ${PULSE_FRONTEND_IMAGE:-pulse-devstand-frontend:locked}
     build:

@@ -17,3 +17,9 @@ GRANT CONNECT ON DATABASE pulse_dev TO pulse_dev_reader;
 REVOKE ALL ON DATABASE pulse_dev_bi FROM PUBLIC;
 GRANT CONNECT ON DATABASE pulse_dev_bi TO pulse_bi_reader;
 SQL
+
+# New targets may opt into the separate writer identity. Live DML grants are
+# deliberately published only by explicit devseed --phase live after migrations.
+if [ -n "${PULSE_LIVE_WRITER_PASSWORD:-}" ]; then
+  bash /runtime/prepare-live-role.sh
+fi
