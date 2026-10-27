@@ -12,6 +12,9 @@
 Superset имеет только внутренний порт; доступ через `/bi/` с текущим входом Pulse.
 Нативная BI cookie `pulse_dev_bi_session` имеет Path `/bi`, HttpOnly, SameSite Strict.
 Nginx расширяет Path только Pulse cookie с `/api/v1` до `/`, включая logout.
+API upstream разрешается Docker DNS динамически (valid10s), поэтому recreate
+backend не требует restart frontend; исходный URI/query и proxy security headers
+сохраняются.
 
 ## Подготовка и воспроизводимость
 
@@ -188,7 +191,9 @@ principal текущих10personas даёт proof11059–27476байт. Permissi
 
 Live — opt-in профиль `live`; обычный `up` его не включает. Q1/C1/C2 и ML autorun
 остаются OFF. Producer использует тот же закреплённый `PULSE_DATA_IMAGE`, что RO
-Data HTTP, с лимитами256MiB/1CPU/log10MiB×3 и `restart: no`. Новый приём телеметрии
+Data HTTP, с лимитами256MiB/1CPU/log10MiB×3 и `restart: no`. Унаследованный HTTP healthcheck
+Data image отключён для producer без HTTP-сервера; свежий host lease, ticks и
+committed watermark остаются источником его состояния. Новый приём телеметрии
 идёт только `producer → dev_ingress → Data HTTP RO → Connector → operational PG`.
 Producer не получает app/admin DSN и не пишет operational telemetry, auth, passports
 или model results. Старый seed и ручная история сохраняются.

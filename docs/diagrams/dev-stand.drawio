@@ -94,7 +94,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram name="Proposed live feedback27 — pending runtime acceptance">
+  <diagram name="Implemented live feedback27 — 27.10.2026">
     <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" pageHeight="1100">
       <root>
         <mxCell id="0" />
@@ -182,6 +182,9 @@
         </mxCell>
         <mxCell id="live-observe" value="READ ONLY own counters; no app credential in producer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;" edge="1" parent="1" source="live-guard" target="6">
           <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="live-actual-evidence" value="Actual root validation 27.10.2026: bootstrap53ticks /52822upstream rows through20:05UTC; normal producer +hostguard UP.&#10;Connector/model/independent review acceptance tracked separately; no scientific quality claim." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="850" width="1010" height="80" />
         </mxCell>
       </root>
     </mxGraphModel>

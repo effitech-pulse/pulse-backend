@@ -128,6 +128,8 @@ services:
     profiles: [live]
     image: ${PULSE_DATA_IMAGE:-pulse-devstand-data:locked}
     command: [python, /runtime/live_entrypoint.py]
+    # Data image HTTP healthcheck is not applicable to this writer-only process.
+    healthcheck: {disable: true}
     environment:
       DEV_LIVE_MODE: synthetic
       DEV_LIVE_WRITE_DSN: postgresql://pulse_dev_live_writer:${PULSE_LIVE_WRITER_PASSWORD:-}@postgres:5432/pulse_dev?sslmode=disable
