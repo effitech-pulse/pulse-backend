@@ -10,6 +10,7 @@ import logging
 import mimetypes
 import os
 import posixpath
+import re
 import time
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -176,6 +177,21 @@ def fetch(url: str, method: str, path: str, headers: dict[str, str], body: bytes
         conn.close()
 
 
+def cacheable_asset(method: str, target: str, status: int,
+                    headers: list[tuple[str, str]]) -> bool:
+    """Разрешает browser cache только неизменяемому публичному коду Superset."""
+    if method not in {"GET", "HEAD"} or status != 200:
+        return False
+    # Only flat, content-hashed distribution bundles. No query, traversal,
+    # generated HTML, session metadata, API results, or account-dependent assets.
+    match = re.fullmatch(r"/bi/static/assets/[A-Za-z0-9_-]+\.[0-9a-f]{12,64}(?:\.entry)?\.(js|css)", target)
+    if not match:
+        return False
+    content_types = [v.split(";", 1)[0].strip().lower() for k, v in headers if k.lower() == "content-type"]
+    allowed = {"application/javascript", "text/javascript"} if match[1] == "js" else {"text/css"}
+    return len(content_types) == 1 and content_types[0] in allowed
+
+
 class Gateway(BaseHTTPRequestHandler):
     """Обслуживает изолированный frontend и авторизованные proxy paths."""
 
@@ -186,11 +202,12 @@ class Gateway(BaseHTTPRequestHandler):
         logging.info("pilot response")
 
     def reply(self, status: int, headers: list[tuple[str, str]], body: bytes) -> None:
+        cached = cacheable_asset(self.command, self.path, status, headers)
         self.send_response(status)
         for key, value in headers:
-            if key.lower() not in HOP_HEADERS | {"cache-control", "expires", "pragma"}:
+            if key.lower() not in HOP_HEADERS | {"cache-control", "expires", "pragma"} and not (cached and key.lower() == "set-cookie"):
                 self.send_header(key, value)
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "private, max-age=31536000, immutable" if cached else "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
