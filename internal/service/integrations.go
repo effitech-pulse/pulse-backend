@@ -289,6 +289,14 @@ func (s *Integrations) Check(ctx context.Context, in domain.SourceInput) ([]map[
 	if err := requireFullApplicationScope(ctx, permission); err != nil {
 		return nil, err
 	}
+	var existing *domain.TelemetrySource
+	if in.ID != "" {
+		source, err := s.store.Source(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		existing = &source
+	}
 	if err := validateSource(in.TelemetrySource); err != nil {
 		return nil, err
 	}
@@ -298,12 +306,9 @@ func (s *Integrations) Check(ctx context.Context, in domain.SourceInput) ([]map[
 	secret := ""
 	if in.Secret != nil {
 		secret = *in.Secret
-	} else if in.ID != "" {
-		old, err := s.store.Source(ctx, in.ID)
-		if err != nil {
-			return nil, err
-		}
-		secret, err = s.secrets.Open(old.EncryptedSecret)
+	} else if existing != nil {
+		var err error
+		secret, err = s.secrets.Open(existing.EncryptedSecret)
 		if err != nil {
 			return nil, err
 		}
@@ -826,4 +831,23 @@ func (s *Integrations) requireSourceRecords(ctx context.Context, source domain.T
 	}
 	_, err := s.resolveSourcePoints(ctx, source, points)
 	return err
+}
+
+// Remove скрывает источник, сохраняя факты сбора, уведомления и аудит.
+func (s *Integrations) Remove(ctx context.Context, id string, expected int) error {
+	for _, permission := range []domain.Permission{"integrations.update", "integrations.status"} {
+		if err := requireFullApplicationScope(ctx, permission); err != nil {
+			return err
+		}
+	}
+	if id == "" || expected <= 0 {
+		return domain.NewError(domain.Invalid, "Нужна текущая версия источника")
+	}
+	store, ok := s.store.(interface {
+		RemoveSource(context.Context, string, int) error
+	})
+	if !ok {
+		return domain.NewError(domain.Unavailable, "Удаление источника недоступно")
+	}
+	return store.RemoveSource(ctx, id, expected)
 }

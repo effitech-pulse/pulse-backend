@@ -293,16 +293,20 @@ func (m *ML) cohortRuns(ctx context.Context, count int) (domain.RunList, error) 
 		r.DriftPSIMax = nil
 		r.DriftTop = nil
 		r.Error = nil
-		r.FailureReasonCode = nil
+		if r.FailureReasonCode != nil && *r.FailureReasonCode != "process_interrupted" && *r.FailureReasonCode != "access_revoked" {
+			r.FailureReasonCode = nil
+		}
 		r.Provenance = nil
-		if r.Status == "running" {
+		if r.Status == "running" || r.Status == "queued" {
 			out.Running = true
 		}
 		if r.Status == "error" {
 			safe := "Расчёт завершился ошибкой. Повторите попытку или обратитесь к администратору."
 			code := "run_failed"
 			r.Error = &safe
-			r.FailureReasonCode = &code
+			if r.FailureReasonCode == nil {
+				r.FailureReasonCode = &code
+			}
 		}
 		if r.SnapshotID != nil {
 			snapshot, e := m.CohortWells(ctx, &r.ID)

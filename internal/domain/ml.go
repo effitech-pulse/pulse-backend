@@ -129,24 +129,34 @@ type RiskList struct {
 	Wells          []WellRisk `json:"wells"`
 }
 
+// RunAdmission подтверждает сохранённую попытку перед запуском вычисления.
+type RunAdmission struct {
+	Started bool   `json:"started"`
+	RunID   int64  `json:"run_id"`
+	State   string `json:"state"`
+}
+
 type MLRun struct {
-	Profile           *string     `json:"profile"`
-	CohortVersion     *string     `json:"cohort_version"`
-	SnapshotID        *string     `json:"snapshot_id"`
-	Provenance        *Provenance `json:"provenance"`
-	FailureReasonCode *string     `json:"failure_reason_code"`
-	ProvenanceStatus  *string     `json:"provenance_status"`
-	ID                int64       `json:"id"`
-	StartedAt         string      `json:"started_at"`
-	FinishedAt        *string     `json:"finished_at"`
-	Status            string      `json:"status"`
-	Trigger           string      `json:"trigger"`
-	WellsScored       *int64      `json:"wells_scored"`
-	AlertsCount       *int64      `json:"alerts_count"`
-	Error             *string     `json:"error"`
-	DriftVerdict      *string     `json:"drift_verdict"`
-	DriftPSIMax       *float64    `json:"drift_psi_max"`
-	DriftTop          *string     `json:"drift_top"`
+	State              string      `json:"state"`
+	EnqueuedAt         *string     `json:"enqueued_at"`
+	ExecutionStartedAt *string     `json:"execution_started_at"`
+	Profile            *string     `json:"profile"`
+	CohortVersion      *string     `json:"cohort_version"`
+	SnapshotID         *string     `json:"snapshot_id"`
+	Provenance         *Provenance `json:"provenance"`
+	FailureReasonCode  *string     `json:"failure_reason_code"`
+	ProvenanceStatus   *string     `json:"provenance_status"`
+	ID                 int64       `json:"id"`
+	StartedAt          string      `json:"started_at"`
+	FinishedAt         *string     `json:"finished_at"`
+	Status             string      `json:"status"`
+	Trigger            string      `json:"trigger"`
+	WellsScored        *int64      `json:"wells_scored"`
+	AlertsCount        *int64      `json:"alerts_count"`
+	Error              *string     `json:"error"`
+	DriftVerdict       *string     `json:"drift_verdict"`
+	DriftPSIMax        *float64    `json:"drift_psi_max"`
+	DriftTop           *string     `json:"drift_top"`
 }
 
 type RunList struct {

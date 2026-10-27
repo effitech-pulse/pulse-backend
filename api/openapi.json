@@ -2429,7 +2429,7 @@
           "ml"
         ],
         "summary": "Ml Refresh",
-        "description": "Запускает фоновый прогон модели по фонду. 409 — если прогон уже идёт.",
+        "description": "Сохраняет queued попытку и текущие полномочия до запуска фонового расчёта. 409 — если прогон уже идёт. Возобновления вычисления после перезапуска нет.",
         "operationId": "ml_refresh_api_v1_ml_wells_refresh_post",
         "parameters": [
           {
@@ -2456,8 +2456,26 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Ml Refresh Api V1 Ml Wells Refresh Post"
+                  "properties": {
+                    "started": {
+                      "type": "boolean"
+                    },
+                    "run_id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "queued"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "started",
+                    "run_id",
+                    "state"
+                  ]
                 }
               }
             }
@@ -3424,6 +3442,64 @@
         "x-authorization-scope": "FULL",
         "x-authorization-permissions": [
           "integrations.update"
+        ]
+      },
+      "delete": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Скрыть источник с сохранением истории",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_profile_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "expected_profile_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Удалён либо уже удалён с той же expected версией"
+          },
+          "403": {
+            "description": "Нужны integrations.update и integrations.status и FULL scope"
+          },
+          "404": {
+            "description": "Источник не существует"
+          },
+          "409": {
+            "description": "Версия изменилась либо активна lease/job hold"
+          },
+          "422": {
+            "description": "Нужна положительная версия"
+          }
+        },
+        "x-authorization-scope": "FULL",
+        "x-authorization-permissions": [
+          "integrations.update",
+          "integrations.status"
         ]
       }
     },
@@ -17329,16 +17405,15 @@
             ]
           },
           "failure_reason_code": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "run_failed"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "run_failed",
+              "process_interrupted",
+              "access_revoked",
+              null
             ]
           },
           "wells_scored": {
@@ -17402,6 +17477,29 @@
                 "type": "null"
               }
             ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "success",
+              "failed"
+            ]
+          },
+          "enqueued_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "execution_started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [

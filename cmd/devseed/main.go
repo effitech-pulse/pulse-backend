@@ -123,8 +123,10 @@ func run(args []string, w io.Writer) error {
 	schema := f.String("schema", "dev_stand", "dedicated target schema")
 	target := f.String("target-id", "", "own target UUID")
 	out := f.String("credentials-out", "", "private0600 file")
-	phase := f.String("phase", "scaffold", "scaffold, domain, verify")
+	phase := f.String("phase", "scaffold", "scaffold, domain, verify, live")
 	reader := f.String("reader-role", "", "existing dedicated read-only role")
+	liveWriter := f.String("live-writer-role", "", "existing dedicated upstream writer role")
+	liveRecipe := f.String("live-recipe-hash", "", "exact SHA256 live recipe")
 	if e := f.Parse(args); e != nil {
 		return e
 	}
@@ -139,7 +141,7 @@ func run(args []string, w io.Writer) error {
 	if e != nil || id == uuid.Nil || id.String() != *target || *schema != "dev_stand" {
 		return fmt.Errorf("exact dev_stand schema and canonical target-id UUID required")
 	}
-	if *phase != "scaffold" && *phase != "domain" && *phase != "verify" {
+	if *phase != "scaffold" && *phase != "domain" && *phase != "verify" && *phase != "live" {
 		return fmt.Errorf("invalid phase")
 	}
 	dsn := os.Getenv("DEV_DATABASE_URL")
@@ -164,6 +166,19 @@ func run(args []string, w io.Writer) error {
 	// Check connection before creating any secrets. DSN/password are never reported.
 	if e = pool.Ping(ctx); e != nil {
 		return fmt.Errorf("cannot connect to dev target")
+	}
+	if *phase == "live" {
+		if *reader == "" || *liveWriter == "" || *liveRecipe == "" {
+			return fmt.Errorf("live reader-role, live-writer-role and live-recipe-hash required")
+		}
+		if e = r.PublishDevLiveViews(ctx, *target, *reader, *liveWriter, *liveRecipe); e != nil {
+			return e
+		}
+		return json.NewEncoder(w).Encode(struct {
+			TargetID string `json:"target_id"`
+			State    string `json:"state"`
+			Recipe   string `json:"recipe_hash"`
+		}{*target, "live_prepared", *liveRecipe})
 	}
 	creds, e := credentials(*out, p)
 	if e != nil {

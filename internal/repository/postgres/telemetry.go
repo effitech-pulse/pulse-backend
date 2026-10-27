@@ -43,14 +43,14 @@ func scanSource(row pgx.Row) (domain.TelemetrySource, error) {
 	return s, nil
 }
 func (r *Repository) Source(ctx context.Context, id string) (domain.TelemetrySource, error) {
-	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where(sq.Eq{"id": id}))
+	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where("archived_at IS NULL").Where(sq.Eq{"id": id}))
 	if err != nil {
 		return domain.TelemetrySource{}, err
 	}
 	return scanSource(r.pool.QueryRow(ctx, q, args...))
 }
 func (r *Repository) Sources(ctx context.Context) ([]domain.TelemetrySource, error) {
-	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").OrderBy("id"))
+	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where("archived_at IS NULL").OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +117,15 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 		return out, err
 	}
 	old, lookupErr := scanSource(tx.QueryRow(ctx, q, args...))
+	if lookupErr == nil && in.Kind != domain.SourceCreate {
+		var archived bool
+		if err = tx.QueryRow(ctx, "SELECT archived_at IS NOT NULL FROM telemetry_source WHERE id=$1", in.Source.ID).Scan(&archived); err != nil {
+			return out, err
+		}
+		if archived {
+			return out, domain.NewError(domain.Missing, "Источник не найден")
+		}
+	}
 	if lookupErr != nil && !isMissing(lookupErr) {
 		return out, lookupErr
 	}
@@ -208,7 +217,7 @@ func (r *Repository) ClaimSource(ctx context.Context, id string, due bool) (*dom
 		return nil, domain.NewError(domain.Forbidden, "access_revoked")
 	}
 	var exists string
-	if e = tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 FOR UPDATE", id).Scan(&exists); e == pgx.ErrNoRows {
+	if e = tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 AND archived_at IS NULL FOR UPDATE", id).Scan(&exists); e == pgx.ErrNoRows {
 		return nil, nil
 	}
 	if e != nil {
@@ -244,7 +253,7 @@ func checkTelemetryWriter(ctx context.Context, tx pgx.Tx, w domain.TelemetryWrit
 		return nil
 	}
 	var locked string
-	if err := tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 FOR UPDATE", w.SourceID).Scan(&locked); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 AND archived_at IS NULL FOR UPDATE", w.SourceID).Scan(&locked); err != nil {
 		return err
 	}
 	var profile int

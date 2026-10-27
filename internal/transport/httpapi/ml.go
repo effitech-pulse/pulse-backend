@@ -48,16 +48,14 @@ func (s *Server) mlByUnitek(c *gin.Context) error {
 }
 
 func (s *Server) mlRefresh(c *gin.Context) error {
-	started, err := s.ML.StartRun(c.Request.Context(), "manual")
+	admission, err := s.ML.SubmitRun(c.Request.Context(), "manual")
 	if err != nil {
 		return err
 	}
-	if !started {
+	if !admission.Started {
 		return &domain.Error{Kind: domain.Duplicate, Message: "Прогон уже выполняется", Plain: true}
 	}
-	return writeJSON(c, 200, struct {
-		Started bool `json:"started"`
-	}{true})
+	return writeJSON(c, 200, admission)
 }
 
 func (s *Server) mlRuns(c *gin.Context) error {

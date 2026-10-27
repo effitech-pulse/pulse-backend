@@ -179,7 +179,7 @@ func (r *Repository) CohortAlerts(ctx context.Context, run int64) ([]domain.Coho
 
 // CohortRuns читает попытки той же когорты даже до появления immutable snapshot.
 func (r *Repository) CohortRuns(ctx context.Context, version string, count int) ([]domain.MLRun, error) {
-	q := sqlBuilder.Select("r.id,r.started_at,r.finished_at,r.status,r.trigger,r.profile,r.cohort_version,s.snapshot_id,s.provenance_status").From("ml_run r").LeftJoin("ml_run_snapshot s ON s.run_id=r.id AND s.cohort_version=r.cohort_version").Where(sq.Eq{"r.profile": "cohort", "r.cohort_version": version}).OrderBy("r.id DESC").Limit(uint64(count))
+	q := sqlBuilder.Select("r.id,r.started_at,r.finished_at,r.status,r.trigger,r.profile,r.cohort_version,s.snapshot_id,s.provenance_status,r.enqueued_at,r.execution_started_at,r.failure_reason_code," + runStateSQL).From("ml_run r").LeftJoin("ml_run_snapshot s ON s.run_id=r.id AND s.cohort_version=r.cohort_version").Where(sq.Eq{"r.profile": "cohort", "r.cohort_version": version}).OrderBy("r.id DESC").Limit(uint64(count))
 	return list[domain.MLRun](ctx, r.pool, q)
 }
 

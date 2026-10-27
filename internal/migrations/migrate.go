@@ -76,8 +76,17 @@ var employeeWorkplacesSchema string
 //go:embed dev_seed.sql
 var devSeedSchema string
 
+//go:embed source_removal.sql
+var sourceRemovalSchema string
+
+//go:embed run_admission.sql
+var runAdmissionSchema string
+
+//go:embed dev_live.sql
+var devLiveSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 22
+const CurrentVersion = 25
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -231,6 +240,33 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 			return err
 		}
 	}
+	var hasRemoval bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=23)").Scan(&hasRemoval); err != nil {
+		return err
+	}
+	if !hasRemoval {
+		if _, err = tx.Exec(ctx, sourceRemovalSchema); err != nil {
+			return err
+		}
+	}
+	var hasAdmission bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=24)").Scan(&hasAdmission); err != nil {
+		return err
+	}
+	if !hasAdmission {
+		if _, err = tx.Exec(ctx, runAdmissionSchema); err != nil {
+			return err
+		}
+	}
+	var hasLive bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=25)").Scan(&hasLive); err != nil {
+		return err
+	}
+	if !hasLive {
+		if _, err = tx.Exec(ctx, devLiveSchema); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
 }
 
@@ -257,7 +293,7 @@ func validateLineage(ctx context.Context, tx pgx.Tx) error {
 		{17, "auth_user", "profile_revision"}, {18, "equipment_passport_preview", "id"},
 		{19, "notification_fact", "id"}, {20, "work_record", "id"}, {20, "work_receipt", "id"},
 		{20, "equipment_passport_preview", "work_generation"}, {21, "auth_user", "workplace_ngdu_id"},
-		{21, "auth_user", "workplace_department_id"}, {22, "dev_seed_manifest", "target_id"}, {22, "dev_seed_operation", "request_id"},
+		{21, "auth_user", "workplace_department_id"}, {22, "dev_seed_manifest", "target_id"}, {22, "dev_seed_operation", "request_id"}, {23, "telemetry_source", "archived_at"}, {24, "ml_run", "execution_started_at"},
 	}
 	for _, c := range checks {
 		var marked, valid bool
@@ -267,6 +303,13 @@ func validateLineage(ctx context.Context, tx pgx.Tx) error {
 		if marked && !valid {
 			return fmt.Errorf("incompatible schema lineage at %d: missing %s.%s; use a fresh dev database or compatible restore", c.version, c.table, c.column)
 		}
+	}
+	var markedLive, validLive bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=25),current_schema()<>'dev_stand' OR (to_regclass('dev_ingress.live_state') IS NOT NULL AND to_regclass('dev_ingress.live_measurement') IS NOT NULL)`).Scan(&markedLive, &validLive); err != nil {
+		return err
+	}
+	if markedLive && !validLive {
+		return fmt.Errorf("incompatible schema25 live ingress lineage")
 	}
 	return nil
 }

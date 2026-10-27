@@ -168,7 +168,7 @@ func (f notificationReadFrame) predicate() sq.Sqlizer {
 		branches = append(branches, sq.And{sq.Eq{"f.kind": "alert.created.v1"}, sq.Expr("EXISTS (?)", q)})
 	}
 	if slices.Contains(f.families, domain.NotificationFamilyCollection) {
-		branches = append(branches, sq.And{sq.Eq{"f.kind": "collection.failed.v1"}, sq.Expr(`EXISTS(SELECT 1 FROM telemetry_collection_log l JOIN telemetry_source s ON s.id=l.source_id WHERE (l.id,l.source_id)=(f.collection_log_id,f.source_id) AND l.outcome='failed' AND l.attempt_generation IS NOT NULL)`)})
+		branches = append(branches, sq.And{sq.Eq{"f.kind": "collection.failed.v1"}, sq.Expr(`EXISTS(SELECT 1 FROM telemetry_collection_log l JOIN telemetry_source s ON s.id=l.source_id WHERE (l.id,l.source_id)=(f.collection_log_id,f.source_id) AND s.archived_at IS NULL AND l.outcome='failed' AND l.attempt_generation IS NOT NULL)`)})
 	}
 	return branches
 }

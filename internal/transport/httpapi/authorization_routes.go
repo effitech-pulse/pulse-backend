@@ -137,6 +137,7 @@ var authorizationPolicies = []RoutePolicy{
 	{Method: "POST", Path: "/integrations", All: []domain.Permission{"integrations.create"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},
 	{Method: "POST", Path: "/integrations/check", All: []domain.Permission{"integrations.check"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},
 	{Method: "GET", Path: "/integrations/logs", All: []domain.Permission{"integrations.logs.read"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
+	{Method: "DELETE", Path: "/integrations/:source_id", All: []domain.Permission{"integrations.update", "integrations.status"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},
 	{Method: "PUT", Path: "/integrations/:source_id", All: []domain.Permission{"integrations.update"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},
 	{Method: "PATCH", Path: "/integrations/:source_id/status", All: []domain.Permission{"integrations.status"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},
 	{Method: "POST", Path: "/integrations/:source_id/collect", All: []domain.Permission{"integrations.collect"}, Any: [][]domain.Permission{}, ScopeRule: "FULL", Public: false},

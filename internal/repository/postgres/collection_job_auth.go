@@ -120,7 +120,7 @@ func collectionSource(ctx context.Context, tx pgx.Tx, id string) (domain.Telemet
 	var s domain.TelemetrySource
 	var raw []byte
 	var until time.Time
-	e := tx.QueryRow(ctx, `SELECT config,encrypted_secret,GREATEST(lease_until,'1970-01-01'::timestamptz) FROM telemetry_source WHERE id=$1 FOR UPDATE`, id).Scan(&raw, &s.EncryptedSecret, &until)
+	e := tx.QueryRow(ctx, `SELECT config,encrypted_secret,GREATEST(lease_until,'1970-01-01'::timestamptz) FROM telemetry_source WHERE id=$1 AND archived_at IS NULL FOR UPDATE`, id).Scan(&raw, &s.EncryptedSecret, &until)
 	if e != nil {
 		return s, until, e
 	}

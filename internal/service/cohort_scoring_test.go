@@ -132,7 +132,10 @@ func TestCohortInsufficientAndUnsupportedRemainNullable(t *testing.T) {
 	}
 }
 
-type cohortProjectionStore struct{ snapshot domain.CohortSnapshot }
+type cohortProjectionStore struct {
+	snapshot domain.CohortSnapshot
+	runs     []domain.MLRun
+}
 
 func (s *cohortProjectionStore) CohortSnapshot(context.Context, string, *int64) (domain.CohortSnapshot, error) {
 	return s.snapshot, nil
@@ -141,7 +144,7 @@ func (s *cohortProjectionStore) CohortAlerts(context.Context, int64) ([]domain.C
 	return nil, nil
 }
 func (s *cohortProjectionStore) CohortRuns(context.Context, string, int) ([]domain.MLRun, error) {
-	return nil, nil
+	return s.runs, nil
 }
 func TestCohortRestrictedProjectionClearsExecution(t *testing.T) {
 	fixture := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
@@ -190,5 +193,40 @@ func TestCohortRestrictedProjectionClearsExecution(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestRunScopedHistoryKeepsQueuedAndSafeFailures(t *testing.T) {
+	fixture := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
+	snapshot := domain.CohortSnapshot{Execution: &domain.CohortExecutionIdentity{SourceKind: "cohort_snapshot"}}
+	for i := int64(1); i <= 100; i++ {
+		w := domain.Well{ID: i, FundType: "presentation", NGDU: i}
+		fixture.wells = append(fixture.wells, w)
+		snapshot.Outcomes = append(snapshot.Outcomes, domain.CohortOutcome{AppWellID: i, Metadata: w, Status: "inactive"})
+	}
+	snapshot.Outcomes[0].Status = "scored"
+	snapshot.Outcomes[0].Result = &domain.UploadResult{Verdict: "norm"}
+	scope, e := NewFundScope(internalFixtureContext(), fixture, "v1")
+	if e != nil {
+		t.Fatal(e)
+	}
+	store := &cohortProjectionStore{snapshot: snapshot, runs: []domain.MLRun{{ID: 1, Status: "done", State: "success", SnapshotID: ptr("saved"), WellsScored: ptr(int64(100)), AlertsCount: ptr(int64(99))}, {ID: 2, Status: "error", State: "failed", FailureReasonCode: ptr("process_interrupted"), Error: ptr("CANARY")}, {ID: 3, Status: "queued", State: "queued"}}}
+	a := domain.AuthorizationSnapshot{Active: true, Permissions: domain.BuiltinAccessPermissions("viewer"), LegacyScope: domain.AccessScope{Funds: []string{"presentation"}, NGDUs: ptr([]int64{1})}}
+	ctx := domain.WithRBACMode(domain.WithPrincipal(context.Background(), domain.Principal{Authenticated: true, Authorization: &a}), domain.RBACEnforce)
+	m := &ML{scope: scope, snapshots: store}
+	out, e := m.Runs(ctx, 20)
+	if e != nil || len(out.Runs) != 3 || !out.Running {
+		t.Fatal(out, e)
+	}
+	saved := out.Runs[0]
+	if saved.WellsScored == nil || *saved.WellsScored != 1 || saved.AlertsCount == nil || *saved.AlertsCount != 0 {
+		t.Fatal("global count leak", saved)
+	}
+	failure := out.Runs[1]
+	if failure.Error == nil || *failure.Error == "CANARY" || failure.WellsScored != nil || failure.FailureReasonCode == nil || *failure.FailureReasonCode != "process_interrupted" {
+		t.Fatal(failure)
+	}
+	if store.runs[0].WellsScored == nil || *store.runs[0].WellsScored != 100 {
+		t.Fatal("stored row mutated")
 	}
 }

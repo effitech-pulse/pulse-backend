@@ -42,20 +42,36 @@ func NewML(runs RunStore, catalog Store, client MLClient, options RunOptions) *M
 }
 
 func (m *ML) StartRun(ctx context.Context, trigger string) (bool, error) {
+	admission, err := m.SubmitRun(ctx, trigger)
+	return admission.Started, err
+}
+
+// SubmitRun сохраняет queued и authority до ответа вызывающему коду.
+func (m *ML) SubmitRun(ctx context.Context, trigger string) (domain.RunAdmission, error) {
 	if err := requireFullApplicationScope(ctx, "runs.start"); err != nil {
-		return false, err
+		return domain.RunAdmission{}, err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closing {
-		return false, domain.NewError(domain.Unavailable, "API останавливается")
+		return domain.RunAdmission{}, domain.NewError(domain.Unavailable, "API останавливается")
 	}
 	if (m.options.Profile != "research" && m.options.Profile != "cohort") || (m.scope != nil) != (m.options.Profile == "cohort") || (m.options.Profile == "cohort" && m.options.CohortVersion == "") {
-		return false, domain.NewError(domain.Unavailable, "Профиль и версия расчёта не настроены")
+		return domain.RunAdmission{}, domain.NewError(domain.Unavailable, "Профиль и версия расчёта не настроены")
 	}
 	lease, acquired, err := m.runs.Reserve(ctx)
 	if err != nil || !acquired {
-		return acquired, err
+		return domain.RunAdmission{}, err
+	}
+	admissionLease, ok := lease.(RunAdmissionLease)
+	if !ok {
+		lease.Close()
+		return domain.RunAdmission{}, domain.NewError(domain.Unavailable, "Хранилище admission не подключено")
+	}
+	id, err := admissionLease.Enqueue(ctx, trigger, m.options.Profile, m.options.CohortVersion)
+	if err != nil {
+		lease.Close()
+		return domain.RunAdmission{}, err
 	}
 	m.jobs.Add(1)
 	seed := observability.BackgroundSeed(ctx)
@@ -65,11 +81,11 @@ func (m *ML) StartRun(ctx context.Context, trigger string) (bool, error) {
 	if domain.RBACEnforced(ctx) {
 		seed = domain.WithRBACMode(seed, domain.RBACEnforce)
 	}
-	go m.execute(seed, lease, trigger)
-	return true, nil
+	go m.execute(seed, admissionLease, id)
+	return domain.RunAdmission{Started: true, RunID: id, State: "queued"}, nil
 }
 
-func (m *ML) execute(seed context.Context, lease RunLease, trigger string) {
+func (m *ML) execute(seed context.Context, lease RunAdmissionLease, id int64) {
 	defer m.jobs.Done()
 	defer lease.Close()
 	operationStart := time.Now()
@@ -78,14 +94,13 @@ func (m *ML) execute(seed context.Context, lease RunLease, trigger string) {
 	defer func() { observability.Complete(operation, span, "operation completed", operationStart, err) }()
 	ctx, cancel := context.WithTimeout(operation, m.options.Timeout+30*time.Second)
 	defer cancel()
-	var id int64
-	if m.options.Profile == "cohort" {
-		id, err = lease.BeginCohort(ctx, trigger, m.options.CohortVersion)
-	} else {
-		id, err = lease.Begin(ctx, trigger)
-	}
+	err = lease.StartQueued(ctx, id)
 	if err != nil {
-		slog.ErrorContext(ctx, "run creation failed", "error_code", "operation_failed")
+		finish, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer stop()
+		if e := lease.Fail(finish, id, err.Error()); e != nil {
+			slog.ErrorContext(ctx, "record admission failure", "error_code", "operation_failed")
+		}
 		return
 	}
 	if m.scope != nil {
@@ -131,6 +146,11 @@ func (m *ML) Wait() {
 }
 
 func (m *ML) Schedule(ctx context.Context) {
+	if store, ok := m.runs.(interface{ ReconcileRuns(context.Context) error }); ok {
+		if err := store.ReconcileRuns(ctx); err != nil {
+			slog.ErrorContext(ctx, "reconcile interrupted runs", "error_code", "operation_failed")
+		}
+	}
 	ctx = domain.WithSchedulerPrincipal(ctx, domain.ExecutionSystemML, domain.AccessScope{Funds: []string{"operational", "presentation"}})
 	if !m.options.AutoRun {
 		return

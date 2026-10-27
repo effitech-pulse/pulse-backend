@@ -43,3 +43,14 @@ func TestCredentialsSymlinkAndPermissions(t *testing.T) {
 		t.Fatal(s.Mode())
 	}
 }
+
+func TestLiveRequiresExplicitTargetAndNeverCreatesCredentials(t *testing.T) {
+	t.Setenv("DEV_DATABASE_URL", "")
+	var w bytes.Buffer
+	if e := run([]string{"--apply", "--phase", "live", "--target-id", "265a3ee6-f68d-41b8-92f7-beac12dba324", "--live-writer-role", "writer", "--live-recipe-hash", "bad"}, &w); e == nil {
+		t.Fatal("live without dedicated DSN accepted")
+	}
+	if w.Len() != 0 {
+		t.Fatal("unverified publication receipt")
+	}
+}

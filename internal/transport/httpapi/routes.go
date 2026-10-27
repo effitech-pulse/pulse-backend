@@ -141,6 +141,7 @@ func (s *Server) routes() *gin.Engine {
 	api.POST("/integrations", s.wrap(s.integrationSave))
 	api.POST("/integrations/check", s.wrap(s.integrationCheck))
 	api.GET("/integrations/logs", s.wrap(s.integrationLogs))
+	api.DELETE("/integrations/:source_id", s.wrap(s.integrationRemove))
 	api.PUT("/integrations/:source_id", s.wrap(s.integrationSave))
 	api.PATCH("/integrations/:source_id/status", s.wrap(s.integrationStatus))
 	api.POST("/integrations/:source_id/collect", s.wrap(s.integrationCollect))

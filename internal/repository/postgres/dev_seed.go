@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/migrations"
 )
 
 // ApplyDevScaffold фиксирует scaffold и поток COPY одной транзакцией в отдельной схеме.
@@ -35,8 +36,8 @@ func (r *Repository) ApplyDevScaffold(ctx context.Context, p domain.DevSeedPlan,
 	if err = tx.QueryRow(ctx, "SELECT current_schema()").Scan(&schema); err != nil || schema != "dev_stand" {
 		return out, fmt.Errorf("dev seed requires exact dedicated schema dev_stand")
 	}
-	if err = tx.QueryRow(ctx, "SELECT max(version) FROM backend_schema_migration").Scan(&version); err != nil || version != 22 {
-		return out, fmt.Errorf("explicit canonical schema22 migration required")
+	if err = tx.QueryRow(ctx, "SELECT max(version) FROM backend_schema_migration").Scan(&version); err != nil || version < 22 || version > migrations.CurrentVersion {
+		return out, fmt.Errorf("explicit compatible dev schema migration required")
 	}
 	var fingerprint, target, state, phase, credentialHash string
 	var counts []byte
@@ -237,7 +238,7 @@ func devPristine(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	var pristine bool
-	if e = tx.QueryRow(ctx, `SELECT (SELECT count(*)=1 AND bool_and(budget_key='global' AND retained_bytes=0 AND retained_count=0) FROM file_input_budget) AND (SELECT count(*)=1 AND bool_and(key='execution' AND job_id IS NULL AND fence IS NULL AND lease_until IS NULL) FROM file_job_runtime) AND (SELECT count(*)=1 AND bool_and(revision=1 AND activated_at IS NULL) FROM auth_rbac_state) AND (SELECT count(*)=1 AND bool_and(activated_at IS NULL) FROM notification_activation) AND (SELECT count(*)=1 AND bool_and(mode='off' AND generation=0 AND activation_id IS NULL) FROM work_record_activation) AND (SELECT count(*)=3 AND bool_and(revision=1 AND description='' AND name=CASE builtin_key WHEN 'admin' THEN 'Администратор' WHEN 'technologist' THEN 'Технолог' WHEN 'viewer' THEN 'Наблюдатель' ELSE '' END) FROM auth_role) AND (SELECT count(*)=22 AND min(version)=1 AND max(version)=22 FROM backend_schema_migration) AND (SELECT count(*)=1 AND bool_and(version_num='0012_ml_run_drift') FROM alembic_version)`).Scan(&pristine); e != nil || !pristine {
+	if e = tx.QueryRow(ctx, `SELECT (SELECT count(*)=1 AND bool_and(budget_key='global' AND retained_bytes=0 AND retained_count=0) FROM file_input_budget) AND (SELECT count(*)=1 AND bool_and(key='execution' AND job_id IS NULL AND fence IS NULL AND lease_until IS NULL) FROM file_job_runtime) AND (SELECT count(*)=1 AND bool_and(revision=1 AND activated_at IS NULL) FROM auth_rbac_state) AND (SELECT count(*)=1 AND bool_and(activated_at IS NULL) FROM notification_activation) AND (SELECT count(*)=1 AND bool_and(mode='off' AND generation=0 AND activation_id IS NULL) FROM work_record_activation) AND (SELECT count(*)=3 AND bool_and(revision=1 AND description='' AND name=CASE builtin_key WHEN 'admin' THEN 'Администратор' WHEN 'technologist' THEN 'Технолог' WHEN 'viewer' THEN 'Наблюдатель' ELSE '' END) FROM auth_role) AND (SELECT count(*)=$1 AND min(version)=1 AND max(version)=$1 FROM backend_schema_migration) AND (SELECT count(*)=1 AND bool_and(version_num='0012_ml_run_drift') FROM alembic_version)`, migrations.CurrentVersion).Scan(&pristine); e != nil || !pristine {
 		return fmt.Errorf("changed migration singleton baseline: %w", e)
 	}
 	for _, key := range []string{"admin", "technologist", "viewer"} {

@@ -32,7 +32,7 @@ func TestDevSeedRealDomainAndReadyNoOp(t *testing.T) {
 	if _, e = admin.Exec(ctx, `CREATE SCHEMA dev_stand`); e != nil {
 		t.Fatal(e)
 	}
-	defer admin.Exec(ctx, `DROP SCHEMA IF EXISTS dev_dataset CASCADE;DROP SCHEMA dev_stand CASCADE`)
+	defer admin.Exec(ctx, `DROP SCHEMA IF EXISTS dev_dataset CASCADE;DROP SCHEMA IF EXISTS dev_ingress CASCADE;DROP SCHEMA dev_stand CASCADE`)
 	cfg, e := pgxpool.ParseConfig(dsn)
 	if e != nil {
 		t.Fatal(e)

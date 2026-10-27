@@ -203,3 +203,24 @@ worker/session authority. Preview/apply сохраняет прежний revisi
 они исключены из сравнения identity. Новая пара проверяется по фонду при назначении,
 unchanged историческая пара не требует наличия текущей скважины. Schema20 применяется
 явно; readiness новой версии не обслуживает schema19. Подробнее: [RBAC](rbac.md#место-работы-по-нгдуцднг--schema21).
+
+## Наблюдаемая очередь ручного расчёта · schema24
+
+Обычный manual refresh под тем же физическим PG advisory lock сохраняет
+`queued` и actor authorization до HTTP200. Ответ содержит `started:true`,
+`run_id`, `state:queued`; параллельный старт возвращает409. Перед вычислением
+хранилище повторно проверяет действующие полномочия и отмечает actual
+`execution_started_at`. Snapshot/alerts/legacy `done` публикуются атомарно.
+
+История сохраняет legacy status и аддитивно отдаёт state
+queued/running/success/failed, enqueued_at, execution_started_at. У старых строк
+времена backfill из started_at в UTC. Null actual start означает, что вычисление
+не началось; длительность по started_at такой попытке не приписывается.
+Сбой до/после старта оставляет безопасный failure_reason_code, без SQL/секретов.
+Cohort counts вычисляются по текущим доступным outcomes, а не глобальным totals.
+
+Startup reconciliation запускается даже при ML autorun OFF: только после
+получения общего run lock завершает orphan queued/running как
+`process_interrupted`. Rows, принадлежащие durable cohort jobs, исключены.
+Живой владелец lock защищён от второго API-процесса. Durable resume здесь нет;
+повтор создаёт новую попытку. Q1/C1/C2 и scheduler по умолчанию остаются выключены.

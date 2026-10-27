@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -38,6 +39,10 @@ func (s *Server) integrationCheck(c *gin.Context) error {
 	}
 	records, err := s.Integrations.Check(c.Request.Context(), in)
 	if err != nil {
+		var de *domain.Error
+		if errors.As(err, &de) && de.Kind == domain.Missing {
+			return err
+		}
 		return domain.NewError(domain.Unavailable, "Проверка не пройдена. Проверьте адрес, доступ, таблицу и INTEGRATION_ALLOWED_HOSTS.")
 	}
 	message := "Подключение проверено"
@@ -184,4 +189,18 @@ func (s *Server) appTelemetryImport(c *gin.Context) error {
 	}
 	v, err := s.Integrations.Import(c.Request.Context(), points)
 	return respond(c, 200, v, err)
+}
+
+func (s *Server) integrationRemove(c *gin.Context) error {
+	var in struct {
+		Expected int `json:"expected_profile_version"`
+	}
+	if err := readJSON(c, &in); err != nil {
+		return err
+	}
+	if err := s.Integrations.Remove(c.Request.Context(), c.Param("source_id"), in.Expected); err != nil {
+		return err
+	}
+	c.Status(204)
+	return nil
 }
