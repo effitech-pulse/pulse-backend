@@ -301,3 +301,15 @@ Pulse, связи, телеметрию, инциденты, проверки и
 security audit сохраняются. Обычный notification feed/count скрывает факты
 архивного источника; старый notification target возвращает404. Остальные факты
 и персональные отметки прочтения остаются. Это не очистка истории.
+
+
+### Проверка связи в последнем окне ML
+
+UploadResult сохраняет optional `last_window_data_ok` как JSON true/false/null
+и `last_window_rule_findings`. Поле переносится из ML без вывода из channel count,
+verdict или findings. Оно описывает существующий Stage0-признак raw потери связи
+в последнем окне расчёта до ffill; изоляция/ЧРЭП могут дать findings при true.
+Это не общая полнота каналов, связь сейчас или качество модели. Numeric risk,
+verdict и accumulated tier не гасятся при false. Старый ML response/snapshot
+остаётся unknown. Existing immutable JSON snapshot хранит поля без SQL migration;
+scoped reads возвращают только доступные outcomes. История не переписывается.

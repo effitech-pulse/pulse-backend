@@ -163,7 +163,7 @@ func TestCohortScopedSnapshotAndReviewsDoNotExposeHiddenMembers(t *testing.T) {
 		o := domain.CohortOutcome{AppWellID: w.ID, Metadata: w, Status: "insufficient", ReasonCode: "no_data"}
 		if i == 99 {
 			o.Status = "scored"
-			o.Result = &domain.UploadResult{Verdict: "watch", LatestRisk: .9}
+			o.Result = &domain.UploadResult{Verdict: "watch", LatestRisk: .9, LastWindowDataOk: ptr(false), LastWindowRuleFindings: []string{"private-hidden-quality"}}
 		}
 		snapshot.Outcomes = append(snapshot.Outcomes, o)
 	}
@@ -206,6 +206,17 @@ func TestCohortScopedSnapshotAndReviewsDoNotExposeHiddenMembers(t *testing.T) {
 		if out.Count != v.visible || out.Coverage.MemberCount != v.visible || out.Coverage.VisibleCount != v.visible {
 			t.Fatal(out.Coverage)
 		}
+		if v.cookie != viewer {
+			qualityFound := false
+			for _, o := range out.Outcomes {
+				if o.AppWellID == hidden.ID {
+					qualityFound = o.Result != nil && o.Result.LastWindowDataOk != nil && !*o.Result.LastWindowDataOk && len(o.Result.LastWindowRuleFindings) == 1
+				}
+			}
+			if !qualityFound {
+				t.Fatal("visible quality lost", out)
+			}
+		}
 		summaryResponse := authRequest(t, h, "GET", "/api/v1/ml/runs", "", v.cookie, 200)
 		var summaries domain.RunList
 		if err = json.Unmarshal(summaryResponse.Body.Bytes(), &summaries); err != nil || len(summaries.Runs) != 1 {
@@ -218,7 +229,7 @@ func TestCohortScopedSnapshotAndReviewsDoNotExposeHiddenMembers(t *testing.T) {
 		if summaries.Runs[0].WellsScored == nil || *summaries.Runs[0].WellsScored != expectedScored || summaries.Runs[0].AlertsCount == nil || *summaries.Runs[0].AlertsCount != expectedScored {
 			t.Fatal("hidden completed counts leaked", summaries)
 		}
-		if v.cookie == viewer && strings.Contains(w.Body.String(), "private-hidden-well") {
+		if v.cookie == viewer && (strings.Contains(w.Body.String(), "private-hidden-well") || strings.Contains(w.Body.String(), "private-hidden-quality")) {
 			t.Fatal("hidden metadata leaked")
 		}
 	}

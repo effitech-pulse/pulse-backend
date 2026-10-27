@@ -106,7 +106,9 @@ func uploadFromProto(message *pb.UploadResponse) domain.UploadResult {
 		})
 	}
 	return domain.UploadResult{
-		Provenance: provenanceFromProto(message.Provenance), DecisionRule: ruleFromProto(message.DecisionRule),
+		LastWindowDataOk:       message.LastWindowDataOk,
+		LastWindowRuleFindings: append([]string{}, message.LastWindowRuleFindings...),
+		Provenance:             provenanceFromProto(message.Provenance), DecisionRule: ruleFromProto(message.DecisionRule),
 		ModelName:           message.ModelName,
 		ModelVersion:        message.ModelVersion,
 		ModelSavedAt:        message.ModelSavedAt,

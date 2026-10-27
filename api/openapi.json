@@ -15765,6 +15765,19 @@
                 "type": "null"
               }
             ]
+          },
+          "last_window_data_ok": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Existing Stage0 connection-loss check for the latest result window before ffill. Absent/null means unknown; does not change risk/verdict or prove channel completeness/current connectivity/model quality."
+          },
+          "last_window_rule_findings": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Existing Stage0 findings; insulation/VFD findings may coexist with last_window_data_ok=true. Empty findings do not imply bool presence."
           }
         }
       },
