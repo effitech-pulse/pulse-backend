@@ -123,7 +123,7 @@ func run(args []string, w io.Writer) error {
 	schema := f.String("schema", "dev_stand", "dedicated target schema")
 	target := f.String("target-id", "", "own target UUID")
 	out := f.String("credentials-out", "", "private0600 file")
-	phase := f.String("phase", "scaffold", "scaffold, domain, verify, live")
+	phase := f.String("phase", "scaffold", "scaffold, domain, verify, live, reference-names")
 	reader := f.String("reader-role", "", "existing dedicated read-only role")
 	liveWriter := f.String("live-writer-role", "", "existing dedicated upstream writer role")
 	liveRecipe := f.String("live-recipe-hash", "", "exact SHA256 live recipe")
@@ -141,7 +141,7 @@ func run(args []string, w io.Writer) error {
 	if e != nil || id == uuid.Nil || id.String() != *target || *schema != "dev_stand" {
 		return fmt.Errorf("exact dev_stand schema and canonical target-id UUID required")
 	}
-	if *phase != "scaffold" && *phase != "domain" && *phase != "verify" && *phase != "live" {
+	if *phase != "scaffold" && *phase != "domain" && *phase != "verify" && *phase != "live" && *phase != "reference-names" {
 		return fmt.Errorf("invalid phase")
 	}
 	dsn := os.Getenv("DEV_DATABASE_URL")
@@ -179,6 +179,13 @@ func run(args []string, w io.Writer) error {
 			State    string `json:"state"`
 			Recipe   string `json:"recipe_hash"`
 		}{*target, "live_prepared", *liveRecipe})
+	}
+	if *phase == "reference-names" {
+		result, e := referenceNamesPhase(ctx, r, p, *target, *out)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(w).Encode(result)
 	}
 	creds, e := credentials(*out, p)
 	if e != nil {

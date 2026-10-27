@@ -214,3 +214,6 @@ real-file enable запрещён startup validation. Synthetic proof не яв�
 выполняется отдельно оператором. Рабочий PREP автоматически не переключается.
 
 Живой synthetic upstream и отдельные права producer/reader: [контракт и явная подготовка](docs/dev-live-ingress.md). ML refresh сохраняет queued попытку до ответа; подробности — [архитектура](docs/architecture.md#наблюдаемая-очередь-ручного-расчёта--schema24).
+
+Узкая локальная maintenance-фаза удаления «ДЕМО» из восьми названий справочников,
+без изменения публичного cohort API: [reference-names](docs/dev-reference-names.md).
