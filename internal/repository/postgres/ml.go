@@ -146,7 +146,7 @@ func (l *lease) insertRun(ctx context.Context, trigger, profile string, version 
 		status = "queued"
 		started = nil
 	}
-	insert := sqlBuilder.Insert("ml_run").Columns("status", "trigger", "started_at", "profile", "cohort_version", "execution_actor", "actor_authorization", "enqueued_at", "execution_started_at").Values(status, trigger, sq.Expr("now() AT TIME ZONE 'UTC'"), profile, version, kind, snapshot, sq.Expr("clock_timestamp()"), started).Suffix("RETURNING id")
+	insert := sqlBuilder.Insert("ml_run").Columns("status", "trigger", "started_at", "profile", "cohort_version", "execution_actor", "actor_authorization", "enqueued_at", "execution_started_at").Values(status, trigger, sq.Expr("now()"), profile, version, kind, snapshot, sq.Expr("clock_timestamp()"), started).Suffix("RETURNING id")
 	query, args, err := build(insert)
 	if err != nil {
 		return 0, err
@@ -278,7 +278,7 @@ func (l *lease) Fail(ctx context.Context, id int64, message string) error {
 }
 
 func (r *Repository) MLRuns(ctx context.Context, count int) ([]domain.MLRun, error) {
-	query := sqlBuilder.Select("id,started_at,finished_at,status,trigger,profile,cohort_version,wells_scored,alerts_count,error,drift_verdict,drift_psi_max,drift_top,enqueued_at,execution_started_at,failure_reason_code," + runStateSQL).
+	query := sqlBuilder.Select("id,started_at AT TIME ZONE current_setting('TimeZone') AS started_at,finished_at AT TIME ZONE current_setting('TimeZone') AS finished_at,status,trigger,profile,cohort_version,wells_scored,alerts_count,error,drift_verdict,drift_psi_max,drift_top,enqueued_at,execution_started_at,failure_reason_code," + runStateSQL).
 		From("ml_run").OrderBy("id DESC").Limit(uint64(count))
 	rows, err := list[domain.MLRun](ctx, r.pool, query)
 	for i := range rows {

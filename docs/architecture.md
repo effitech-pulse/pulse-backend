@@ -214,7 +214,11 @@ unchanged историческая пара не требует наличия �
 
 История сохраняет legacy status и аддитивно отдаёт state
 queued/running/success/failed, enqueued_at, execution_started_at. У старых строк
-времена backfill из started_at в UTC. Null actual start означает, что вычисление
+времена backfill из legacy started_at в timezone исходного writer (timezone
+сессии миграции, по умолчанию Europe/Moscow). Сами legacy колонки продолжают
+хранить локальное время сессии; HTTP run DTO преобразует обе legacy даты в
+физический timestamptz с явным offset, чтобы длительность не зависела от timezone
+браузера. Миграцию запускают с тем же TZ, что и прежний API writer. Null actual start означает, что вычисление
 не началось; длительность по started_at такой попытке не приписывается.
 Сбой до/после старта оставляет безопасный failure_reason_code, без SQL/секретов.
 Cohort counts вычисляются по текущим доступным outcomes, а не глобальным totals.

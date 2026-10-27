@@ -22,7 +22,7 @@ func safeRunFailure(message string) string {
 	return "run_failed"
 }
 func interruptRunsTx(ctx context.Context, tx pgx.Tx) error {
-	_, e := execute(ctx, tx, sqlBuilder.Update("ml_run").Set("status", "error").Set("finished_at", sq.Expr("now() AT TIME ZONE 'UTC'")).Set("error", "Предыдущий процесс прогона был остановлен").Set("failure_reason_code", "process_interrupted").Where(sq.Eq{"status": []string{"queued", "running"}}).Where("NOT EXISTS(SELECT 1 FROM cohort_job WHERE cohort_job.run_id=ml_run.id)"))
+	_, e := execute(ctx, tx, sqlBuilder.Update("ml_run").Set("status", "error").Set("finished_at", sq.Expr("now()")).Set("error", "Предыдущий процесс прогона был остановлен").Set("failure_reason_code", "process_interrupted").Where(sq.Eq{"status": []string{"queued", "running"}}).Where("NOT EXISTS(SELECT 1 FROM cohort_job WHERE cohort_job.run_id=ml_run.id)"))
 	return e
 }
 
