@@ -26,10 +26,14 @@ type Workplace struct {
 	Department     *string                  `json:"department"`
 }
 type ManagedProfile struct {
-	Revision  int64     `json:"revision,string"`
-	JobTitle  *string   `json:"job_title"`
-	Workplace Workplace `json:"workplace"`
-	ManagerID *int64    `json:"manager_id,string"`
+	FirstName  *string   `json:"first_name"`
+	LastName   *string   `json:"last_name"`
+	MiddleName *string   `json:"middle_name"`
+	BirthDate  *string   `json:"birth_date"`
+	Revision   int64     `json:"revision,string"`
+	JobTitle   *string   `json:"job_title"`
+	Workplace  Workplace `json:"workplace"`
+	ManagerID  *int64    `json:"manager_id,string"`
 }
 type WorkplaceInput struct {
 	Reference    Field[WorkplaceReferenceInput] `json:"reference"`
@@ -38,10 +42,14 @@ type WorkplaceInput struct {
 	Department   Field[string]                  `json:"department"`
 }
 type ProfileInput struct {
-	Revision  Field[int64]          `json:"revision"`
-	JobTitle  Field[string]         `json:"job_title"`
-	Workplace Field[WorkplaceInput] `json:"workplace"`
-	ManagerID Field[int64]          `json:"manager_id"`
+	FirstName  Field[string]         `json:"first_name"`
+	LastName   Field[string]         `json:"last_name"`
+	MiddleName Field[string]         `json:"middle_name"`
+	BirthDate  Field[string]         `json:"birth_date"`
+	Revision   Field[int64]          `json:"revision"`
+	JobTitle   Field[string]         `json:"job_title"`
+	Workplace  Field[WorkplaceInput] `json:"workplace"`
+	ManagerID  Field[int64]          `json:"manager_id"`
 }
 type ColleagueRef struct {
 	ID       int64   `json:"id,string"`

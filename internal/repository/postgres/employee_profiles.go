@@ -27,7 +27,7 @@ func workplaceJoins(q sq.SelectBuilder) sq.SelectBuilder {
 	return q.LeftJoin("ngdu wn ON wn.id=u.workplace_ngdu_id").LeftJoin("department wd ON wd.id=u.workplace_department_id")
 }
 func managedProfile(ctx context.Context, conn db, id int64) (domain.ManagedProfile, error) {
-	return one[domain.ManagedProfile](ctx, conn, workplaceJoins(sqlBuilder.Select("u.profile_revision::text AS revision", "u.job_title", workplaceProjection, "u.manager_account_id::text AS manager_id").From("auth_user u")).Where(sq.Eq{"u.id": id}))
+	return one[domain.ManagedProfile](ctx, conn, workplaceJoins(sqlBuilder.Select("u.profile_revision::text AS revision", "u.job_title", "u.first_name", "u.last_name", "u.middle_name", "to_char(u.birth_date, 'YYYY-MM-DD') AS birth_date", workplaceProjection, "u.manager_account_id::text AS manager_id").From("auth_user u")).Where(sq.Eq{"u.id": id}))
 }
 func profileProjection(a domain.AuthorizationSnapshot) sq.SelectBuilder {
 	return workplaceJoins(sqlBuilder.Select("u.id::text AS id", "u.name", "u.active", "u.job_title", workplaceProjection, `CASE WHEN m.id IS NULL THEN NULL ELSE jsonb_build_object('id',m.id::text,'name',m.name,'job_title',m.job_title,'active',m.active) END AS manager`).From("auth_user u").JoinClause(sq.Expr("LEFT JOIN auth_user m ON m.id=u.manager_account_id AND ?", peopleVisiblePredicate(a, "m")))).Where(peopleVisiblePredicate(a, "u"))
@@ -147,6 +147,22 @@ func evaluateProfile(ctx context.Context, conn db, u *domain.UserAccessChange) (
 		if u.ID != nil && next.Revision != old.Revision {
 			return nil, false, domain.NewError(domain.Duplicate, "profile_revision_conflict")
 		}
+		input := u.Profile.Value
+		if !input.FirstName.Present {
+			next.FirstName = old.FirstName
+		}
+		if !input.LastName.Present {
+			next.LastName = old.LastName
+		}
+		if !input.MiddleName.Present {
+			next.MiddleName = old.MiddleName
+		}
+		if !input.BirthDate.Present {
+			next.BirthDate = old.BirthDate
+		}
+		if (input.FirstName.Present || input.LastName.Present || input.MiddleName.Present) && service.ProfileDisplayName(next, u.Name) != u.Name {
+			return nil, false, domain.NewError(domain.Invalid, "profile_name_mismatch")
+		}
 		if !u.Profile.Value.Workplace.Value.Reference.Present {
 			next.Workplace.Reference = old.Workplace.Reference
 		}
@@ -209,7 +225,7 @@ func evaluateProfile(ctx context.Context, conn db, u *domain.UserAccessChange) (
 	return &domain.ProfileChangeSummary{Before: before, After: domain.NamedProfile{Name: u.Name, Profile: next}}, changed, nil
 }
 func writeProfile(ctx context.Context, tx pgx.Tx, id int64, p domain.ManagedProfile) error {
-	_, e := execute(ctx, tx, sqlBuilder.Update("auth_user").SetMap(sq.Eq{"workplace_ngdu_id": workplaceNGDU(p.Workplace.Reference), "workplace_department_id": workplaceDepartment(p.Workplace.Reference), "job_title": p.JobTitle, "workplace_organization": p.Workplace.Organization, "workplace_division": p.Workplace.Division, "workplace_department": p.Workplace.Department, "manager_account_id": p.ManagerID, "profile_revision": p.Revision}).Where(sq.Eq{"id": id}))
+	_, e := execute(ctx, tx, sqlBuilder.Update("auth_user").SetMap(sq.Eq{"first_name": p.FirstName, "last_name": p.LastName, "middle_name": p.MiddleName, "birth_date": p.BirthDate, "workplace_ngdu_id": workplaceNGDU(p.Workplace.Reference), "workplace_department_id": workplaceDepartment(p.Workplace.Reference), "job_title": p.JobTitle, "workplace_organization": p.Workplace.Organization, "workplace_division": p.Workplace.Division, "workplace_department": p.Workplace.Department, "manager_account_id": p.ManagerID, "profile_revision": p.Revision}).Where(sq.Eq{"id": id}))
 	return e
 }
 
@@ -231,7 +247,7 @@ func (r *Repository) ValidateEmployeeProfiles(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	var ready bool
-	e := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=17) AND EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=21) AND (SELECT count(*)=8 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='auth_user' AND column_name IN ('workplace_ngdu_id','workplace_department_id','job_title','workplace_organization','workplace_division','workplace_department','manager_account_id','profile_revision'))`).Scan(&ready)
+	e := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=17) AND EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=21) AND EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=26) AND (SELECT count(*)=12 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='auth_user' AND column_name IN ('first_name','last_name','middle_name','birth_date','workplace_ngdu_id','workplace_department_id','job_title','workplace_organization','workplace_division','workplace_department','manager_account_id','profile_revision'))`).Scan(&ready)
 	if e != nil {
 		return e
 	}

@@ -66,6 +66,10 @@ func canonicalAccessChange(c domain.AccessChange) domain.AccessChange {
 				}
 			}
 			normalize(&u.Profile.Value.JobTitle, p.JobTitle)
+			normalize(&u.Profile.Value.FirstName, p.FirstName)
+			normalize(&u.Profile.Value.LastName, p.LastName)
+			normalize(&u.Profile.Value.MiddleName, p.MiddleName)
+			normalize(&u.Profile.Value.BirthDate, p.BirthDate)
 			normalize(&u.Profile.Value.Workplace.Value.Organization, p.Workplace.Organization)
 			normalize(&u.Profile.Value.Workplace.Value.Division, p.Workplace.Division)
 			normalize(&u.Profile.Value.Workplace.Value.Department, p.Workplace.Department)

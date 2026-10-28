@@ -63,8 +63,11 @@ func TestEmployeeProfilesAtomicHTTP(t *testing.T) {
 		t.Fatal(user.Profile)
 	}
 	detail := authRequest(t, h, "GET", "/api/v1/auth/users/"+user.ID, "", cookie, 200)
-	if !strings.Contains(detail.Body.String(), `"profile":{"revision":"1"`) {
-		t.Fatal(detail.Body.String())
+	var detailView struct {
+		Profile domain.ManagedProfile `json:"profile"`
+	}
+	if e = json.Unmarshal(detail.Body.Bytes(), &detailView); e != nil || detailView.Profile.Revision != 1 || detailView.Profile.JobTitle == nil || *detailView.Profile.JobTitle != "Инженер" || detailView.Profile.FirstName != nil || detailView.Profile.LastName != nil || detailView.Profile.MiddleName != nil || detailView.Profile.BirthDate != nil {
+		t.Fatal(detail.Body.String(), e)
 	}
 	profile = strings.Replace(profile, `"revision":"0"`, `"revision":"1"`, 1)
 	profile = strings.Replace(profile, `" Инженер "`, `"Главный инженер"`, 1)

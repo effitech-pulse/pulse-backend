@@ -64,7 +64,7 @@ func TestDevUpgrade19AndWorks20PreservesExistingProfiles(t *testing.T) {
 				t.Fatal(e)
 			}
 			var before, after string
-			const fingerprint = `SELECT md5((to_jsonb(u)-'workplace_ngdu_id'-'workplace_department_id')::text) FROM auth_user u WHERE login='preserved'`
+			const fingerprint = `SELECT md5((to_jsonb(u)-'first_name'-'last_name'-'middle_name'-'birth_date'-'workplace_ngdu_id'-'workplace_department_id')::text) FROM auth_user u WHERE login='preserved'`
 			if e := p.QueryRow(ctx, fingerprint).Scan(&before); e != nil {
 				t.Fatal(e)
 			}

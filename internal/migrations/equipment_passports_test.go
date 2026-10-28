@@ -19,7 +19,7 @@ func TestEquipmentPassportMigration18(t *testing.T) {
 	snapshot := func() string {
 		t.Helper()
 		var raw string
-		e := p.QueryRow(ctx, `SELECT jsonb_build_object('wells',(SELECT jsonb_agg(to_jsonb(w)) FROM well w),'users',(SELECT jsonb_agg(to_jsonb(u)-'workplace_ngdu_id'-'workplace_department_id') FROM auth_user u),'roles',(SELECT jsonb_agg(to_jsonb(r)) FROM auth_role r),'permissions',(SELECT jsonb_agg(to_jsonb(k) ORDER BY role_id,permission_key) FROM auth_role_permission k),'assignments',(SELECT jsonb_agg(to_jsonb(a)) FROM auth_user_role a),'graph',(SELECT to_jsonb(g) FROM auth_rbac_state g))::text`).Scan(&raw)
+		e := p.QueryRow(ctx, `SELECT jsonb_build_object('wells',(SELECT jsonb_agg(to_jsonb(w)) FROM well w),'users',(SELECT jsonb_agg(to_jsonb(u)-'first_name'-'last_name'-'middle_name'-'birth_date'-'workplace_ngdu_id'-'workplace_department_id') FROM auth_user u),'roles',(SELECT jsonb_agg(to_jsonb(r)) FROM auth_role r),'permissions',(SELECT jsonb_agg(to_jsonb(k) ORDER BY role_id,permission_key) FROM auth_role_permission k),'assignments',(SELECT jsonb_agg(to_jsonb(a)) FROM auth_user_role a),'graph',(SELECT to_jsonb(g) FROM auth_rbac_state g))::text`).Scan(&raw)
 		if e != nil {
 			t.Fatal(e)
 		}

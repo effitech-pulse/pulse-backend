@@ -19803,13 +19803,46 @@
                 "type": "null"
               }
             ]
+          },
+          "first_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "last_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "middle_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Real calendar date YYYY-MM-DD, not after the server current UTC date. No timezone."
           }
         },
         "required": [
           "revision",
           "job_title",
           "workplace",
-          "manager_id"
+          "manager_id",
+          "first_name",
+          "last_name",
+          "middle_name",
+          "birth_date"
         ]
       },
       "ProfileInput": {
@@ -19838,6 +19871,35 @@
                 "type": "null"
               }
             ]
+          },
+          "first_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "last_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "middle_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Real calendar date YYYY-MM-DD, not after the server current UTC date. No timezone."
           }
         },
         "required": [
@@ -19846,7 +19908,7 @@
           "workplace",
           "manager_id"
         ],
-        "description": "Full legacy metadata replacement with revision; optional workplace.reference preserves existing link when omitted, null clears. Create revision=\"0\". reference_names is read-only and rejected."
+        "description": "Full legacy metadata replacement with revision; optional workplace.reference preserves existing link when omitted, null clears. Create revision=\"0\". reference_names is read-only and rejected. Personal fields are optional: omission preserves the stored value, null or trimmed empty clears. When a name part is present and merged parts are nonempty, user.name must equal last_name + first_name + middle_name joined with spaces (profile_name_mismatch on mismatch); user.name remains limited to 120 characters."
       },
       "ColleagueRef": {
         "type": "object",

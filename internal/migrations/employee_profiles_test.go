@@ -48,7 +48,7 @@ func TestEmployeeProfilesMigration16To17AndRepeat(t *testing.T) {
 		t.Fatal("migration changed RBAC or sessions", before, after)
 	}
 	var same bool
-	if e := p.QueryRow(ctx, `SELECT (to_jsonb(u)-'workplace_ngdu_id'-'workplace_department_id'-'job_title'-'workplace_organization'-'workplace_division'-'workplace_department'-'manager_account_id'-'profile_revision')=$1::jsonb FROM auth_user u WHERE id=$2`, accountBefore, id).Scan(&same); e != nil || !same {
+	if e := p.QueryRow(ctx, `SELECT (to_jsonb(u)-'first_name'-'last_name'-'middle_name'-'birth_date'-'workplace_ngdu_id'-'workplace_department_id'-'job_title'-'workplace_organization'-'workplace_division'-'workplace_department'-'manager_account_id'-'profile_revision')=$1::jsonb FROM auth_user u WHERE id=$2`, accountBefore, id).Scan(&same); e != nil || !same {
 		t.Fatal("account changed", e)
 	}
 	var revision int64
