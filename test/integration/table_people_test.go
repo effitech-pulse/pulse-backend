@@ -14,7 +14,7 @@ import (
 func TestTablePeopleGlobalSafeProjectionAndCurrentEpoch(t *testing.T) {
 	pool := testDB(t)
 	store := postgres.New(pool)
-	actor := rbacReadUser(t, pool, "people-reader", `{"kind":"none","ngdu_id":null,"department_id":null}`)
+	actor := rbacReadUser(t, pool, "people-reader", `{"kind":"organization","ngdu_id":null,"department_id":null}`)
 	ctx := reviewActor(t, store, actor)
 	svc, err := service.NewAccess(store, true)
 	if err != nil {
@@ -61,6 +61,12 @@ func TestTablePeopleGlobalSafeProjectionAndCurrentEpoch(t *testing.T) {
 	}
 	if len(seen) != 7 {
 		t.Fatal("not global", len(seen))
+	}
+	// Read permission does not grant visibility outside the actor's organization scope.
+	noneActor := rbacReadUser(t, pool, "people-reader-none", `{"kind":"none","ngdu_id":null,"department_id":null}`)
+	nonePage, err := svc.ListPeopleTable(reviewActor(t, store, noneActor), raw, 3, "")
+	if err != nil || len(nonePage.Items) != 0 || nonePage.NextCursor != nil {
+		t.Fatalf("none scope must return no matching people: %+v %v", nonePage, err)
 	}
 	if _, err := pool.Exec(context.Background(), `UPDATE auth_user SET authz_epoch=authz_epoch+1 WHERE id=$1`, actor); err != nil {
 		t.Fatal(err)
