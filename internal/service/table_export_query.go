@@ -103,7 +103,15 @@ func exportMatches(v exportQueryValue, f domain.TableFilter) bool {
 	case "in":
 		for _, raw := range f.Values {
 			a := exportQueryArgument(raw, v.kind)
-			if !a.valid && !v.valid || a.valid && v.valid && exportCompare(v, a) == 0 {
+			equal := false
+			if a.valid && v.valid {
+				if v.kind == "text" {
+					equal = v.value == a.value
+				} else {
+					equal = exportCompare(v, a) == 0
+				}
+			}
+			if !a.valid && !v.valid || equal {
 				return true
 			}
 		}

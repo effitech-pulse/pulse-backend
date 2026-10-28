@@ -217,3 +217,128 @@ func TestTableExportsCurrentWorkplaceRevokedAfterEncoding(t *testing.T) {
 		t.Fatalf("outside workplace returned: %+v %v", file, e)
 	}
 }
+
+func TestTableExportsResearchRunsRequireFullApplicationScope(t *testing.T) {
+	pool := testDB(t)
+	ctx := context.Background()
+	r := postgres.New(pool)
+	if _, e := pool.Exec(ctx, `INSERT INTO ml_run(status,trigger,started_at,finished_at,wells_scored,alerts_count)VALUES('done','export-fixture',now(),now(),999,888)`); e != nil {
+		t.Fatal(e)
+	}
+	ml := service.NewML(r, r, nil, service.RunOptions{Profile: "research"})
+	exports := service.NewTableExports(service.TableExportDependencies{Catalog: service.NewCatalog(r), ML: ml}, spreadsheet.TableExportEncoder{})
+	for i, tc := range []struct {
+		scope   string
+		allowed bool
+	}{
+		{`{"kind":"ngdu","ngdu_id":1,"department_id":null}`, false},
+		{`{"kind":"department","ngdu_id":1,"department_id":2}`, false},
+		{`{"kind":"none","ngdu_id":null,"department_id":null}`, false},
+		{`{"kind":"organization","ngdu_id":null,"department_id":null}`, true},
+	} {
+		actor := rbacReadUser(t, pool, fmt.Sprintf("runs-exporter-%d", i), tc.scope, "wells.read", "runs.read", "runs.export")
+		if _, e := pool.Exec(ctx, `UPDATE auth_user SET scope='{"funds":["operational","presentation"]}' WHERE id=$1`, actor); e != nil {
+			t.Fatal(e)
+		}
+		principal := exportPrincipal(t, r, actor)
+		t.Run(fmt.Sprintf("service-%d", i), func(t *testing.T) {
+			file, e := exports.Export(principal, domain.TableExportRequest{ReportKey: "calculation-runs", View: "default", SchemaVersion: 1, Format: "csv", Columns: []string{"id", "result"}, Query: domain.TableQuery{Version: 1}})
+			if tc.allowed {
+				if e != nil || len(file.Body) == 0 {
+					t.Fatal(file, e)
+				}
+			} else {
+				var problem *domain.Error
+				if !errors.As(e, &problem) || problem.Kind != domain.Forbidden || len(file.Body) > 0 {
+					t.Fatalf("global runs leaked: %+v %v", file, e)
+				}
+			}
+		})
+		t.Run(fmt.Sprintf("repository-%d", i), func(t *testing.T) {
+			rows, e := r.ExportCalculationRuns(principal, "", domain.TableQuery{Version: 1}, 50000)
+			if tc.allowed {
+				if e != nil || len(rows.Items) != 1 {
+					t.Fatal(rows, e)
+				}
+			} else {
+				var problem *domain.Error
+				if !errors.As(e, &problem) || problem.Kind != domain.Forbidden || len(rows.Items) > 0 {
+					t.Fatalf("repository global runs leaked: %+v %v", rows, e)
+				}
+			}
+		})
+	}
+}
+
+func TestTableExportsEquipmentWorkRequireExistingExportGrants(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	equipmentCommit(t, r, ctx, equipmentPreview(t, r, ctx, equipmentRows(equipmentRegister(1))))
+	workCommit(t, r, ctx, workPrepare(t, r, ctx, workFact()))
+	records, e := r.WorkTable(ctx, equipmentPolicy, 1, domain.TableRequest{Query: domain.TableQuery{Version: 1}, PageSize: 50})
+	if e != nil {
+		t.Fatal(e)
+	}
+	recordID := int64(records.Items[0].ID)
+	wellID := int64(1)
+	equipment, e := service.NewEquipmentPassports(r, spreadsheet.PassportCodec{}, service.PassportOptions{AppScope: "research"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	deps := service.TableExportDependencies{Catalog: service.NewCatalog(r), EquipmentPassports: equipment, WorkRecords: workService(t, r)}
+	for _, tc := range []struct{ report, grant, column string }{{"equipmenthistory", "equipment_passports.export", "slot-action"}, {"workrecords", "work_records.export", "description"}, {"workhistory", "work_records.export", "reason"}} {
+		t.Run(tc.report, func(t *testing.T) {
+			req := domain.TableExportRequest{ReportKey: tc.report, View: "default", SchemaVersion: 1, Format: "csv", Columns: []string{tc.column}, Context: domain.TableExportContext{WellID: &wellID}, Query: domain.TableQuery{Version: 1}}
+			if tc.report == "workhistory" {
+				req.Context.RecordID = &recordID
+			}
+			exports := service.NewTableExports(deps, spreadsheet.TableExportEncoder{})
+			if f, e := exports.Export(exportPrincipal(t, r, 1), req); e != nil || f.Empty {
+				t.Fatalf("grant permits export: %+v %v", f, e)
+			}
+			if _, e := p.Exec(ctx, `DELETE FROM auth_role_permission WHERE permission_key=$1`, tc.grant); e != nil {
+				t.Fatal(e)
+			}
+			denied := exportPrincipal(t, r, 1)
+			if f, e := exports.Export(denied, req); !exportForbidden(e) || len(f.Body) != 0 {
+				t.Fatalf("without export grant: bytes=%d err=%v", len(f.Body), e)
+			}
+			public := domain.TableRequest{Query: domain.TableQuery{Version: 1}, PageSize: 50}
+			trusted := public
+			trusted.PageSize = domain.MaxTableExportRows
+			var publicErr, exportErr error
+			switch tc.report {
+			case "equipmenthistory":
+				_, publicErr = r.PassportHistoryTable(denied, equipmentPolicy, 1, public)
+				_, exportErr = r.PassportHistoryTable(denied, equipmentPolicy, 1, trusted)
+			case "workrecords":
+				_, publicErr = r.WorkTable(denied, equipmentPolicy, 1, public)
+				_, exportErr = r.WorkTable(denied, equipmentPolicy, 1, trusted)
+			case "workhistory":
+				_, publicErr = r.WorkHistory(denied, equipmentPolicy, domain.PassportID(recordID), public)
+				_, exportErr = r.WorkHistory(denied, equipmentPolicy, domain.PassportID(recordID), trusted)
+			}
+			if publicErr != nil || !exportForbidden(exportErr) {
+				t.Fatalf("list/export authority: %v / %v", publicErr, exportErr)
+			}
+			if _, e := p.Exec(ctx, `INSERT INTO auth_role_permission SELECT id,$1 FROM auth_role WHERE name='equipment-test'`, tc.grant); e != nil {
+				t.Fatal(e)
+			}
+			revoked := service.NewTableExports(deps, exportRevokeEncoder{revoke: func() {
+				if _, e := p.Exec(ctx, `DELETE FROM auth_role_permission WHERE permission_key=$1`, tc.grant); e != nil {
+					t.Fatal(e)
+				}
+			}})
+			if f, e := revoked.Export(exportPrincipal(t, r, 1), req); e == nil || len(f.Body) != 0 {
+				t.Fatalf("late revoke leaked: bytes=%d err=%v", len(f.Body), e)
+			}
+			if _, e := p.Exec(ctx, `INSERT INTO auth_role_permission SELECT id,$1 FROM auth_role WHERE name='equipment-test'`, tc.grant); e != nil {
+				t.Fatal(e)
+			}
+		})
+	}
+}
+
+func exportForbidden(e error) bool {
+	var p *domain.Error
+	return errors.As(e, &p) && p.Kind == domain.Forbidden
+}

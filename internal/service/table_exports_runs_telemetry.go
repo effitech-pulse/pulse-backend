@@ -133,7 +133,7 @@ func runExportSummary(r domain.MLRun) string {
 }
 
 type tableExportTelemetryStore interface {
-	ExportTelemetry(context.Context, int64, time.Time, time.Time, domain.TableQuery, []string, int) (domain.TelemetryResult, error)
+	ExportTelemetry(context.Context, domain.Well, time.Time, time.Time, domain.TableQuery, []string, []domain.Measurement, int) (domain.TelemetryResult, error)
 }
 
 func (s *TableExports) readTelemetryExport(ctx context.Context, in domain.TableExportSelection) (domain.ExportDocument, error) {
@@ -190,18 +190,7 @@ func (s *TableExports) readTelemetryExport(ctx context.Context, in domain.TableE
 	if !ok {
 		return domain.ExportDocument{}, unavailableExport()
 	}
-	sourceQuery := in.Query
-	if s.deps.Integrations.archive != nil && well.UnitekID != nil {
-		sourceQuery = domain.TableQuery{Version: 1}
-	}
-	source, e := store.ExportTelemetry(ctx, well.ID, *in.Context.Start, *in.Context.End, sourceQuery, in.Context.Channels, in.Limit)
-	if e != nil {
-		return domain.ExportDocument{}, e
-	}
-	if source.Truncated {
-		return domain.ExportDocument{}, exportRowsLimit()
-	}
-	byTime := map[int64]domain.Measurement{}
+	remoteByTime := map[int64]domain.Measurement{}
 	if s.deps.Integrations.archive != nil && well.UnitekID != nil {
 		remote, e := s.deps.Integrations.archive.Read(ctx, strconv.FormatInt(*well.UnitekID, 10), *in.Context.Start, *in.Context.End)
 		if e != nil {
@@ -211,9 +200,21 @@ func (s *TableExports) readTelemetryExport(ctx context.Context, in domain.TableE
 			return domain.ExportDocument{}, exportRowsLimit()
 		}
 		for _, v := range remote.Points {
-			byTime[v.Timestamp.UnixNano()] = v
+			remoteByTime[v.Timestamp.UnixNano()] = v
 		}
 	}
+	remotePoints := make([]domain.Measurement, 0, len(remoteByTime))
+	for _, v := range remoteByTime {
+		remotePoints = append(remotePoints, v)
+	}
+	source, e := store.ExportTelemetry(ctx, well, *in.Context.Start, *in.Context.End, in.Query, in.Context.Channels, remotePoints, in.Limit)
+	if e != nil {
+		return domain.ExportDocument{}, e
+	}
+	if source.Truncated {
+		return domain.ExportDocument{}, exportRowsLimit()
+	}
+	byTime := map[int64]domain.Measurement{}
 	for _, v := range source.Points {
 		byTime[v.Timestamp.UnixNano()] = v
 	}

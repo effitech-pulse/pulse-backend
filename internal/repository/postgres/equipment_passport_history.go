@@ -31,7 +31,11 @@ func (r *Repository) PassportHistoryTable(ctx context.Context, policy domain.Pas
 		return zero, e
 	}
 	defer tx.Rollback(ctx)
-	a, _, e := passportAuthority(ctx, tx, "equipment_passports.history.read")
+	permissions := []domain.Permission{"equipment_passports.history.read"}
+	if req.PageSize == domain.MaxTableExportRows {
+		permissions = append(permissions, "equipment_passports.export")
+	}
+	a, _, e := passportAuthority(ctx, tx, permissions...)
 	if e != nil {
 		return zero, e
 	}

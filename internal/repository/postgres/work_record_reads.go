@@ -52,7 +52,11 @@ func (r *Repository) WorkTable(ctx context.Context, policy domain.WorkPolicy, id
 		return zero, e
 	}
 	defer tx.Rollback(ctx)
-	a, _, e := passportAuthority(ctx, tx, "work_records.read")
+	permissions := []domain.Permission{"work_records.read"}
+	if req.PageSize == domain.MaxTableExportRows {
+		permissions = append(permissions, "work_records.export")
+	}
+	a, _, e := passportAuthority(ctx, tx, permissions...)
 	if e != nil {
 		return zero, e
 	}
@@ -95,7 +99,11 @@ func (r *Repository) WorkHistory(ctx context.Context, policy domain.WorkPolicy, 
 		return zero, e
 	}
 	defer tx.Rollback(ctx)
-	a, _, e := passportAuthority(ctx, tx, "work_records.history.read")
+	permissions := []domain.Permission{"work_records.history.read"}
+	if req.PageSize == domain.MaxTableExportRows {
+		permissions = append(permissions, "work_records.export")
+	}
+	a, _, e := passportAuthority(ctx, tx, permissions...)
 	if e != nil {
 		return zero, e
 	}

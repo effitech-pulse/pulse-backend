@@ -60,6 +60,7 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 	}
 	risks := map[int64]exportMLRow{}
 	var mlCapturedAt *time.Time
+	var sourceAsOf *time.Time
 	if captured.Snapshot != nil {
 		for _, o := range captured.Snapshot.Outcomes {
 			r := exportMLRow{Well: o.Metadata, Status: o.Status, Reason: o.ReasonCode, AlertID: o.AlertID, AlertStatus: o.AlertStatus}
@@ -85,6 +86,13 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 		mlCapturedAt = &captureTime
 		if e != nil {
 			return domain.ExportDocument{}, e
+		}
+		if snapshot.Provenance != nil && snapshot.Provenance.AsOf != nil && *snapshot.Provenance.AsOf != "" {
+			parsed, e := time.Parse(time.RFC3339Nano, *snapshot.Provenance.AsOf)
+			if e != nil {
+				return domain.ExportDocument{}, unavailableExport()
+			}
+			sourceAsOf = &parsed
 		}
 		byExternal := map[int64]domain.Well{}
 		for _, w := range captured.Wells {
@@ -147,10 +155,9 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 				continue
 			}
 		}
-		if in.ReportKey == "overview-attention" && r.Tier != "alert" && r.Tier != "watch" && r.Status != "error" && r.Status != "insufficient" {
-			continue
-		}
-		fields := map[string]exportQueryValue{"id": exportInteger(w.ID), "app_well_id": exportInteger(w.ID), "well_number": exportOptionalText(w.WellNumber), "number": exportOptionalText(r.Well.WellNumber), "ngdu": exportInteger(r.Well.NGDU), "department": exportInteger(r.Well.Department), "archive": exportBoolean(w.ArchivedAt != nil), "active": exportBoolean(w.Active), "responsible": exportOptionalText(w.Responsible), "owner": exportOptionalText(r.Well.Responsible), "reason": exportText(strings.Join(r.Findings, " · ")), "status": exportText(r.Status), "reason_code": exportText(r.Reason), "processing": {}, "assessment": {}, "data_ok": {}, "window_end": {}, "well": exportText(optionalString(w.WellNumber) + " " + strconv.FormatInt(w.ID, 10))}
+		fields := map[string]exportQueryValue{"id": exportInteger(w.ID), "app_well_id": exportInteger(w.ID), "well_number": exportOptionalText(w.WellNumber), "number": exportOptionalText(r.Well.WellNumber), "ngdu": exportInteger(r.Well.NGDU), "department": exportInteger(r.Well.Department), "archive": exportBoolean(w.ArchivedAt != nil), "active": exportBoolean(w.Active), "responsible": exportOptionalText(w.Responsible), "owner": exportOptionalText(exportNormalizedOwner(r.Well.Responsible)), "reason": exportText(strings.Join(r.Findings, " · ")), "status": exportText(r.Status), "reason_code": exportText(r.Reason), "processing": {}, "assessment": {}, "data_ok": {}, "window_end": {}, "well": exportText(optionalString(w.WellNumber) + " " + strconv.FormatInt(w.ID, 10))}
+		fields["unitek_id"] = exportOptionalExternalID(w.UnitekID)
+		fields["armits_id"] = exportOptionalExternalID(w.ArmitsID)
 		if len(r.Findings) == 0 {
 			fields["reason"] = exportText(r.Reason)
 		}
@@ -282,7 +289,7 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 			return exportString(exportAlertReason(r))
 		},
 		"owner": func(r exportMLRow) domain.ExportCell {
-			return exportFallback(r.Well.Responsible, "Не назначен")
+			return exportFallback(exportNormalizedOwner(r.Well.Responsible), "Не назначен")
 		},
 		"status": func(r exportMLRow) domain.ExportCell {
 			if in.ReportKey == "overview-attention" {
@@ -297,7 +304,7 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 		out.Metadata.RunID = captured.Snapshot.RunID
 		out.Metadata.AsOf = captured.Snapshot.AsOf
 	} else {
-		out.Metadata.AsOf = nil
+		out.Metadata.AsOf = sourceAsOf
 	}
 	out.Metadata.PGCapturedAt = &captured.CapturedAt
 	out.Metadata.MLCapturedAt = mlCapturedAt
@@ -439,4 +446,22 @@ func exportOverviewReason(r exportMLRow) string {
 		return r.Reason
 	}
 	return "Сохранённый результат"
+}
+
+func exportNormalizedOwner(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	value := strings.TrimSpace(*v)
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func exportOptionalExternalID(v *int64) exportQueryValue {
+	if v == nil {
+		return exportQueryValue{}
+	}
+	return exportText(strconv.FormatInt(*v, 10))
 }

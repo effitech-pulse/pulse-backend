@@ -98,7 +98,7 @@ func (s *TableExports) currentAuthority(ctx context.Context) (domain.Authorizati
 func exportDataset(report, view string) string {
 	switch report {
 	case "connections":
-		return "wells"
+		return "connections"
 	case "access-users":
 		return "access_users"
 	case "access-roles":

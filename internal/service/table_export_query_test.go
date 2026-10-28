@@ -37,3 +37,12 @@ func TestExportMemoryQueryTimeFractionsAndOffsets(t *testing.T) {
 		t.Fatalf("instant order: %v %v", out, e)
 	}
 }
+
+func TestExportMemoryInTextIsExactWhileContainsAndSortFold(t *testing.T) {
+	rows := []exportQueryRow[string]{{Value: "exact", ID: 1, Fields: map[string]exportQueryValue{"owner": exportText("Иванов")}}, {Value: "different-case", ID: 2, Fields: map[string]exportQueryValue{"owner": exportText("иванов")}}}
+	query := domain.TableQuery{Version: 1, Filters: []domain.TableFilter{{Field: "owner", Op: "in", Values: []json.RawMessage{json.RawMessage(`"Иванов"`)}}}}
+	out, e := filterExportRows(rows, query, nil, 10)
+	if e != nil || len(out) != 1 || out[0] != "exact" {
+		t.Fatalf("text IN equality: %v %v", out, e)
+	}
+}

@@ -60,6 +60,9 @@ func (s *TableExports) guard(ctx context.Context, in domain.TableExportSelection
 	case "access-groups":
 		keys = []domain.Permission{"groups.read"}
 	case "equipmenthistory":
+		if e := passportServiceAuthority(ctx, "equipment_passports.export"); e != nil {
+			return e
+		}
 		if e := passportServiceAuthority(ctx, "equipment_passports.history.read"); e != nil {
 			return e
 		}
@@ -69,6 +72,9 @@ func (s *TableExports) guard(ctx context.Context, in domain.TableExportSelection
 		_, e := s.deps.EquipmentPassports.Read(ctx, domain.PassportID(*in.Context.WellID))
 		return e
 	case "workrecords":
+		if e := passportServiceAuthority(ctx, "work_records.export"); e != nil {
+			return e
+		}
 		if e := passportServiceAuthority(ctx, "work_records.read"); e != nil {
 			return e
 		}
@@ -78,6 +84,9 @@ func (s *TableExports) guard(ctx context.Context, in domain.TableExportSelection
 		_, e := s.deps.WorkRecords.store.WorkTable(ctx, s.deps.WorkRecords.policy(), domain.PassportID(*in.Context.WellID), domain.TableRequest{Query: domain.TableQuery{Version: 1}, PageSize: 1})
 		return e
 	case "workhistory":
+		if e := passportServiceAuthority(ctx, "work_records.export"); e != nil {
+			return e
+		}
 		if e := passportServiceAuthority(ctx, "work_records.history.read"); e != nil {
 			return e
 		}
@@ -107,6 +116,9 @@ func (s *TableExports) guard(ctx context.Context, in domain.TableExportSelection
 			keys = append(keys, "cohort.runs.read")
 		} else {
 			keys = append(keys, "runs.read")
+			if e := requireFullApplicationScope(ctx, "runs.read"); e != nil {
+				return e
+			}
 		}
 	case "telemetry":
 		keys = []domain.Permission{"telemetry.read"}

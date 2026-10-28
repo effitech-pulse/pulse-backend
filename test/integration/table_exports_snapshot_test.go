@@ -136,3 +136,58 @@ func TestTableExportsTelemetryFiltersBeforeLimit(t *testing.T) {
 		t.Fatalf("filtered source: %d", len(rows))
 	}
 }
+
+type exportArchiveFixture struct {
+	points    []domain.Measurement
+	truncated bool
+}
+
+func (a exportArchiveFixture) Read(context.Context, string, time.Time, time.Time) (domain.TelemetryResult, error) {
+	return domain.TelemetryResult{Points: a.points, Truncated: a.truncated}, nil
+}
+func (a exportArchiveFixture) Bounds(context.Context, string) (domain.TelemetryBounds, error) {
+	return domain.TelemetryBounds{}, nil
+}
+func TestTableExportsTelemetryArchiveFiltersBeforeLimit(t *testing.T) {
+	pool := testDB(t)
+	ctx := domain.WithSystemPrincipal(context.Background())
+	r := postgres.New(pool)
+	eventsWell(t, pool, 11, 0)
+	if _, e := pool.Exec(ctx, `INSERT INTO telemetry_measurement(well_id,measured_at,values,quality,source_id) SELECT 'pulse:11','2026-10-01T00:00:00Z'::timestamptz+i*interval '1 second',jsonb_build_object('F_out',i%2),'good','export-fixture' FROM generate_series(1,60001) i`); e != nil {
+		t.Fatal(e)
+	}
+	exports := service.NewTableExports(service.TableExportDependencies{Catalog: service.NewCatalog(r), Integrations: service.NewIntegrations(r, nil, nil).WithArchive(exportArchiveFixture{})}, spreadsheet.TableExportEncoder{})
+	well := int64(11)
+	start := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(24 * time.Hour)
+	file, e := exports.Export(ctx, domain.TableExportRequest{ReportKey: "telemetry", View: "default", SchemaVersion: 1, Format: "csv", Columns: []string{"timestamp", "parameter:F_out"}, Context: domain.TableExportContext{WellID: &well, Start: &start, End: &end, Channels: []string{"F_out"}}, Query: domain.TableQuery{Version: 1, Filters: []domain.TableFilter{{Field: "F_out", Op: "range", From: json.RawMessage(`0`), To: json.RawMessage(`0`)}}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if rows := exportCSVRows(t, file); len(rows) != 30001 {
+		t.Fatalf("complete remote + local query: %d", len(rows))
+	}
+}
+func TestTableExportsTelemetryArchivePriorityBeforeFilter(t *testing.T) {
+	pool := testDB(t)
+	ctx := domain.WithSystemPrincipal(context.Background())
+	r := postgres.New(pool)
+	eventsWell(t, pool, 11, 0)
+	if _, e := pool.Exec(ctx, `INSERT INTO telemetry_measurement(well_id,measured_at,values,quality,source_id)VALUES('pulse:11','2026-10-01T00:00:01Z','{"F_out":0}','good','fixture'),('11','2026-10-01T00:00:01Z','{"F_out":1}','good','fixture')`); e != nil {
+		t.Fatal(e)
+	}
+	well := int64(11)
+	start := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(24 * time.Hour)
+	one := 1.0
+	archive := exportArchiveFixture{points: []domain.Measurement{{WellID: "11", Timestamp: start.Add(time.Second), Values: map[string]*float64{"F_out": &one}}, {WellID: "11", Timestamp: start.Add(2 * time.Second), Values: map[string]*float64{"F_out": &one}}}}
+	exports := service.NewTableExports(service.TableExportDependencies{Catalog: service.NewCatalog(r), Integrations: service.NewIntegrations(r, nil, nil).WithArchive(archive)}, spreadsheet.TableExportEncoder{})
+	file, e := exports.Export(ctx, domain.TableExportRequest{ReportKey: "telemetry", View: "default", SchemaVersion: 1, Format: "csv", Columns: []string{"timestamp", "parameter:F_out"}, Context: domain.TableExportContext{WellID: &well, Start: &start, End: &end, Channels: []string{"F_out"}}, Query: domain.TableQuery{Version: 1, Filters: []domain.TableFilter{{Field: "F_out", Op: "range", From: json.RawMessage(`1`), To: json.RawMessage(`1`)}}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	rows := exportCSVRows(t, file)
+	if len(rows) != 2 || !strings.HasSuffix(rows[1][0], "03:00:02") {
+		t.Fatalf("collision priority before filter: %v", rows)
+	}
+}

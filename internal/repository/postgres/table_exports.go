@@ -106,22 +106,39 @@ func (r *Repository) ReadExportSnapshot(ctx context.Context, version string, run
 }
 
 // ExportTelemetry читает полный разрешённый период с одним sentinel, сохраняя валидные нули.
-func (r *Repository) ExportTelemetry(ctx context.Context, well int64, start, end time.Time, query domain.TableQuery, channels []string, limit int) (out domain.TelemetryResult, err error) {
+func (r *Repository) ExportTelemetry(ctx context.Context, expected domain.Well, start, end time.Time, query domain.TableQuery, channels []string, remote []domain.Measurement, limit int) (out domain.TelemetryResult, err error) {
 	tx, e := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if e != nil {
 		return out, e
 	}
 	defer tx.Rollback(ctx)
-	w, e := requireScopedWellTx(ctx, tx, "telemetry.read", well)
+	w, e := requireScopedWellTx(ctx, tx, "telemetry.read", expected.ID)
 	if e != nil {
 		return out, e
 	}
-	ids := []string{"pulse:" + strconv.FormatInt(well, 10)}
+	if w.Revision != expected.Revision || (w.UnitekID == nil) != (expected.UnitekID == nil) || w.UnitekID != nil && *w.UnitekID != *expected.UnitekID {
+		return out, domain.NewError(domain.Duplicate, "table_export_source_changed")
+	}
+	ids := []string{"pulse:" + strconv.FormatInt(expected.ID, 10)}
 	if w.UnitekID != nil {
 		ids = append(ids, strconv.FormatInt(*w.UnitekID, 10))
 	}
-	// Pulse-owned measurement overrides the legacy identity at exactly the same timestamp.
-	base := sqlBuilder.Select("DISTINCT ON (measured_at) well_id,measured_at,values,quality").From("telemetry_measurement").Where(sq.Eq{"well_id": ids}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at", "well_id DESC")
+	// Both source layers are merged before filtering. A nonmatching Pulse row still shadows remote data.
+	if remote == nil {
+		remote = []domain.Measurement{}
+	}
+	raw, e := json.Marshal(remote)
+	if e != nil {
+		return out, e
+	}
+	if len(raw) > domain.MaxTableExportPayload {
+		return out, &domain.ExportLimitError{Reason: "bytes"}
+	}
+	local := sqlBuilder.Select("well_id,measured_at,values,quality").Column(sq.Expr("CASE WHEN well_id=? THEN 2 ELSE 1 END AS export_priority", ids[0])).From("telemetry_measurement").Where(sq.Eq{"well_id": ids}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end})
+	remoteRows := sqlBuilder.Select("remote.well_id,remote.timestamp AS measured_at,remote.values,COALESCE(remote.quality,'') AS quality,0 AS export_priority").FromSelect(sqlBuilder.Select().Column(sq.Expr("?::jsonb AS payload", raw)), "input").CrossJoin(`LATERAL jsonb_to_recordset(input.payload) AS remote(well_id text,"timestamp" timestamptz,"values" jsonb,quality text)`).Where(sq.GtOrEq{"remote.timestamp": start}).Where(sq.LtOrEq{"remote.timestamp": end}).PlaceholderFormat(sq.Question)
+	combined := local.SuffixExpr(sq.Expr("UNION ALL (?)", remoteRows))
+	base := sqlBuilder.Select("DISTINCT ON (measured_at) well_id,measured_at,values,quality").FromSelect(combined, "merged").OrderBy("measured_at", "export_priority DESC")
+
 	missing := sq.Or{}
 	for _, channel := range channels {
 		if channel == "R_izol" {
@@ -158,6 +175,9 @@ func (r *Repository) ExportCalculationRuns(ctx context.Context, version string, 
 	}
 	if e = a.Require("runs.export"); e != nil {
 		return out, e
+	}
+	if version == "" && !a.FullApplicationScope() {
+		return out, domain.NewError(domain.Forbidden, "Требуется полная область приложения")
 	}
 	q := sqlBuilder.Select("r.id,r.started_at AT TIME ZONE current_setting('TimeZone') AS started_at,r.finished_at AT TIME ZONE current_setting('TimeZone') AS finished_at,r.status,r.trigger,r.profile,r.cohort_version,s.snapshot_id,s.provenance_status,r.enqueued_at,r.execution_started_at,r.failure_reason_code," + runStateSQL).From("ml_run r").LeftJoin("ml_run_snapshot s ON s.run_id=r.id").Column("CASE WHEN r.status='queued' THEN NULL ELSE r.execution_started_at END AS export_started_at").Column("CASE WHEN r.execution_started_at IS NULL OR r.status='queued' THEN NULL ELSE GREATEST(0,floor(extract(epoch FROM (COALESCE(r.finished_at AT TIME ZONE current_setting('TimeZone'),transaction_timestamp())-r.execution_started_at)))) END AS duration")
 	if version != "" {

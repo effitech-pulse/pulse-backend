@@ -52,6 +52,7 @@ var tableFields = map[string]map[string]tableField{
 }
 
 func init() {
+	tableFields["connections"] = map[string]tableField{"id": {"decimal", "contains"}, "well_number": {"text", "contains"}, "unitek_id": {"text", "contains"}, "armits_id": {"text", "contains"}}
 	tableFields["wells"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "responsible": {"text", "contains"}}
 	tableFields["fund"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "assessment": {"number", "in"}, "data_ok": {"bool", "in"}, "window_end": {"time", "range"}}
 	tableFields["alerts"] = map[string]tableField{"id": {"decimal", "contains range in"}, "number": {"text", "contains"}, "assessment": {"number", "in"}, "processing": {"text", "in"}, "reason": {"text", "contains"}, "window_end": {"time", "range"}, "owner": {"text", "in"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "app_well_id": {"decimal", "contains in"}, "status": {"text", "contains in"}, "well": {"text", "contains"}, "reason_code": {"text", "contains"}}
