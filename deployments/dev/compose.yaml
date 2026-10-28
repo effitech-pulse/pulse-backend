@@ -3,7 +3,7 @@ x-logs: &logs
   driver: local
   options: {max-size: "10m", max-file: "3"}
 x-api-env: &api-env
-  DATABASE_URL: postgresql://pulse_dev:${PULSE_DB_PASSWORD:?private env required}@postgres:5432/pulse_dev?sslmode=disable&search_path=dev_stand,public
+  DATABASE_URL: postgresql://pulse_dev:${PULSE_DB_PASSWORD:?private env required}@postgres:5432/pulse_dev?sslmode=disable&search_path=dev_stand,public&jit=off
   HTTP_ADDR: :8000
   AUTH_MODE: local
   AUTH_COOKIE_SECURE: "false"

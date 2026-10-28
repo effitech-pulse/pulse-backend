@@ -68,6 +68,15 @@ Go, Node, Nginx, distroless, PG, Superset и O2 имеют точные pin.
 Повтор ready seed — no-op; он не
 возвращает изменённые пользователем пароли/профили/оборудование к исходному виду.
 `up`, restart и `down` не выполняют migrate/seed/reset/BI publication.
+После проверки ready manifest `up` обновляет статистику десяти небольших таблиц
+авторизации перед запуском core. Повторить это отдельно можно командой
+`./deployments/dev/dev.sh analyze-auth`: она требует ready target и не запускает
+сервисы. ANALYZE ограничен схемой `dev_stand`, lock timeout2с и statement timeout15с;
+ошибка останавливает `up` до запуска core. Telemetry/domain tables не сканируются.
+Dev backend передаёт `jit=off` при создании каждого PostgreSQL-соединения, чтобы
+избежать JIT-компиляции коротких запросов авторизации. Глобальная настройка PG,
+права и свежие проверки сессии/полномочий остаются прежними. Для применения
+DSN требуется recreate backend; restart существующего контейнера его не меняет.
 
 После первой успешной `bi-refresh` команда `up` возобновляет имеющиеся BI сервисы
 без bootstrap. После `observability-up` diagnostics также возобновляется, если
@@ -146,7 +155,8 @@ DB и private artifacts, затем возобновляет ранее рабо
 надо quiesce отдельно; backup отказывает при active own jobs label. Он сохраняет
 source lock, credentials, snapshots и keys. Restore разрешён только в новый own
 project/volume, сверяет checksums и не трогает source stand. После восстановления
-возвращаются least-privilege grants; порт принадлежит отдельной PG копии. Для
+возвращаются least-privilege grants и статистика таблиц авторизации (ANALYZE);
+порт принадлежит отдельной PG копии. Для
 полной проверки login используйте отдельные app endpoints/ports этой копии.
 
 `reset` требует `--confirm-target` с точным UUID, `--backup-dir` с проверенным

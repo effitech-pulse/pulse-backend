@@ -72,6 +72,7 @@ case ${1:-status} in
       exit 1
     fi
     if ! ready; then echo 'Initialization required: run explicit seed; only PostgreSQL started.'; exit 0; fi
+    python3 "$HERE/backup.py" analyze-auth
     "${COMPOSE[@]}" up -d backend data ml frontend
     if [ -s "$PULSE_PRIVATE_DIR/bi-publication.txt" ]; then
       "${COMPOSE[@]}" --profile analytics up -d superset bi-gateway
@@ -80,6 +81,9 @@ case ${1:-status} in
       if cutoff_latched; then echo "Diagnostics cutoff remains latched; core/BI resumed"; else "$0" observability-up; fi
     fi
     echo 'Core started; prior BI publication resumed without bootstrap/refresh.'  ;;
+  analyze-auth)
+    ready || { echo 'Existing ready target required; no implicit seed'; exit 1; }
+    python3 "$HERE/backup.py" analyze-auth ;;
   seed)
     "${COMPOSE[@]}" up -d postgres
     for _ in $(seq 1 40); do
@@ -184,5 +188,5 @@ PYLAUNCH
     curl --fail --silent --show-error http://127.0.0.1:8058/health ;;
   backup|restore|reset) if [ "$1" = reset ]; then stop_live_guard;stop_watchdog; fi; python3 "$HERE/backup.py" "$@" ;;
   jobs-new-run) shift; "$HERE/jobs.sh" new-run "$@" --root "$PULSE_PRIVATE_DIR/jobs" ;;
-  *) echo 'preflight|build|seed|up|down|status|live-prepare|live-up|live-down|live-status|live-recover|smoke|bi-refresh|observability-up|observability-recover|backup|restore|jobs-new-run|reset';exit 2 ;;
+  *) echo 'preflight|build|seed|analyze-auth|up|down|status|live-prepare|live-up|live-down|live-status|live-recover|smoke|bi-refresh|observability-up|observability-recover|backup|restore|jobs-new-run|reset';exit 2 ;;
 esac

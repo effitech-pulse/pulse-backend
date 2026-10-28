@@ -2,6 +2,14 @@
 from __future__ import annotations
 
 
+# Fixed own-schema relations only: never scan telemetry or mutate authorization.
+AUTH_STATISTICS_SQL = """SET lock_timeout='2s'; SET statement_timeout='15s';
+ANALYZE dev_stand.auth_user, dev_stand.auth_session, dev_stand.auth_identity,
+ dev_stand.auth_rbac_state, dev_stand.auth_role, dev_stand.auth_role_permission,
+ dev_stand.auth_user_role, dev_stand.auth_group, dev_stand.auth_group_member,
+ dev_stand.auth_group_role;"""
+
+
 def validate_restore(source: str, target: str, volumes: list[str]) -> None:
     """Запрещает restore поверх исходного или постороннего окружения."""
     if source != 'pulse-devstand' or target == source or not target.startswith(source+'-restore'):
@@ -22,7 +30,7 @@ def main() -> None:
     import time
     import uuid
     from preflight import run, private_file
-    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['backup','restore','reset'])
+    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['backup','restore','reset','analyze-auth'])
     parser.add_argument('--backup-dir',type=Path);parser.add_argument('--restore-project');parser.add_argument('--port',type=int,default=56789)
     parser.add_argument('--confirm-target');parser.add_argument('--confirm-volume',action='append',default=[])
     args=parser.parse_args();private=Path(os.environ['PULSE_PRIVATE_DIR']);here=Path(__file__).parent
@@ -35,6 +43,10 @@ def main() -> None:
             with (input_path.open('rb') if input_path else open(os.devnull,'rb')) as src:
                 result=subprocess.run(command,stdin=src,stdout=out,stderr=subprocess.PIPE,timeout=300)
                 if result.returncode: raise RuntimeError('backup/restore command failed; private output retained')
+    if args.action=='analyze-auth':
+        execute(compose+['exec','-T','postgres','psql','-X','-U','pulse_dev','-d','pulse_dev','-v','ON_ERROR_STOP=1','-qc',AUTH_STATISTICS_SQL])
+        print('Authorization statistics refreshed')
+        return
     if args.action=='reset':
         if args.confirm_target!=os.environ['PULSE_TARGET_UUID'] or not args.backup_dir: raise ValueError('exact target and fresh backup required')
         manifest=json.loads((args.backup_dir/'manifest.json').read_text())
@@ -107,6 +119,7 @@ def main() -> None:
         execute(['docker','exec','-i',name,'psql','-U','pulse_dev','-d','pulse_dev_bi'],input_path=here/'provision-bi.sql')
         run(['docker','exec',name,'psql','-U','pulse_dev','-d','pulse_dev','-v','ON_ERROR_STOP=1','-qc','GRANT USAGE ON SCHEMA dev_dataset TO pulse_dev_reader; GRANT SELECT ON dev_dataset.registry,dev_dataset.telemetry,dev_dataset.identity TO pulse_dev_reader'])
         run(['docker','exec',name,'psql','-U','pulse_dev','-d','pulse_dev_bi','-v','ON_ERROR_STOP=1','-qc','GRANT USAGE ON SCHEMA curated TO pulse_bi_reader; GRANT SELECT ON ALL TABLES IN SCHEMA curated TO pulse_bi_reader'])
+        run(['docker','exec',name,'psql','-X','-U','pulse_dev','-d','pulse_dev','-v','ON_ERROR_STOP=1','-qc',AUTH_STATISTICS_SQL])
         print(f'restore database ready: {target} port={args.port}; source stand preserved')
 
 if __name__=='__main__':main()
