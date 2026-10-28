@@ -23,7 +23,7 @@ func passportHistoryRows(ctx context.Context, tx pgx.Tx, ids []int64, req domain
 }
 func (r *Repository) PassportHistoryTable(ctx context.Context, policy domain.PassportPolicy, id domain.PassportID, req domain.TableRequest) (domain.TableRows[domain.PassportEvent], error) {
 	var zero domain.TableRows[domain.PassportEvent]
-	if req.PageSize < 1 || req.PageSize > 50 {
+	if req.PageSize < 1 || req.PageSize > 50 && req.PageSize != domain.MaxTableExportRows {
 		return zero, passportError(domain.Invalid, "invalid_table_query")
 	}
 	tx, e := passportTx(ctx, r, true)

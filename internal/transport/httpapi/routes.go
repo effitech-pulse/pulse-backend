@@ -24,6 +24,7 @@ func (s *Server) routes() *gin.Engine {
 		c.Data(http.StatusOK, "application/json", openAPI)
 	})
 	api := router.Group(s.Config.Prefix)
+	api.POST("/table-exports/:report_key", s.wrap(s.tableExport))
 	s.registerEquipmentPassportRoutes(api)
 	s.registerWorkRecordRoutes(api)
 	api.GET("/wells/:well_id/daily-flow", s.wrap(s.dailyFlowRead))

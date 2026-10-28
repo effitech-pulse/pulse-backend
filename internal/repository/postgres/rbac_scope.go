@@ -102,3 +102,35 @@ func requireScopedWellTx(ctx context.Context, tx db, permission domain.Permissio
 	}
 	return w, err
 }
+
+// peopleVisiblePredicate ограничивает место работы коллег текущей областью доступа actor.
+// Funds не являются свойством сотрудника; alias задаёт только код репозитория.
+func peopleVisiblePredicate(a domain.AuthorizationSnapshot, alias string) sq.Sqlizer {
+	if a.Require() != nil {
+		return sq.Expr("FALSE")
+	}
+	prefix := ""
+	if alias != "" {
+		prefix = alias + "."
+	}
+	terms := sq.And{}
+	if a.Organization == nil {
+		if a.LegacyScope.NGDUs != nil {
+			terms = append(terms, sq.Eq{prefix + "workplace_ngdu_id": *a.LegacyScope.NGDUs})
+		}
+		if a.LegacyScope.Departments != nil {
+			terms = append(terms, sq.Eq{prefix + "workplace_department_id": *a.LegacyScope.Departments})
+		}
+		return terms
+	}
+	switch a.Organization.Kind {
+	case "organization":
+	case "ngdu":
+		terms = append(terms, sq.Eq{prefix + "workplace_ngdu_id": *a.Organization.NGDUID})
+	case "department":
+		terms = append(terms, sq.Eq{prefix + "workplace_ngdu_id": *a.Organization.NGDUID, prefix + "workplace_department_id": *a.Organization.DepartmentID})
+	default:
+		return sq.Expr("FALSE")
+	}
+	return terms
+}

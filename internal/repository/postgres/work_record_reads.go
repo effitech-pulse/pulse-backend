@@ -44,7 +44,7 @@ func workRows(ctx context.Context, tx pgx.Tx, ids []int64, req domain.TableReque
 }
 func (r *Repository) WorkTable(ctx context.Context, policy domain.WorkPolicy, id domain.PassportID, req domain.TableRequest) (domain.TableRows[domain.WorkRecord], error) {
 	var zero domain.TableRows[domain.WorkRecord]
-	if req.PageSize < 1 || req.PageSize > 50 {
+	if req.PageSize < 1 || req.PageSize > 50 && req.PageSize != domain.MaxTableExportRows {
 		return zero, domain.WorkError(domain.Invalid, "invalid_table_query")
 	}
 	tx, e := passportTx(ctx, r, true)
@@ -87,7 +87,7 @@ func workHistoryRows(ctx context.Context, tx pgx.Tx, workID *domain.PassportID, 
 }
 func (r *Repository) WorkHistory(ctx context.Context, policy domain.WorkPolicy, id domain.PassportID, req domain.TableRequest) (domain.TableRows[domain.WorkEvent], error) {
 	var zero domain.TableRows[domain.WorkEvent]
-	if req.PageSize < 1 || req.PageSize > 50 {
+	if req.PageSize < 1 || req.PageSize > 50 && req.PageSize != domain.MaxTableExportRows {
 		return zero, domain.WorkError(domain.Invalid, "invalid_table_query")
 	}
 	tx, e := passportTx(ctx, r, true)

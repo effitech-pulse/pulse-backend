@@ -12,11 +12,8 @@ func (r *Repository) WorkplaceOptions(ctx context.Context, actor int64) (out dom
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	out = domain.WorkplaceOptions{NGDUs: []domain.Reference{}, Departments: []domain.Reference{}, Pairs: []domain.OrganizationPair{}}
-	err = r.withPeople(ctx, actor, func(conn db) error {
-		a, e := authorization(ctx, conn, actor)
-		if e != nil {
-			return e
-		}
+	err = r.withPeople(ctx, actor, func(conn db, a domain.AuthorizationSnapshot) error {
+		var e error
 		if a.Require("users.create") != nil && a.Require("users.update") != nil {
 			return domain.NewError(domain.Forbidden, "Недостаточно прав")
 		}

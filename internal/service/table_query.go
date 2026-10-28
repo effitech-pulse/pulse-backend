@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	exportschema "github.com/effitech-pulse/pulse-contracts/http/tableexports/v1"
 )
 
 type tableField struct {
@@ -49,6 +50,22 @@ var tableFields = map[string]map[string]tableField{
 	"access_preview":            {"user_name": {"text", "contains"}, "before_organization": {"text", "contains"}, "after_organization": {"text", "contains"}, "before_active": {"bool", "in"}, "after_active": {"bool", "in"}, "added_permissions": {"text", "in"}, "removed_permissions": {"text", "in"}, "source_role_ids": {"decimal", "in"}, "source_group_ids": {"decimal", "in"}},
 	"access_members":            {"name": {"text", "contains"}, "login": {"text", "contains"}, "role_ids": {"decimal", "in"}, "group_ids": {"decimal", "in"}, "organization_kind": {"text", "in"}, "ngdu_id": {"decimal", "in"}, "department_id": {"decimal", "in"}, "active": {"bool", "in"}},
 }
+
+func init() {
+	tableFields["wells"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "responsible": {"text", "contains"}}
+	tableFields["fund"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "assessment": {"number", "in"}, "data_ok": {"bool", "in"}, "window_end": {"time", "range"}}
+	tableFields["alerts"] = map[string]tableField{"id": {"decimal", "contains range in"}, "number": {"text", "contains"}, "assessment": {"number", "in"}, "processing": {"text", "in"}, "reason": {"text", "contains"}, "window_end": {"time", "range"}, "owner": {"text", "in"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "app_well_id": {"decimal", "contains in"}, "status": {"text", "contains in"}, "well": {"text", "contains"}, "reason_code": {"text", "contains"}}
+	tableFields["calculation-runs"] = map[string]tableField{"id": {"decimal", "range"}, "state": {"text", "in"}, "started_at": {"time", "range"}, "duration": {"number", "range"}, "result": {"text", "contains"}}
+	tableFields["telemetry"] = map[string]tableField{"timestamp": {"time", "range"}, "quality": {"text", "in contains"}}
+	if schema, ok := exportschema.Get("telemetry", "default", 1); ok {
+		for _, col := range schema.Columns {
+			if strings.HasPrefix(col.Key, "parameter:") {
+				tableFields["telemetry"][strings.TrimPrefix(col.Key, "parameter:")] = tableField{"number", "range"}
+			}
+		}
+	}
+}
+
 var canonicalTableDecimal = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
 var tableCursorKey = func() []byte {
@@ -158,24 +175,26 @@ func tableValue(raw json.RawMessage, kind string) (json.RawMessage, error) {
 	out, err := json.Marshal(v)
 	return out, err
 }
-func parseTableRequest(ctx context.Context, dataset string, parent int64, raw string, size int, cursor string, bindings ...string) (domain.TableRequest, error) {
+
+// NormalizeTableQuery проверяет и канонизирует условия независимо от публичной пагинации.
+func NormalizeTableQuery(dataset, raw string) (domain.TableQuery, error) {
 	var req domain.TableRequest
 	fields, ok := tableFields[dataset]
-	if !ok || len(raw) > 16384 || size < 1 || size > 100 {
-		return req, tableInvalid()
+	if !ok || len(raw) > 16384 {
+		return req.Query, tableInvalid()
 	}
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&req.Query) != nil {
-		return req, tableInvalid()
+		return req.Query, tableInvalid()
 	}
 	var extra any
 	if dec.Decode(&extra) != io.EOF {
-		return req, tableInvalid()
+		return req.Query, tableInvalid()
 	}
 	q := &req.Query
 	if q.Version != 1 || len(q.Filters) > 64 || len(q.Sort) > 64 {
-		return req, tableInvalid()
+		return req.Query, tableInvalid()
 	}
 	if q.Filters == nil {
 		q.Filters = []domain.TableFilter{}
@@ -186,7 +205,7 @@ func parseTableRequest(ctx context.Context, dataset string, parent int64, raw st
 	seen := map[string]bool{}
 	for _, s := range q.Sort {
 		if _, ok := fields[s.Field]; !ok || seen[s.Field] || s.Direction != "asc" && s.Direction != "desc" {
-			return req, tableInvalid()
+			return req.Query, tableInvalid()
 		}
 		seen[s.Field] = true
 	}
@@ -194,35 +213,35 @@ func parseTableRequest(ctx context.Context, dataset string, parent int64, raw st
 		f := &q.Filters[i]
 		field, ok := fields[f.Field]
 		if !ok || !strings.Contains(" "+field.ops+" ", " "+f.Op+" ") {
-			return req, tableInvalid()
+			return req.Query, tableInvalid()
 		}
 		switch f.Op {
 		case "contains":
 			if field.kind == "decimal_text" && f.Value != nil {
 				n, e := strconv.ParseInt(*f.Value, 10, 64)
 				if e != nil || n < 1 || strconv.FormatInt(n, 10) != *f.Value {
-					return req, tableInvalid()
+					return req.Query, tableInvalid()
 				}
 			}
 			if f.Value == nil || utf8.RuneCountInString(*f.Value) > 120 || f.Values != nil || f.From != nil || f.To != nil {
-				return req, tableInvalid()
+				return req.Query, tableInvalid()
 			}
 		case "in":
 			if f.Value != nil || f.From != nil || f.To != nil || len(f.Values) > 100 {
-				return req, tableInvalid()
+				return req.Query, tableInvalid()
 			}
 			for j, v := range f.Values {
-				if bytes.Equal(v, []byte("null")) && !((dataset == "audit" && f.Field == "actor") || (dataset == "events" && (f.Field == "verdict" || f.Field == "review_status" || f.Field == "conclusion")) || ((dataset == "access_users" || dataset == "access_members") && (f.Field == "organization_kind" || f.Field == "ngdu_id" || f.Field == "department_id"))) {
-					return req, tableInvalid()
+				if bytes.Equal(v, []byte("null")) && !(dataset == "fund" || dataset == "alerts" || (dataset == "audit" && f.Field == "actor") || (dataset == "events" && (f.Field == "verdict" || f.Field == "review_status" || f.Field == "conclusion")) || ((dataset == "access_users" || dataset == "access_members") && (f.Field == "organization_kind" || f.Field == "ngdu_id" || f.Field == "department_id"))) {
+					return req.Query, tableInvalid()
 				}
 				norm, err := tableValue(v, field.kind)
 				if err != nil {
-					return req, err
+					return req.Query, err
 				}
 				if dataset == "equipmenthistory" {
 					var value string
 					if json.Unmarshal(norm, &value) != nil {
-						return req, tableInvalid()
+						return req.Query, tableInvalid()
 					}
 					allowed := ""
 					switch f.Field {
@@ -234,20 +253,20 @@ func parseTableRequest(ctx context.Context, dataset string, parent int64, raw st
 						allowed = "manual excel"
 					}
 					if allowed != "" && !slices.Contains(strings.Fields(allowed), value) {
-						return req, tableInvalid()
+						return req.Query, tableInvalid()
 					}
 				}
 				f.Values[j] = norm
 			}
 		case "range", "overlap":
 			if f.Value != nil || f.Values != nil || len(f.From) == 0 && len(f.To) == 0 {
-				return req, tableInvalid()
+				return req.Query, tableInvalid()
 			}
 			for _, ptr := range []*json.RawMessage{&f.From, &f.To} {
 				if len(*ptr) > 0 {
 					v, err := tableValue(*ptr, field.kind)
 					if err != nil || bytes.Equal(v, []byte("null")) {
-						return req, tableInvalid()
+						return req.Query, tableInvalid()
 					}
 					*ptr = v
 				}
@@ -264,13 +283,13 @@ func parseTableRequest(ctx context.Context, dataset string, parent int64, raw st
 					at, _ := time.Parse(layout, a)
 					bt, _ := time.Parse(layout, b)
 					if at.After(bt) {
-						return req, tableInvalid()
+						return req.Query, tableInvalid()
 					}
 				} else {
 					a, okA := new(big.Rat).SetString(string(f.From))
 					b, okB := new(big.Rat).SetString(string(f.To))
 					if !okA || !okB || a.Cmp(b) > 0 {
-						return req, tableInvalid()
+						return req.Query, tableInvalid()
 					}
 				}
 			}
@@ -300,6 +319,20 @@ func parseTableRequest(ctx context.Context, dataset string, parent int64, raw st
 		return bytes.Compare(a, b) < 0
 	})
 	q.Filters = normalizedFilters
+	return req.Query, nil
+}
+
+func parseTableRequest(ctx context.Context, dataset string, parent int64, raw string, size int, cursor string, bindings ...string) (domain.TableRequest, error) {
+	var req domain.TableRequest
+	if size < 1 || size > 100 {
+		return req, tableInvalid()
+	}
+	query, err := NormalizeTableQuery(dataset, raw)
+	if err != nil {
+		return req, err
+	}
+	req.Query = query
+
 	principal, present := domain.CurrentPrincipal(ctx)
 	binding := struct {
 		Dataset   string

@@ -128,3 +128,15 @@ func TestAccessTableOrganizationFacetPreservesZeroNegativeAndMissing(t *testing.
 		t.Fatal("legacy missing organization invented a code")
 	}
 }
+
+func TestAccessTableTrustedFullSelection(t *testing.T) {
+	g := accessGraph{}
+	rows := make([]accessTableRow, 137)
+	for i := range rows {
+		rows[i] = accessTableRow{id: int64(i + 1), fields: map[string]accessTableValue{"name": accessText("Visible")}}
+	}
+	ids, total, next, e := accessTablePage(g, domain.TableRequest{Query: domain.TableQuery{Version: 1}, PageSize: 50000}, "roles", rows)
+	if e != nil || len(ids) != 137 || total != 137 || next != nil {
+		t.Fatalf("trusted full selection: %d %d %v %v", len(ids), total, next, e)
+	}
+}

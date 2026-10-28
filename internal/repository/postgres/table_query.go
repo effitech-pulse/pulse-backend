@@ -10,6 +10,8 @@ import (
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	exportschema "github.com/effitech-pulse/pulse-contracts/http/tableexports/v1"
+	"github.com/jackc/pgx/v5"
 )
 
 const tableUpper = "ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯӘӨҮҖҢҺ"
@@ -56,6 +58,25 @@ func tableDefinition(dataset string) (tableDataset, error) {
 		d.defaults = []domain.TableSort{{Field: "recorded_at", Direction: "desc"}}
 		d.columns = map[string]tableColumn{"recorded_at": {"e.recorded_at", "time", ""}, "action": {"e.action", "text", ""}, "slot": {"e.slot", "text", ""}, "source": {"e.source", "text", ""}, "actor_name": {"e.actor_name", "text", ""}, "reason": {"e.reason", "text", ""}, "changes": {"e.diff::text", "text", ""}}
 
+	case "calculation-runs":
+		d.stable = "id"
+		d.defaults = []domain.TableSort{{Field: "started_at", Direction: "desc"}}
+		d.columns = map[string]tableColumn{"id": {"id", "decimal", ""}, "state": {"state", "text", ""}, "started_at": {"export_started_at", "time", ""}, "duration": {"duration", "number", ""}, "result": {"result", "text", ""}}
+	case "telemetry":
+		d.stable = "timestamp"
+		d.defaults = []domain.TableSort{{Field: "timestamp", Direction: "asc"}}
+		d.columns = map[string]tableColumn{"timestamp": {"timestamp", "time", ""}, "quality": {"quality", "text", ""}}
+		schema, _ := exportschema.Get("telemetry", "default", 1)
+		for _, c := range schema.Columns {
+			if strings.HasPrefix(c.Key, "parameter:") {
+				key := strings.TrimPrefix(c.Key, "parameter:")
+				expr := "(values->>'" + strings.ReplaceAll(key, "'", "''") + "')::numeric"
+				if key == "R_izol" {
+					expr = "NULLIF(" + expr + ",9999)"
+				}
+				d.columns[key] = tableColumn{expr, "number", ""}
+			}
+		}
 	case "events":
 		return eventTableDefinition(), nil
 	case "people":
@@ -283,7 +304,7 @@ func (r *Repository) FileJobsTable(ctx context.Context, well int64, req domain.T
 	if e != nil {
 		return zero, e
 	}
-	tx, e := r.pool.Begin(ctx)
+	tx, e := r.pool.BeginTx(ctx, tableReadOptions(req))
 	if e != nil {
 		return zero, e
 	}
@@ -307,7 +328,7 @@ func (r *Repository) FileJobsTable(ctx context.Context, well int64, req domain.T
 // Повторная проверка authority и родителя происходит в той же транзакции, что страница.
 func authorizedTableRows[T any](ctx context.Context, r *Repository, permission domain.Permission, well *int64, q sq.SelectBuilder, dataset string, req domain.TableRequest) (domain.TableRows[T], error) {
 	var zero domain.TableRows[T]
-	tx, err := r.pool.Begin(ctx)
+	tx, err := r.pool.BeginTx(ctx, tableReadOptions(req))
 	if err != nil {
 		return zero, err
 	}
@@ -330,4 +351,13 @@ func authorizedTableRows[T any](ctx context.Context, r *Repository, permission d
 		return zero, err
 	}
 	return out, tx.Commit(ctx)
+}
+
+// Полная выгрузка фиксирует authority и связанные данные одним RR snapshot.
+// FOR SHARE требует read-write transaction даже при отсутствии записей.
+func tableReadOptions(req domain.TableRequest) pgx.TxOptions {
+	if req.PageSize == 50000 {
+		return pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
+	}
+	return pgx.TxOptions{}
 }

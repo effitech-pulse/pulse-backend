@@ -14143,6 +14143,68 @@
           ]
         ]
       }
+    },
+    "/api/v1/table-exports/{report_key}": {
+      "post": {
+        "tags": [
+          "tables"
+        ],
+        "summary": "Экспорт всей разрешённой выборки таблицы",
+        "operationId": "table_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Готовый файл XLSX или CSV"
+          },
+          "204": {
+            "description": "Нет строк для экспорта"
+          },
+          "400": {
+            "description": "Неизвестная схема, колонка, контекст или query"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "403": {
+            "description": "Нет действующего разрешения"
+          },
+          "404": {
+            "description": "Источник недоступен"
+          },
+          "409": {
+            "description": "Источник или полномочия изменились"
+          },
+          "413": {
+            "description": "Превышен лимит rows/bytes/cells"
+          },
+          "503": {
+            "description": "Полный источник временно недоступен"
+          },
+          "504": {
+            "description": "Истёк срок экспорта"
+          }
+        },
+        "x-authorization-scope": "SELF + registered report provider guards"
+      }
     }
   },
   "components": {
@@ -24667,6 +24729,52 @@
           "pairs"
         ],
         "additionalProperties": false
+      },
+      "TableExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "schema_version",
+          "view",
+          "table_query",
+          "context",
+          "columns"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "xlsx"
+            ]
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "view": {
+            "type": "string"
+          },
+          "table_query": {
+            "type": "object",
+            "description": "TableQuery v1, max16KiB; same filters and multisort as list, no cursor/page_size"
+          },
+          "context": {
+            "type": "object",
+            "description": "Closed report-specific keys from pulse-contracts tableexports/v1 registry. IDs are canonical decimal strings."
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered subset of registered visual column keys"
+          }
+        }
       }
     },
     "securitySchemes": {

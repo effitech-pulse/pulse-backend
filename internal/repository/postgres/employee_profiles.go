@@ -29,10 +29,10 @@ func workplaceJoins(q sq.SelectBuilder) sq.SelectBuilder {
 func managedProfile(ctx context.Context, conn db, id int64) (domain.ManagedProfile, error) {
 	return one[domain.ManagedProfile](ctx, conn, workplaceJoins(sqlBuilder.Select("u.profile_revision::text AS revision", "u.job_title", workplaceProjection, "u.manager_account_id::text AS manager_id").From("auth_user u")).Where(sq.Eq{"u.id": id}))
 }
-func profileProjection() sq.SelectBuilder {
-	return workplaceJoins(sqlBuilder.Select("u.id::text AS id", "u.name", "u.active", "u.job_title", workplaceProjection, `CASE WHEN m.id IS NULL THEN NULL ELSE jsonb_build_object('id',m.id::text,'name',m.name,'job_title',m.job_title,'active',m.active) END AS manager`).From("auth_user u").LeftJoin("auth_user m ON m.id=u.manager_account_id"))
+func profileProjection(a domain.AuthorizationSnapshot) sq.SelectBuilder {
+	return workplaceJoins(sqlBuilder.Select("u.id::text AS id", "u.name", "u.active", "u.job_title", workplaceProjection, `CASE WHEN m.id IS NULL THEN NULL ELSE jsonb_build_object('id',m.id::text,'name',m.name,'job_title',m.job_title,'active',m.active) END AS manager`).From("auth_user u").JoinClause(sq.Expr("LEFT JOIN auth_user m ON m.id=u.manager_account_id AND ?", peopleVisiblePredicate(a, "m")))).Where(peopleVisiblePredicate(a, "u"))
 }
-func (r *Repository) withPeople(ctx context.Context, actor int64, fn func(db) error) error {
+func (r *Repository) withPeople(ctx context.Context, actor int64, fn func(db, domain.AuthorizationSnapshot) error) error {
 	tx, e := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if e != nil {
 		return e
@@ -53,7 +53,7 @@ func (r *Repository) withPeople(ctx context.Context, actor int64, fn func(db) er
 			return domain.NewError(domain.Unauthorized, "Полномочия изменены; войдите снова")
 		}
 	}
-	if e = fn(tx); e != nil {
+	if e = fn(tx, a); e != nil {
 		return e
 	}
 	return tx.Commit(ctx)
@@ -89,8 +89,8 @@ func (r *Repository) ListPeople(ctx context.Context, actor int64, q domain.Peopl
 		}
 		last = c.Last
 	}
-	e = r.withPeople(ctx, actor, func(conn db) error {
-		query := profileProjection().Where(sq.Gt{"u.id": last}).OrderBy("u.id").Limit(uint64(q.Limit + 1))
+	e = r.withPeople(ctx, actor, func(conn db, a domain.AuthorizationSnapshot) error {
+		query := profileProjection(a).Where(sq.Gt{"u.id": last}).OrderBy("u.id").Limit(uint64(q.Limit + 1))
 		if !q.IncludeInactive {
 			query = query.Where(sq.Eq{"u.active": true})
 		}
@@ -116,9 +116,9 @@ func (r *Repository) ListPeople(ctx context.Context, actor int64, q domain.Peopl
 	return
 }
 func (r *Repository) EmployeeProfile(ctx context.Context, actor, target int64) (out domain.EmployeeProfile, e error) {
-	e = r.withPeople(ctx, actor, func(conn db) error {
+	e = r.withPeople(ctx, actor, func(conn db, a domain.AuthorizationSnapshot) error {
 		var err error
-		out, err = one[domain.EmployeeProfile](ctx, conn, profileProjection().Where(sq.Eq{"u.id": target}))
+		out, err = one[domain.EmployeeProfile](ctx, conn, profileProjection(a).Where(sq.Eq{"u.id": target}))
 		return err
 	})
 	return

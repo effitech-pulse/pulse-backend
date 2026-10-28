@@ -25,7 +25,8 @@ import (
 var openAPI = api.Specification
 
 type Server struct {
-	DailyFlow *service.DailyFlow
+	DailyFlow    *service.DailyFlow
+	TableExports *service.TableExports
 
 	Notifications      *service.Notifications
 	EquipmentPassports *service.EquipmentPassports
@@ -77,6 +78,20 @@ func writeError(c *gin.Context, err error) {
 	if private, _ := c.Get("notification_private"); private == true {
 		err = notificationHTTPError(err)
 	}
+	if status := tableExportHTTPStatus(err); status != 0 {
+		_ = writeJSON(c, status, struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+			Detail  any    `json:"detail"`
+		}{Code: "table_export_limit_exceeded", Message: "table_export_limit_exceeded", Detail: func() string {
+			var limit *domain.ExportLimitError
+			if errors.As(err, &limit) {
+				return limit.Reason
+			}
+			return "rows"
+		}()})
+		return
+	}
 	var e *domain.Error
 	if !errors.As(err, &e) {
 		slog.ErrorContext(c.Request.Context(), "request failed", "error_code", "internal_error")
@@ -91,7 +106,7 @@ func writeError(c *gin.Context, err error) {
 	switch e.Kind {
 	case domain.Invalid:
 		status = 422
-		if e.Message == "invalid_table_query" || e.Message == "invalid_table_cursor" {
+		if e.Message == "invalid_table_query" || e.Message == "invalid_table_cursor" || e.Message == "invalid_table_export" {
 			status = 400
 		}
 	case domain.Missing:
@@ -106,6 +121,10 @@ func writeError(c *gin.Context, err error) {
 		status = 429
 	case domain.Unavailable:
 		status = 503
+	case "table_export_timeout":
+		status = 504
+	case "table_export_limit_exceeded":
+		status = 413
 	case "analytics_disabled":
 		status = 502
 	}

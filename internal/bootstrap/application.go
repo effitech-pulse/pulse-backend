@@ -11,6 +11,7 @@ import (
 
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/grpcml"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/parameterfile"
+	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/telemetry"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -165,6 +166,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		pool.Close()
 		return nil, err
 	}
+	server.TableExports = service.NewTableExports(service.TableExportDependencies{Catalog: server.Catalog, Access: server.Access, ML: server.ML, Integrations: server.Integrations, Checks: server.Checks, FileJobs: server.FileJobs, Events: server.Events, EquipmentPassports: server.EquipmentPassports, WorkRecords: server.WorkRecords, Parameters: server.Parameters}, spreadsheet.TableExportEncoder{})
 	return &Application{HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
 }
 
