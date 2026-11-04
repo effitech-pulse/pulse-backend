@@ -135,6 +135,36 @@
               ],
               "default": "current"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -493,6 +523,36 @@
               "default": false
             },
             "description": "Расширяет Pulse-экспорт полями ACTIVE, ARCHIVED_AT, RESPONSIBLE, REVISION; прежние четыре колонки сохраняются первыми."
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -565,6 +625,36 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -627,6 +717,36 @@
                 }
               ],
               "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -2707,6 +2827,36 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -2877,6 +3027,36 @@
                 }
               ],
               "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -3931,6 +4111,36 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -4158,6 +4368,36 @@
               "format": "int64",
               "minimum": 1
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -4248,6 +4488,36 @@
               "type": "integer",
               "format": "int64",
               "minimum": 1
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -4404,6 +4674,36 @@
               "format": "int64",
               "minimum": 1
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -4469,6 +4769,36 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -4577,6 +4907,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -4683,6 +5043,36 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -5257,6 +5647,36 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -5310,6 +5730,36 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -5403,6 +5853,36 @@
               "maxLength": 16384
             },
             "description": "Signed process-scoped opaque cursor bound to endpoint/query/current principal+scope/parent/page size. API restart invalidates it. Invalid/mismatched token:400 message invalid_table_cursor; restart from first page."
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -5564,6 +6044,36 @@
               "type": "integer",
               "format": "int64",
               "minimum": 1
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -5873,6 +6383,36 @@
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -6134,6 +6674,36 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -8683,6 +9253,36 @@
             "schema": {
               "$ref": "#/components/schemas/PassportID"
             }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ]
       }
@@ -8845,6 +9445,36 @@
               "maximum": 50
             },
             "description": "Alias for page_size only without table_query/page_size."
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ]
       }
@@ -8972,7 +9602,39 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ]
       }
     },
     "/api/v1/equipment-passports/import/previews": {
@@ -9109,7 +9771,39 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ]
       }
     },
     "/api/v1/equipment-passports/previews/{preview_id}": {
@@ -9487,6 +10181,36 @@
               "format": "uuid"
             },
             "description": "Canonical UUID. Actor+operation scoped; retry same body/key after timeout. New key on consumed preview returns410."
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -9878,7 +10602,39 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ]
       }
     },
     "/api/v1/wells/{well_id}/daily-flow": {
@@ -12147,6 +12903,36 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/NotificationDecimalID"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -14519,7 +15305,38 @@
         "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": "Scoped current projection; immutable command receipt where applicable",
@@ -14945,6 +15762,36 @@
               "pattern": "^[1-9][0-9]*$",
               "maxLength": 19,
               "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Intent",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Token",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "X-Pulse-UA-Action",
+            "in": "header",
+            "required": false,
+            "description": "Optional UA attribution; invalid, expired or unavailable attribution never rejects the primary domain request. Server route/body selects the closed action; selector only disambiguates allowlisted read actions.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         ],
@@ -15859,6 +16706,128 @@
           "filechecks.read"
         ],
         "operationId": "fileJobExactReviewEvent"
+      }
+    },
+    "/api/v1/ua/intents": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Приём закрытого каталога UA intents",
+        "operationId": "ua_intents_post",
+        "description": "Local personal session + RBAC enforce, current collection gate, enrollment and acknowledged notice required before deduplication. Token binds verified session/account/epoch/policy/generation and expires after 15 minutes. UTF-8 strict JSON <=16 KiB, 1..20 events. Server acceptance day/cohort/time only. 2000/account/day and 100000/app/day; 60/account/min and 1000/app/min. Accepted replay consumes no event quota. At most two delivery aliases per accepted intent; extra aliases rejected without storage. Invalid actions and quota-denied UUIDs reserve no identity. Same captured token keeps issued-day quota denial across midnight; a new token may first accept a previously unpersisted UUID. Client outcome and arbitrary attributes are forbidden.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UAIntentBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                },
+                "description": "Seconds until next server minute."
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Current personal session response; Cache-Control: no-store",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAIngestResult"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -28206,6 +29175,118 @@
             "$ref": "#/components/schemas/ReviewEvent"
           }
         }
+      },
+      "UAIntentEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "intent_id",
+          "action_id",
+          "stage"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "intent_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "action_id": {
+            "type": "string",
+            "description": "Closed ua-catalog-v1 action; unknown action or stage yields invalid_action for this item."
+          },
+          "stage": {
+            "type": "string",
+            "description": "view or use; invalid stage yields per-item invalid_action."
+          }
+        }
+      },
+      "UAIntentBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "catalog_version",
+          "collection_token",
+          "events"
+        ],
+        "properties": {
+          "catalog_version": {
+            "type": "string",
+            "const": "ua-catalog-v1"
+          },
+          "collection_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/UAIntentEvent"
+            }
+          }
+        }
+      },
+      "UAIngestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accepted",
+          "rejected"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "replay"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "replay": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "code"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "invalid_action",
+                    "quota_exceeded"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -28343,5 +29424,63 @@
       "name": "events",
       "description": "История сохранённых предметных фактов; технический audit/Q1/Q2 отдельно."
     }
-  ]
+  ],
+  "x-ua-catalog": {
+    "version": "ua-catalog-v1",
+    "features": [
+      "wells",
+      "well_card",
+      "telemetry",
+      "risks",
+      "checks",
+      "reviews",
+      "equipment_passport",
+      "ua_tasks"
+    ],
+    "use_actions": [
+      "wells.apply_query",
+      "wells.open_card",
+      "wells.export",
+      "well_card.open_tab",
+      "well_card.save_metadata",
+      "well_card.archive",
+      "well_card.restore",
+      "telemetry.apply",
+      "telemetry.compare",
+      "risks.select_run",
+      "risks.apply_query",
+      "risks.open_explanation",
+      "risks.export",
+      "checks.submit_period",
+      "checks.submit_file",
+      "checks.open_saved",
+      "reviews.save_check",
+      "reviews.save_alert",
+      "reviews.save_file",
+      "equipment_passport.open_history",
+      "equipment_passport.preview_manual",
+      "equipment_passport.preview_xlsx",
+      "equipment_passport.commit",
+      "equipment_passport.export",
+      "ua_tasks.create",
+      "ua_tasks.start",
+      "ua_tasks.complete",
+      "ua_tasks.cancel",
+      "ua_tasks.reopen",
+      "ua_tasks.reassign",
+      "ua_tasks.edit",
+      "ua_tasks.link",
+      "ua_tasks.unlink"
+    ],
+    "view_actions": [
+      "wells.view",
+      "well_card.view",
+      "telemetry.view",
+      "risks.view",
+      "checks.view",
+      "reviews.view",
+      "equipment_passport.view",
+      "ua_tasks.view"
+    ]
+  }
 }

@@ -120,6 +120,8 @@ type UAAccessState struct {
 	Activation          UAActivation
 	AcknowledgedAt      *time.Time
 	Enrolled            bool
+	CohortID            string
+	SessionVerified     bool
 	EmployeePermissions []Permission
 }
 

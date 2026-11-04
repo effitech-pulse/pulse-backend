@@ -45,7 +45,7 @@ func applyFeatureMigrations(ctx context.Context, tx pgx.Tx, registry []featureMi
 	return nil
 }
 func validateUASchema(ctx context.Context, tx pgx.Tx) error {
-	for _, table := range []string{"ua_activation", "ua_policy_notice", "ua_enrollment", "ua_employee_grant", "ua_admin_event", "ua_task", "ua_task_event", "ua_task_command", "ua_task_result_link", "ua_source_fact", "ua_intent", "ua_outcome", "ua_eligibility_day", "ua_coverage_day", "ua_capture_outbox", "ua_feedback", "ua_subject_erasure"} {
+	for _, table := range []string{"ua_activation", "ua_policy_notice", "ua_enrollment", "ua_employee_grant", "ua_admin_event", "ua_task", "ua_task_event", "ua_task_command", "ua_task_result_link", "ua_source_fact", "ua_intent", "ua_intent_delivery", "ua_ingest_day", "ua_ingest_rate", "ua_outcome", "ua_eligibility_day", "ua_coverage_day", "ua_capture_outbox", "ua_feedback", "ua_subject_erasure"} {
 		var exists bool
 		if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=$1)`, table).Scan(&exists); e != nil {
 			return e
@@ -54,7 +54,7 @@ func validateUASchema(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("missing UA table %s", table)
 		}
 	}
-	for table, columns := range map[string][]string{"manual_check": {"actor_kind", "actor_account_id", "source_recorded_at"}, "review_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "well_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "file_job": {"ua_actor_kind"}} {
+	for table, columns := range map[string][]string{"manual_check": {"actor_kind", "actor_account_id", "source_recorded_at"}, "review_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "well_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "file_job": {"ua_actor_kind"}, "ua_intent": {"session_digest", "authz_epoch", "policy_version", "activation_generation", "app_scope", "cohort_version"}, "ua_coverage_day": {"quota_gap"}} {
 		for _, column := range columns {
 			var exists bool
 			if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1 AND column_name=$2)`, table, column).Scan(&exists); e != nil {

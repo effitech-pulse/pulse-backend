@@ -8,11 +8,12 @@ import (
 )
 
 type UAOptions struct {
-	AuthMode  string
-	Scope     FundScope
-	Policy    domain.UAPolicy
-	Now       func() time.Time
-	CursorKey []byte
+	AuthMode     string
+	Scope        FundScope
+	Policy       domain.UAPolicy
+	Now          func() time.Time
+	CursorKey    []byte
+	IngestLimits domain.UAIngestLimits
 }
 type UAAccessStore interface {
 	UAAccessState(context.Context, domain.UAScope) (domain.UAAccessState, error)
@@ -39,4 +40,9 @@ type UAResultStore interface {
 	UATaskStore
 	ListUAResults(context.Context, domain.UAScope, domain.UAResultQuery) (domain.UAResultRecords, error)
 	OpenUAResult(context.Context, domain.UAScope, domain.UAOpenInput) (domain.UAOpenTarget, error)
+}
+
+type UAUsageStore interface {
+	UAAccessStore
+	IngestUAIntents(context.Context, domain.UAScope, domain.UAIntentBatch) (domain.UAIngestResult, error)
 }

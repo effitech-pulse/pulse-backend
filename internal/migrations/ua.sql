@@ -112,8 +112,22 @@ CREATE TABLE ua_intent (
  action text NOT NULL CHECK(char_length(action)<=100),catalog_version text NOT NULL CHECK(catalog_version='ua-catalog-v1'),
  stage text NOT NULL CHECK(stage IN('view','use')),accepted_at timestamptz NOT NULL,accepted_day date NOT NULL,
  cohort_id text NOT NULL,fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32),
+ session_digest text NOT NULL CHECK(session_digest ~ '^[0-9a-f]{64}$'),authz_epoch bigint NOT NULL CHECK(authz_epoch>0),policy_version text NOT NULL,activation_generation bigint NOT NULL CHECK(activation_generation>0),app_scope text NOT NULL CHECK(app_scope IN('research','cohort')),cohort_version text NOT NULL,
  disposition text NOT NULL DEFAULT 'pending' CHECK(disposition IN('pending','unknown','resolved')),
  PRIMARY KEY(subject_id,intent_id),UNIQUE(subject_id,event_id)
+);
+-- Delivery aliases are bounded independently of accepted use/event quota.
+CREATE TABLE ua_intent_delivery (
+ subject_id bigint NOT NULL,event_id uuid NOT NULL,intent_id uuid NOT NULL,slot smallint NOT NULL CHECK(slot IN(1,2)),
+ PRIMARY KEY(subject_id,event_id),UNIQUE(subject_id,intent_id,slot),
+ FOREIGN KEY(subject_id,intent_id) REFERENCES ua_intent(subject_id,intent_id) ON DELETE CASCADE
+);
+CREATE TABLE ua_ingest_day (
+ day date NOT NULL,subject_id bigint NOT NULL CHECK(subject_id>=0),accepted_count integer NOT NULL DEFAULT 0 CHECK(accepted_count BETWEEN 0 AND 100000),exhausted boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(day,subject_id),CHECK(subject_id=0 OR accepted_count<=2000)
+);
+CREATE TABLE ua_ingest_rate (
+ subject_id bigint PRIMARY KEY CHECK(subject_id>=0),minute_start timestamptz NOT NULL,post_count integer NOT NULL CHECK(post_count BETWEEN 0 AND 1000),CHECK(subject_id=0 OR post_count<=60)
 );
 CREATE INDEX ua_intent_cohort ON ua_intent(cohort_id,accepted_day,feature,subject_id);
 CREATE INDEX ua_intent_subject ON ua_intent(subject_id,accepted_day,feature);
@@ -137,7 +151,7 @@ CREATE INDEX ua_eligibility_cohort ON ua_eligibility_day(cohort_id,feature,day,s
 CREATE TABLE ua_coverage_day (
  day date NOT NULL,cohort_id text NOT NULL,policy_version text NOT NULL,catalog_version text NOT NULL,
  gate_complete boolean NOT NULL DEFAULT false,collector_complete boolean NOT NULL DEFAULT false,
- eligibility_complete boolean NOT NULL DEFAULT false,erasure_revision bigint NOT NULL DEFAULT 0 CHECK(erasure_revision>=0),
+ eligibility_complete boolean NOT NULL DEFAULT false,quota_gap boolean NOT NULL DEFAULT false,erasure_revision bigint NOT NULL DEFAULT 0 CHECK(erasure_revision>=0),
  heartbeat_at timestamptz,PRIMARY KEY(day,cohort_id)
 );
 CREATE TABLE ua_capture_outbox (

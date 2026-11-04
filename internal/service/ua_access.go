@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strconv"
 	"time"
@@ -31,14 +32,23 @@ func NewUAAccess(store UAAccessStore, opts UAOptions) (*UAAccess, error) {
 	if len(opts.CursorKey) != 0 && len(opts.CursorKey) != 32 {
 		return nil, fmt.Errorf("UA cursor key must have 32 bytes")
 	}
-	return &UAAccess{store: store, authMode: opts.AuthMode, scope: opts.Scope, policy: opts.Policy, now: opts.Now, cursorKey: append([]byte(nil), opts.CursorKey...)}, nil
+	key := append([]byte(nil), opts.CursorKey...)
+	if len(key) == 0 {
+		key = make([]byte, 32)
+		if _, e := rand.Read(key); e != nil {
+			return nil, e
+		}
+	}
+	return &UAAccess{store: store, authMode: opts.AuthMode, scope: opts.Scope, policy: opts.Policy, now: opts.Now, cursorKey: key}, nil
 }
 func (s *UAAccess) readScope(ctx context.Context) (domain.UAScope, error) {
 	p, ok := domain.CurrentPrincipal(ctx)
 	out := domain.UAScope{Principal: p, AppScope: "research", PolicyVersion: s.policy.Version}
-	if s.authMode != "local" || !ok || !domain.RBACEnforced(ctx) || !p.Authenticated || p.Mechanism != "session" || p.AccountID == nil || *p.AccountID <= 0 || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID {
+	out.SessionDigest = domain.CurrentUASessionDigest(ctx)
+	if s.authMode != "local" || p.CompatibilityAuthority() || !ok || !domain.RBACEnforced(ctx) || !p.Authenticated || p.Mechanism != "session" || p.AccountID == nil || *p.AccountID <= 0 || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID {
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 	}
+	out.Now = s.now().UTC()
 	if s.scope != nil {
 		c, wells, e := s.scope.Members(ctx)
 		if e != nil {
@@ -68,7 +78,7 @@ func (s *UAAccess) state(ctx context.Context) (domain.UAScope, domain.UAAccessSt
 	return scope, v, nil
 }
 func (s *UAAccess) Capabilities(ctx context.Context) (domain.UACapabilities, error) {
-	_, v, e := s.state(ctx)
+	scope, v, e := s.state(ctx)
 	if e != nil {
 		return domain.UACapabilities{}, e
 	}
@@ -122,12 +132,24 @@ func (s *UAAccess) Capabilities(ctx context.Context) (domain.UACapabilities, err
 		t := domain.UATimestamp(*v.AcknowledgedAt)
 		out.Notice.AcknowledgedAt = &t
 	}
-	// Token issuance belongs to collection activation, not authority foundation.
 	out.Collection = domain.UACollectionCapability{Reason: "feature_off"}
-	if a.Collection && s.policy.Approved && a.PolicyApproved && a.PolicyVersion == s.policy.Version {
+	if a.Collection && s.policy.Approved && a.PolicyApproved && a.PolicyVersion == s.policy.Version && a.CatalogVersion == domain.UACatalogVersion {
 		out.Collection.Reason = "not_enrolled"
-		if v.Enrolled && notice {
-			out.Collection.Reason = "notice_required"
+		if v.Enrolled {
+			if notice {
+				out.Collection.Reason = "notice_required"
+			} else {
+				if !v.SessionVerified || scope.SessionDigest == "" {
+					return domain.UACapabilities{}, domain.UAErrorf(domain.Unauthorized, "session_expired")
+				}
+				expires := time.Unix(scope.Now.Unix(), 0).UTC().Add(15 * time.Minute)
+				token, e := sealUACollectionToken(s.cursorKey, domain.UACollectionToken{Purpose: "collection", SubjectID: *scope.Principal.AccountID, SessionDigest: scope.SessionDigest, Epoch: v.Authorization.Epoch, PolicyVersion: s.policy.Version, Generation: a.Generation, AppScope: scope.AppScope, CohortVersion: scope.CohortVersion, CohortID: v.CohortID, IssuedAt: scope.Now.Unix(), ExpiresAt: expires.Unix()})
+				if e != nil {
+					return domain.UACapabilities{}, domain.UAErrorf(domain.Unavailable, "ua_unavailable")
+				}
+				at := domain.UATimestamp(expires)
+				out.Collection = domain.UACollectionCapability{Enabled: true, Reason: "enabled", Token: &token, TokenExpiresAt: &at}
+			}
 		}
 	}
 	return out, nil

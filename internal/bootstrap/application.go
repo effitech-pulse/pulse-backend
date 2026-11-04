@@ -136,7 +136,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		uaStore = trusted
 		server.Reviews = service.NewReviews(trusted).WithCatalog(trusted).WithScope(scope)
 	}
-	server.UAAccess, server.UATasks, server.UAResults, err = buildUAAccess(ctx, c, uaStore, scope)
+	server.UAAccess, server.UATasks, server.UAResults, server.UAUsage, err = buildUAAccess(ctx, c, uaStore, scope)
 	if err != nil {
 		_ = client.Close()
 		pool.Close()

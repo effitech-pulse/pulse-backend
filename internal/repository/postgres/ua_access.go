@@ -24,7 +24,7 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 	var out domain.UAAccessState
 	p := s.Principal
 	current, ok := domain.CurrentPrincipal(ctx)
-	if !ok || !domain.RBACEnforced(ctx) || !p.Authenticated || p.Mechanism != "session" || p.AccountID == nil || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID || current.AccountID == nil || *current.AccountID != *p.AccountID || current.Authorization == nil || current.Authorization.Epoch != p.Authorization.Epoch {
+	if !ok || p.CompatibilityAuthority() || current.CompatibilityAuthority() || !domain.RBACEnforced(ctx) || !p.Authenticated || p.Mechanism != "session" || p.AccountID == nil || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID || current.AccountID == nil || *current.AccountID != *p.AccountID || current.Authorization == nil || current.Authorization.Epoch != p.Authorization.Epoch {
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 	}
 	if s.AppScope != "research" && s.AppScope != "cohort" || s.AppScope == "research" && s.CohortVersion != "" || s.AppScope == "cohort" && s.CohortVersion == "" {
@@ -35,7 +35,10 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 	}
 	a, e := authorization(ctx, tx, *p.AccountID)
 	if e != nil {
-		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
+		if isMissing(e) {
+			return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
+		}
+		return out, e
 	}
 	if !a.Active || a.Epoch != p.Authorization.Epoch {
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
@@ -55,8 +58,27 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if !act.RestoreReady {
 		return out, domain.UAErrorf(domain.Unavailable, "ua_unavailable")
 	}
-	if e = tx.QueryRow(ctx, `SELECT (SELECT acknowledged_at FROM ua_policy_notice WHERE subject_id=$1 AND policy_version=$2),EXISTS(SELECT 1 FROM ua_enrollment WHERE subject_id=$1 AND app_scope=$3 AND cohort_version=$4 AND enabled_from<=now() AND (enabled_to IS NULL OR enabled_to>now()))`, *p.AccountID, s.PolicyVersion, s.AppScope, s.CohortVersion).Scan(&out.AcknowledgedAt, &out.Enrolled); e != nil {
+	var cohort *string
+	if e = tx.QueryRow(ctx, `SELECT (SELECT acknowledged_at FROM ua_policy_notice WHERE subject_id=$1 AND policy_version=$2),(SELECT cohort_id FROM ua_enrollment WHERE subject_id=$1 AND app_scope=$3 AND cohort_version=$4 AND enabled_from<=$5 AND(enabled_to IS NULL OR enabled_to>$5))`, *p.AccountID, s.PolicyVersion, s.AppScope, s.CohortVersion, uaNow(s)).Scan(&out.AcknowledgedAt, &cohort); e != nil {
 		return out, e
+	}
+	out.Enrolled = cohort != nil
+	if cohort != nil {
+		out.CohortID = *cohort
+	}
+	if s.SessionDigest != "" {
+		if s.SessionDigest != domain.CurrentUASessionDigest(ctx) || len(s.SessionDigest) != 64 {
+			return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
+		}
+		var verified bool
+		e = tx.QueryRow(ctx, `SELECT true FROM auth_session WHERE token_hash=$1 AND user_id=$2 AND authz_epoch=$3 AND expires_at>$4 FOR SHARE`, s.SessionDigest, *p.AccountID, a.Epoch, uaNow(s)).Scan(&verified)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
+		}
+		if e != nil {
+			return out, e
+		}
+		out.SessionVerified = verified
 	}
 	return out, nil
 }

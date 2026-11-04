@@ -16,10 +16,14 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
-	UAPolicyPath       string
-	DailyFlowMode      string
-	DevDatasetTargetID string
-	AuditRetentionDays int
+	UAPolicyPath            string
+	UAAccountEventsPerDay   int
+	UAAppEventsPerDay       int
+	UAAccountPostsPerMinute int
+	UAAppPostsPerMinute     int
+	DailyFlowMode           string
+	DevDatasetTargetID      string
+	AuditRetentionDays      int
 
 	NotificationsUIEnabled bool
 
@@ -130,6 +134,17 @@ func Load() (Config, error) {
 		MetabaseSecret:           env("METABASE_EMBED_SECRET", ""),
 	}
 
+	for _, limit := range []struct {
+		key    string
+		target *int
+		max    int
+	}{{"UA_ACCOUNT_EVENTS_PER_DAY", &c.UAAccountEventsPerDay, 2000}, {"UA_APP_EVENTS_PER_DAY", &c.UAAppEventsPerDay, 100000}, {"UA_ACCOUNT_POSTS_PER_MINUTE", &c.UAAccountPostsPerMinute, 60}, {"UA_APP_POSTS_PER_MINUTE", &c.UAAppPostsPerMinute, 1000}} {
+		v, e := envInt(limit.key, limit.max)
+		if e != nil || v < 1 || v > limit.max {
+			return c, fmt.Errorf("%s outside supported UA capacity", limit.key)
+		}
+		*limit.target = v
+	}
 	retention, e := envInt("AUDIT_RETENTION_DAYS", 7)
 	if e != nil || retention < 1 || retention > 36500 {
 		return c, fmt.Errorf("AUDIT_RETENTION_DAYS must be 1..36500")

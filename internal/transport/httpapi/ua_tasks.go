@@ -187,6 +187,7 @@ func (s *Server) uaTaskCommand(c *gin.Context) error {
 	if v.LinkID != nil {
 		link = int64(*v.LinkID)
 	}
+	s.uaRequestOrigin(c, domain.UAActionID("ua_tasks."+uaString(v.Action)))
 	out, e := s.UATasks.Command(c.Request.Context(), id, domain.UATaskCommand{RequestID: uaString(v.RequestID), ExpectedRevision: int64(*v.ExpectedRevision), Action: uaString(v.Action), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), AssigneeID: uaInt(v.AssigneeID), CompletionNote: v.CompletionNote, Reason: uaString(v.Reason), ResultToken: uaString(v.ResultToken), LinkID: link})
 	return respond(c, 200, out, e)
 }

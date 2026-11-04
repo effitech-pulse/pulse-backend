@@ -140,3 +140,23 @@ func TestRBACModeValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestUAIngestLimitsCannotExpandCapacity(t *testing.T) {
+	t.Setenv("APP_SCOPE", "research")
+	for _, v := range []struct {
+		key   string
+		value string
+	}{{"UA_ACCOUNT_EVENTS_PER_DAY", "2001"}, {"UA_APP_EVENTS_PER_DAY", "100001"}, {"UA_ACCOUNT_POSTS_PER_MINUTE", "61"}, {"UA_APP_POSTS_PER_MINUTE", "1001"}, {"UA_ACCOUNT_EVENTS_PER_DAY", "0"}} {
+		t.Run(v.key+v.value, func(t *testing.T) {
+			t.Setenv(v.key, v.value)
+			if _, e := Load(); e == nil {
+				t.Fatal("expanded or disabled UA quota", v)
+			}
+		})
+	}
+	t.Setenv("UA_ACCOUNT_EVENTS_PER_DAY", "20")
+	c, e := Load()
+	if e != nil || c.UAAccountEventsPerDay != 20 {
+		t.Fatal(c.UAAccountEventsPerDay, e)
+	}
+}

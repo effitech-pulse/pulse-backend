@@ -105,16 +105,16 @@ func (s *Server) passportWrap(fn handler) gin.HandlerFunc {
 	}
 }
 func (s *Server) registerEquipmentPassportRoutes(api *gin.RouterGroup) {
-	api.GET("/wells/:well_id/equipment-passport", s.passportWrap(s.passportRead))
-	api.GET("/wells/:well_id/equipment-passport/history", s.passportWrap(s.passportHistory))
-	api.POST("/equipment-passports/previews", s.passportWrap(s.passportPrepare))
-	api.POST("/equipment-passports/import/previews", s.passportWrap(s.passportImport))
+	api.GET("/wells/:well_id/equipment-passport", s.passportWrap(s.uaOrigin(s.passportRead, "well_card.open_tab")))
+	api.GET("/wells/:well_id/equipment-passport/history", s.passportWrap(s.uaOrigin(s.passportHistory, "equipment_passport.open_history", "well_card.open_tab")))
+	api.POST("/equipment-passports/previews", s.passportWrap(s.uaOrigin(s.passportPrepare, "equipment_passport.preview_manual")))
+	api.POST("/equipment-passports/import/previews", s.passportWrap(s.uaOrigin(s.passportImport, "equipment_passport.preview_xlsx")))
 	api.GET("/equipment-passports/previews/:preview_id", s.passportWrap(s.passportPreview))
 	api.DELETE("/equipment-passports/previews/:preview_id", s.passportWrap(s.passportCancel))
-	api.POST("/equipment-passports/previews/:preview_id/commit", s.passportWrap(s.passportCommit))
+	api.POST("/equipment-passports/previews/:preview_id/commit", s.passportWrap(s.uaOrigin(s.passportCommit, "equipment_passport.commit")))
 	api.GET("/equipment-passports/receipts/:receipt_id", s.passportWrap(s.passportReceipt))
 	api.POST("/equipment-passports/template", s.passportWrap(s.passportTemplate))
-	api.POST("/equipment-passports/export", s.passportWrap(s.passportExport))
+	api.POST("/equipment-passports/export", s.passportWrap(s.uaOrigin(s.passportExport, "equipment_passport.export")))
 }
 func passportPathID(c *gin.Context, name string) (domain.PassportID, error) {
 	var id domain.PassportID

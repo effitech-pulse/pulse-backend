@@ -15,46 +15,50 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
-func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Repository, scope service.FundScope) (*service.UAAccess, *service.UATasks, *service.UAResults, error) {
+func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Repository, scope service.FundScope) (*service.UAAccess, *service.UATasks, *service.UAResults, *service.UAUsage, error) {
 	var policy domain.UAPolicy
 	if c.UAPolicyPath != "" {
 		f, e := os.Open(c.UAPolicyPath)
 		if e != nil {
-			return nil, nil, nil, fmt.Errorf("open UA policy: %w", e)
+			return nil, nil, nil, nil, fmt.Errorf("open UA policy: %w", e)
 		}
 		defer f.Close()
 		raw, e := io.ReadAll(io.LimitReader(f, 32769))
 		if e != nil || len(raw) > 32768 {
-			return nil, nil, nil, fmt.Errorf("UA policy exceeds configuration budget")
+			return nil, nil, nil, nil, fmt.Errorf("UA policy exceeds configuration budget")
 		}
 		d := json.NewDecoder(bytes.NewReader(raw))
 		d.DisallowUnknownFields()
 		if e = d.Decode(&policy); e != nil {
-			return nil, nil, nil, fmt.Errorf("invalid UA policy configuration")
+			return nil, nil, nil, nil, fmt.Errorf("invalid UA policy configuration")
 		}
 		if e = d.Decode(new(any)); e != io.EOF {
-			return nil, nil, nil, fmt.Errorf("invalid UA policy document")
+			return nil, nil, nil, nil, fmt.Errorf("invalid UA policy document")
 		}
 	}
 	if e := policy.Validate(); e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, nil, e
 	}
 	if e := store.ValidateUAConfiguration(ctx, policy); e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, nil, e
 	}
 	key := make([]byte, 32)
 	if _, e := rand.Read(key); e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, nil, e
 	}
-	opts := service.UAOptions{AuthMode: c.AuthMode, Scope: scope, Policy: policy, CursorKey: key}
+	opts := service.UAOptions{AuthMode: c.AuthMode, Scope: scope, Policy: policy, CursorKey: key, IngestLimits: domain.UAIngestLimits{AccountEventsPerDay: c.UAAccountEventsPerDay, AppEventsPerDay: c.UAAppEventsPerDay, AccountPostsPerMinute: c.UAAccountPostsPerMinute, AppPostsPerMinute: c.UAAppPostsPerMinute}}
 	access, e := service.NewUAAccess(store, opts)
 	if e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, nil, e
 	}
 	tasks, e := service.NewUATasks(store, opts)
 	if e != nil {
-		return nil, nil, nil, e
+		return nil, nil, nil, nil, e
 	}
 	results, e := service.NewUAResults(store, opts)
-	return access, tasks, results, e
+	if e != nil {
+		return nil, nil, nil, nil, e
+	}
+	usage, e := service.NewUAUsage(store, opts)
+	return access, tasks, results, usage, e
 }

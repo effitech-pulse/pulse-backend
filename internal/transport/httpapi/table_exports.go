@@ -132,6 +132,14 @@ func (s *Server) tableExport(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
+	switch in.ReportKey {
+	case "wells":
+		s.uaRequestOrigin(c, "wells.export")
+	case "alerts":
+		s.uaRequestOrigin(c, "risks.export")
+	case "equipmenthistory":
+		s.uaRequestOrigin(c, "equipment_passport.export")
+	}
 	ctx := c.Request.Context()
 	if s.Access.Enabled() {
 		token, _ := c.Cookie(sessionCookie)
