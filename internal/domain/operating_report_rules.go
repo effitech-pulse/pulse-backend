@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"math/bits"
 	"regexp"
 	"slices"
 	"strconv"
@@ -189,18 +190,28 @@ func operatingDecimal(n, d int64) string {
 	}
 	return fmt.Sprintf("%d.%02d", whole, fraction)
 }
+
+// operatingPercent считает rounded hundredths процентов в 128-bit intermediate.
+// Сам фонд помещается в int64, но 10000×366 суток в микросекундах ×10000 — нет.
+func operatingPercent(n, d int64) string {
+	high, low := bits.Mul64(uint64(n), 10000)
+	low, carry := bits.Add64(low, uint64(d/2), 0)
+	high += carry
+	cents, _ := bits.Div64(high, low, uint64(d))
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
+}
 func operatingMetrics(den int64, durations map[OperatingState]int64) *OperatingMetrics {
 	m := &OperatingMetrics{DenominatorUS: den, DurationUS: durations, Hours: map[OperatingState]string{}, Percent: map[OperatingState]*string{}}
 	for _, s := range OperatingStates {
 		m.Hours[s] = operatingDecimal(durations[s], 3600000000)
 		m.Percent[s] = nil
 		if den > 0 {
-			v := operatingDecimal(durations[s]*100, den)
+			v := operatingPercent(durations[s], den)
 			m.Percent[s] = &v
 		}
 	}
 	if den > 0 {
-		v := operatingDecimal((den-durations["unknown"])*100, den)
+		v := operatingPercent(den-durations["unknown"], den)
 		m.CoveragePercent = &v
 	}
 	return m

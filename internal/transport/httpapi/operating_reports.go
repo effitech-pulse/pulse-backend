@@ -94,6 +94,9 @@ func writeOperatingError(c *gin.Context, e error) {
 			code = de.Message
 		}
 	}
+	if status == 404 {
+		code = "not_found"
+	}
 	if code == "invalid_json" {
 		status = 400
 	}

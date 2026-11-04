@@ -59,3 +59,18 @@ func TestOperatingCaseVariantKeysRejected(t *testing.T) {
 		}
 	}
 }
+func TestOperatingUnavailableObjectsShareNotFound(t *testing.T) {
+	var previous string
+	for _, e := range []error{domain.NewError(domain.Missing, "missing"), domain.NewPassportError(domain.Missing, "well_unavailable", "hidden", nil)} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		writeOperatingError(c, e)
+		if w.Code != 404 || !strings.Contains(w.Body.String(), `"code":"not_found"`) {
+			t.Fatalf("object availability leaked: %s", w.Body.String())
+		}
+		if previous != "" && previous != w.Body.String() {
+			t.Fatal("different errors expose existence")
+		}
+		previous = w.Body.String()
+	}
+}

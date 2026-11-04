@@ -72,3 +72,40 @@ func TestOperatingUnknownAndOverlap(t *testing.T) {
 		t.Fatal("corrupt overlapping inputs accepted")
 	}
 }
+func TestOperatingMaxFundPercentDoesNotOverflow(t *testing.T) {
+	from := opTime("2025-01-01T00:00:00Z")
+	to := OperatingTime{from.Add(366 * 24 * time.Hour)}
+	q, e := NormalizeOperatingQuery(OperatingQuery{Mode: "period", From: &from, To: &to}, to.Time)
+	if e != nil {
+		t.Fatal(e)
+	}
+	snapshot := OperatingSnapshot{}
+	for id := PassportID(1); id <= 10000; id++ {
+		snapshot.Wells = append(snapshot.Wells, OperatingWell{WellID: id})
+		snapshot.Intervals = append(snapshot.Intervals, OperatingInterval{ID: id, WellID: id, State: "operating", Validity: "recorded", EffectiveFrom: from})
+	}
+	report, e := CalculateOperatingReport(q, snapshot)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if report.Totals.Period.DenominatorUS != 316224000000000000 || *report.Totals.Period.Percent["operating"] != "100.00" || *report.Totals.Period.CoveragePercent != "100.00" {
+		t.Fatalf("fund ratio overflow: %+v", report.Totals.Period)
+	}
+}
+
+func TestOperatingMaxUnknownPercentDoesNotOverflow(t *testing.T) {
+	from := opTime("2025-01-01T00:00:00Z")
+	to := OperatingTime{from.Add(366 * 24 * time.Hour)}
+	q, e := NormalizeOperatingQuery(OperatingQuery{Mode: "period", From: &from, To: &to}, to.Time)
+	if e != nil {
+		t.Fatal(e)
+	}
+	snapshot := OperatingSnapshot{}
+	for id := PassportID(1); id <= 10000; id++ {
+		snapshot.Wells = append(snapshot.Wells, OperatingWell{WellID: id})
+	}
+	r, e := CalculateOperatingReport(q, snapshot)
+	if e != nil || *r.Totals.Period.Percent["unknown"] != "100.00" || *r.Totals.Period.CoveragePercent != "0.00" {
+		t.Fatal("all-unknown overflow", e)
+	}
+}
