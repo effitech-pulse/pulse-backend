@@ -88,8 +88,11 @@ var devLiveSchema string
 //go:embed employee_personal.sql
 var employeePersonalSchema string
 
+//go:embed operating_states.sql
+var operatingStatesSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 26
+const CurrentVersion = 27
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -279,6 +282,15 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 			return err
 		}
 	}
+	var hasOperating bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM backend_schema_migration WHERE version=27)").Scan(&hasOperating); err != nil {
+		return err
+	}
+	if !hasOperating {
+		if _, err = tx.Exec(ctx, operatingStatesSchema); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
 }
 
@@ -302,7 +314,7 @@ func validateLineage(ctx context.Context, tx pgx.Tx) error {
 		version       int
 		table, column string
 	}{
-		{26, "auth_user", "first_name"}, {26, "auth_user", "last_name"}, {26, "auth_user", "middle_name"}, {26, "auth_user", "birth_date"}, {17, "auth_user", "profile_revision"}, {18, "equipment_passport_preview", "id"},
+		{27, "operating_timeline", "revision"}, {27, "operating_interval", "work_ref"}, {27, "operating_event", "after_payload"}, {27, "operating_receipt", "payload"}, {26, "auth_user", "first_name"}, {26, "auth_user", "last_name"}, {26, "auth_user", "middle_name"}, {26, "auth_user", "birth_date"}, {17, "auth_user", "profile_revision"}, {18, "equipment_passport_preview", "id"},
 		{19, "notification_fact", "id"}, {20, "work_record", "id"}, {20, "work_receipt", "id"},
 		{20, "equipment_passport_preview", "work_generation"}, {21, "auth_user", "workplace_ngdu_id"},
 		{21, "auth_user", "workplace_department_id"}, {22, "dev_seed_manifest", "target_id"}, {22, "dev_seed_operation", "request_id"}, {23, "telemetry_source", "archived_at"}, {24, "ml_run", "execution_started_at"},

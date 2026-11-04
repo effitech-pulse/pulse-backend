@@ -78,6 +78,8 @@ func buildPermissionRegistry() []PermissionDefinition {
 	}
 	add("wells.read", "", "organization", "Скважины")
 	add("wells.create wells.update wells.import wells.export wells.archive wells.restore wells.delete wells.history.read", "wells.read", "organization", "Скважины")
+	add("operating_reports.read", "wells.read", "organization", "Эксплуатация")
+	add("operating_states.update operating_reports.export", "operating_reports.read", "organization", "Эксплуатация")
 	add("work_records.read", "wells.read", "organization", "Работы")
 	add("work_records.update work_records.history.read work_records.export", "work_records.read", "organization", "Работы")
 	add("work_records.import", "work_records.update", "organization", "Импорт работ")
