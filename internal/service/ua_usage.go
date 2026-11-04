@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
@@ -172,4 +173,37 @@ func (s *UAUsage) ValidateRequestOrigin(ctx context.Context, token, intent strin
 		return domain.UARequestOrigin{}, domain.UAErrorf(domain.Limited, "quota_exceeded")
 	}
 	return v.Origins[0], nil
+}
+
+func (s *UAUsage) Summary(ctx context.Context, q domain.UAUsageQuery) (domain.UAUsageSummary, error) {
+	if q.WindowDays == 0 {
+		q.WindowDays = 28
+	}
+	if q.WindowDays != 7 && q.WindowDays != 28 && q.WindowDays != 90 || q.EmployeeID != nil && *q.EmployeeID <= 0 {
+		return domain.UAUsageSummary{}, domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	scope, e := s.access.readScope(ctx)
+	if e != nil {
+		return domain.UAUsageSummary{}, e
+	}
+	return s.store.ReadUAUsage(ctx, scope, q)
+}
+
+// RecordReadOutcome is called only by an explicit prepared-response adapter.
+func (s *UAUsage) RecordReadOutcome(ctx context.Context, kind domain.UAOutcomeKind) {
+	origin, ok := domain.CurrentUARequestOrigin(ctx)
+	if !ok {
+		return
+	}
+	scope, e := s.access.readScope(ctx)
+	if e != nil {
+		return
+	}
+	value := domain.UAOutcomeOrigin{IntentID: origin.IntentID, SubjectID: origin.SubjectID, Action: origin.ActionID, AcceptedAt: origin.AcceptedAt, CohortID: origin.CohortID, AppScope: origin.AppScope, CohortVersion: origin.CohortVersion, PolicyVersion: origin.PolicyVersion}
+	ctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	e = s.store.RecordUAReadOutcome(ctx, scope, domain.UASourceCapture{SourceKind: "read", SourceKey: fmt.Sprintf("%d:%s", origin.SubjectID, origin.IntentID), Action: origin.ActionID, Kind: kind, RecordedAt: s.access.now().UTC(), ActorKind: "personal", ActorAccountID: &origin.SubjectID, Origin: &value})
+	if e != nil {
+		s.unavailable.Add(1)
+	}
 }

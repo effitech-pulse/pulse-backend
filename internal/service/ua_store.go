@@ -45,4 +45,6 @@ type UAResultStore interface {
 type UAUsageStore interface {
 	UAAccessStore
 	IngestUAIntents(context.Context, domain.UAScope, domain.UAIntentBatch) (domain.UAIngestResult, error)
+	ReadUAUsage(context.Context, domain.UAScope, domain.UAUsageQuery) (domain.UAUsageSummary, error)
+	RecordUAReadOutcome(context.Context, domain.UAScope, domain.UASourceCapture) error
 }

@@ -262,9 +262,16 @@ func uaTaskReplay(ctx context.Context, tx pgx.Tx, actor int64, request string, f
 	v.RecordedAt = domain.UATimestamp(recorded)
 	return v, true, nil
 }
-func uaSaveTaskReceipt(ctx context.Context, tx pgx.Tx, actor int64, request, action string, t domain.UATask, changed bool, fingerprint []byte, now time.Time) (domain.UATaskReceipt, error) {
+func (r *Repository) uaSaveTaskReceipt(ctx context.Context, tx pgx.Tx, actor int64, request, action string, t domain.UATask, changed bool, fingerprint []byte, now time.Time) (domain.UATaskReceipt, error) {
 	v := domain.UATaskReceipt{RequestID: request, TaskID: t.ID, AppliedRevision: t.Revision, RecordedAt: domain.UATimestamp(now), Action: action, Changed: changed}
-	_, e := tx.Exec(ctx, `INSERT INTO ua_task_command(actor_id,request_id,fingerprint,task_id,applied_revision,action,changed,recorded_at)VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8)`, actor, request, fingerprint, t.ID, t.Revision, action, changed, now)
+	_, e := tx.Exec(ctx, `INSERT INTO ua_task_command(actor_id,request_id,fingerprint,task_id,applied_revision,action,changed,recorded_at,ua_origin)VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9)`, actor, request, fingerprint, t.ID, t.Revision, action, changed, now, uaOriginBytes(ctx, domain.UAActionID("ua_tasks."+action)))
+	if e == nil {
+		kind := domain.UACommitted
+		if !changed {
+			kind = domain.UANoOp
+		}
+		_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "task_command", SourceKey: fmt.Sprintf("%d:%s", actor, request), Revision: t.Revision, Action: domain.UAActionID("ua_tasks." + action), Kind: kind, RecordedAt: now, ActorKind: "personal", ActorAccountID: &actor, Origin: uaOutcomeOrigin(ctx, domain.UAActionID("ua_tasks."+action))})
+	}
 	return v, e
 }
 func (r *Repository) uaAssignment(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, subjectID int64, wellID *int64) (domain.OrganizationScope, error) {
@@ -376,7 +383,7 @@ func (r *Repository) CreateTask(ctx context.Context, s domain.UAScope, in domain
 	if e = uaSaveTaskEvent(ctx, tx, actor, "create", "", nil, t, now); e != nil {
 		return out, e
 	}
-	receipt, e = uaSaveTaskReceipt(ctx, tx, actor, in.RequestID, "create", t, true, fp, now)
+	receipt, e = r.uaSaveTaskReceipt(ctx, tx, actor, in.RequestID, "create", t, true, fp, now)
 	if e != nil {
 		return out, e
 	}
@@ -483,7 +490,7 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			return out, e
 		}
 	}
-	receipt, e = uaSaveTaskReceipt(ctx, tx, *s.Principal.AccountID, in.RequestID, in.Action, next, change.Changed, fp, uaNow(s))
+	receipt, e = r.uaSaveTaskReceipt(ctx, tx, *s.Principal.AccountID, in.RequestID, in.Action, next, change.Changed, fp, uaNow(s))
 	if e != nil {
 		return out, e
 	}

@@ -228,3 +228,10 @@ Startup reconciliation запускается даже при ML autorun OFF: т
 `process_interrupted`. Rows, принадлежащие durable cohort jobs, исключены.
 Живой владелец lock защищён от второго API-процесса. Durable resume здесь нет;
 повтор создаёт новую попытку. Q1/C1/C2 и scheduler по умолчанию остаются выключены.
+
+## UA collection и eligibility
+
+Optional durable source projection, producer heartbeat и исторические UTC summaries
+описаны в [UA collection](ua-collection.md), включая точный source/hook inventory.
+Source actor metadata атомарна source transaction, optional UA outbox — savepoint;
+read/export gaps остаются явными. Collection default-off до отдельной runtime приёмки.

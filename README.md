@@ -242,3 +242,7 @@ Collection остаётся выключенным до отдельного в�
 после перезапуска клиент получает новые capabilities. Durable task/result IDs
 сохраняются. Runtime acceptance и эксплуатационная проверка TTL/erase/restore
 выполняются отдельно до включения collection.
+
+Durable UA outcomes, historical eligibility, coverage и source call inventory:
+[UA collection](docs/ua-collection.md). Summary API считает полные UTC days;
+read/export capture failure не превращается в подтверждённый outcome.

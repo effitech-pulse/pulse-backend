@@ -38,6 +38,7 @@ func (r *Repository) CreateWell(ctx context.Context, w domain.Well) (domain.Well
 			return domain.Well{}, domain.NewError(domain.Missing, "Скважина не найдена")
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	query := sqlBuilder.Insert("well").
 		Columns("unitek_id", "armits_id", "well_number", "ngdu", "department", "active", "fund_type", "responsible").
 		Values(w.UnitekID, w.ArmitsID, w.WellNumber, w.NGDU, w.Department, w.Active, sq.Expr("COALESCE(NULLIF(?, ''), 'operational')", w.FundType), w.Responsible).
@@ -46,6 +47,7 @@ func (r *Repository) CreateWell(ctx context.Context, w domain.Well) (domain.Well
 	if err != nil {
 		return out, err
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 
@@ -62,6 +64,7 @@ func (r *Repository) PatchWell(ctx context.Context, id int64, p domain.WellPatch
 			return domain.Well{}, err
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	old, err := one[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": id}).Suffix("FOR UPDATE"))
 	if err != nil {
 		return old, err
@@ -130,9 +133,10 @@ func (r *Repository) PatchWell(ctx context.Context, id int64, p domain.WellPatch
 	if err != nil {
 		return out, err
 	}
-	if err = appendWellEvent(ctx, tx, "metadata", "", old, out); err != nil {
+	if err = r.appendWellEvent(ctx, tx, "metadata", "", old, out); err != nil {
 		return out, err
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 
@@ -168,6 +172,7 @@ func (r *Repository) ImportWells(ctx context.Context, rows []domain.Well) (domai
 			}
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	for _, w := range rows {
 		if w.ID > 0 {
 			if _, err := one[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": w.ID})); err != nil {
@@ -190,5 +195,6 @@ func (r *Repository) ImportWells(ctx context.Context, rows []domain.Well) (domai
 			out.Created++
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }

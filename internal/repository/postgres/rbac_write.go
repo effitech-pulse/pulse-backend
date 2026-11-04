@@ -236,6 +236,7 @@ func (r *Repository) ApplyAccessChange(ctx context.Context, actorID int64, in do
 		e = tx.Commit(ctx)
 		return
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if u := in.Change.User; u != nil {
 		if u.ID == nil {
 			proposed := ev.After.Accounts[ev.After.accountIndex(-1)]
@@ -380,6 +381,7 @@ func (r *Repository) ApplyAccessChange(ctx context.Context, actorID int64, in do
 	if len(existing) > 0 {
 		out.SessionEffect = "revoked"
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	e = tx.Commit(ctx)
 	return
 }

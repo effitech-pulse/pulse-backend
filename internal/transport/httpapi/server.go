@@ -67,6 +67,9 @@ func writeJSON(c *gin.Context, status int, value any) error {
 	if err != nil {
 		return fmt.Errorf("encode response: %w", err)
 	}
+	if status >= 200 && status < 300 {
+		uaRecordPrepared(c)
+	}
 	c.Data(status, "application/json", append(raw, '\n'))
 	return nil
 }

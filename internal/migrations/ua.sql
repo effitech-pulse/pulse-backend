@@ -172,3 +172,39 @@ CREATE TABLE ua_feedback (
  UNIQUE(actor_id,request_id),CHECK((contact_text IS NULL)=(display_name IS NULL)),CHECK(state<>'closed' OR contact_text IS NULL)
 );
 CREATE INDEX ua_feedback_cohort ON ua_feedback(cohort_id,recorded_at DESC,feedback_id DESC);
+
+-- Restricted trusted origin evidence lives with the immutable source, never its DTO.
+ALTER TABLE manual_check ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE review_event ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE well_event ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE equipment_passport_receipt ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE file_job ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE ua_task_command ADD COLUMN ua_origin bytea CHECK(ua_origin IS NULL OR octet_length(ua_origin)<=2048);
+ALTER TABLE ua_capture_outbox ADD COLUMN outcome_kind text NOT NULL CHECK(outcome_kind IN('display_success','export_generated','preview_ready','committed','no_op','error','cancelled','waiting','unknown')),
+ ADD COLUMN outcome_code text CHECK(outcome_code IN('validation','forbidden','conflict','unavailable','processing_failed')),
+ ADD COLUMN origin_accepted_at timestamptz;
+ALTER TABLE ua_coverage_day ADD COLUMN degraded boolean NOT NULL DEFAULT false,
+ ADD COLUMN read_gap boolean NOT NULL DEFAULT false,
+ ADD COLUMN eligibility_gap boolean NOT NULL DEFAULT false;
+CREATE TABLE ua_collector_state(app_scope text NOT NULL CHECK(app_scope IN('research','cohort')),cohort_version text NOT NULL,producer_role text NOT NULL CHECK(producer_role IN('api','file_worker')),process_id text NOT NULL,heartbeat_at timestamptz NOT NULL,PRIMARY KEY(app_scope,cohort_version,producer_role));
+
+ALTER TABLE ua_outcome ADD COLUMN app_scope text NOT NULL DEFAULT 'research' CHECK(app_scope IN('research','cohort')),ADD COLUMN cohort_version text NOT NULL DEFAULT '';
+ALTER TABLE ua_eligibility_day ADD COLUMN app_scope text NOT NULL DEFAULT 'research' CHECK(app_scope IN('research','cohort')),ADD COLUMN cohort_version text NOT NULL DEFAULT '';
+ALTER TABLE ua_capture_outbox ADD COLUMN app_scope text NOT NULL DEFAULT 'research' CHECK(app_scope IN('research','cohort')),ADD COLUMN cohort_version text NOT NULL DEFAULT '';
+
+-- Trusted source actor is retained for erasure even when original cohort is unprovable.
+ALTER TABLE ua_capture_outbox ADD COLUMN source_actor_id bigint CHECK(source_actor_id IS NULL OR source_actor_id>0);
+ALTER TABLE ua_outcome ADD COLUMN source_actor_id bigint CHECK(source_actor_id IS NULL OR source_actor_id>0);
+CREATE INDEX ua_capture_actor ON ua_capture_outbox(source_actor_id,recorded_at);
+CREATE INDEX ua_outcome_actor ON ua_outcome(source_actor_id,recorded_at);
+
+-- Missing-outbox recovery scans only durable sources carrying original evidence.
+CREATE INDEX manual_check_ua_recover ON manual_check(source_recorded_at,id) WHERE actor_kind='personal' AND ua_origin IS NOT NULL;
+CREATE INDEX review_event_ua_recover ON review_event(source_recorded_at,kind,target_id,revision) WHERE actor_kind='personal' AND ua_origin IS NOT NULL;
+CREATE INDEX well_event_ua_recover ON well_event(source_recorded_at,well_id,revision) WHERE actor_kind='personal' AND ua_origin IS NOT NULL;
+CREATE INDEX passport_receipt_ua_recover ON equipment_passport_receipt(recorded_at,id) WHERE ua_origin IS NOT NULL;
+CREATE INDEX task_command_ua_recover ON ua_task_command(recorded_at,actor_id,request_id) WHERE ua_origin IS NOT NULL;
+CREATE INDEX file_job_ua_recover ON file_job(created_at,id) WHERE ua_actor_kind='personal' AND ua_origin IS NOT NULL;
+CREATE INDEX file_job_ua_final_recover ON file_job(finished_at,id) WHERE ua_actor_kind='personal' AND ua_origin IS NOT NULL AND finished_at IS NOT NULL;
+
+ALTER TABLE ua_capture_outbox ADD COLUMN policy_version text NOT NULL DEFAULT '';

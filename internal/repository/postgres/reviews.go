@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -189,10 +190,18 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		return domain.Review{}, err
 	}
 	kind, sourceActor, recorded := uaSourceAttribution(ctx)
-	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw, kind, sourceActor, recorded))
+	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at", "ua_origin").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw, kind, sourceActor, recorded, uaOriginBytes(ctx, uaReviewAction(target.Kind))))
 	if err != nil {
 		return domain.Review{}, err
 	}
+	normal := after
+	normal.Revision = before.Revision
+	normal.UpdatedAt = before.UpdatedAt
+	outcome := domain.UACommitted
+	if in.Comment == "" && reflect.DeepEqual(before, normal) {
+		outcome = domain.UANoOp
+	}
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "review_event", SourceKey: target.Kind + ":" + target.ID, Revision: after.Revision, Action: uaReviewAction(target.Kind), Kind: outcome, RecordedAt: recorded, ActorKind: kind, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, uaReviewAction(target.Kind))})
 	if target.AlertID != nil {
 		_, err = execute(ctx, tx, sqlBuilder.Update("ml_alert").Set("status", legacyStatus).Set("updated_at", now).Where(sq.Eq{"id": *target.AlertID}))
 		if err != nil {
@@ -247,4 +256,14 @@ func (r *Repository) FileJobReviewEvent(ctx context.Context, well int64, job str
 	}
 	out = domain.UAFileReviewEvent{WellID: well, JobID: job, ReviewRevision: revision, Event: event}
 	return out, tx.Commit(ctx)
+}
+
+func uaReviewAction(kind string) domain.UAActionID {
+	switch kind {
+	case "alert":
+		return "reviews.save_alert"
+	case "file_check":
+		return "reviews.save_file"
+	}
+	return "reviews.save_check"
 }

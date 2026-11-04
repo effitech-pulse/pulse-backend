@@ -42,6 +42,7 @@ func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Reposit
 	if e := store.ValidateUAConfiguration(ctx, policy); e != nil {
 		return nil, nil, nil, nil, e
 	}
+	store.WithUAProducer(c.AppScope, c.CohortVersion, "api").WithUASources(c.AuthMode == "local" && domain.RBACEnforced(ctx), domain.UASourceCapabilities{Wells: true, Telemetry: true, Risks: true, PeriodChecks: true, FileChecks: c.FileCheckMode == "synthetic", EquipmentPassport: true, Tasks: true})
 	key := make([]byte, 32)
 	if _, e := rand.Read(key); e != nil {
 		return nil, nil, nil, nil, e

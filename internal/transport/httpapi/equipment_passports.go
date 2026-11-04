@@ -347,6 +347,7 @@ func (s *Server) passportTemplate(c *gin.Context) error {
 		return e
 	}
 	c.Header("Content-Disposition", `attachment; filename="equipment-passport-template.xlsx"`)
+	uaRecordPrepared(c)
 	c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", out.Bytes())
 	return nil
 }
@@ -365,6 +366,7 @@ func (s *Server) passportExport(c *gin.Context) error {
 		return e
 	}
 	c.Header("Content-Disposition", `attachment; filename="equipment-passport.xlsx"`)
+	uaRecordPrepared(c)
 	c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", out.Bytes())
 	return nil
 }

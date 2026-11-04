@@ -25,6 +25,7 @@ func attachment(c *gin.Context, filename string, data []byte, err error) error {
 	}
 	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
+	uaRecordPrepared(c)
 	_, err = c.Writer.Write(data)
 	return err
 }

@@ -97,6 +97,7 @@ func (r *Repository) ApplyDevScaffold(ctx context.Context, p domain.DevSeedPlan,
 			return out, err
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if _, err = tx.Exec(ctx, `INSERT INTO app_cohort(version,manifest_sha256)VALUES($1,$2)`, p.DatasetVersion, p.CohortHash); err != nil {
 		return out, err
 	}
@@ -185,6 +186,7 @@ func (r *Repository) ApplyDevScaffold(ctx context.Context, p domain.DevSeedPlan,
 	}
 	out.State, out.Phase = "pending", "domain"
 	out.DatasetID, out.TargetID, out.ScientificStatus = p.DatasetVersion, targetID, "not_assessed"
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 

@@ -378,14 +378,17 @@ func TestUAIngestHTTPRealSessionAndPrimaryTaskIsolation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key)SELECT role_id,'ua.tasks.self' FROM auth_user_role WHERE user_id=$1 ON CONFLICT DO NOTHING`, admin.ID); e != nil {
+	if _, e = p.Exec(ctx, `INSERT INTO well(ngdu,department)VALUES(0,0)`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key)SELECT role_id,k FROM auth_user_role CROSS JOIN unnest(ARRAY['ua.tasks.self','ua.usage.self.read'])k WHERE user_id=$1 ON CONFLICT DO NOTHING`, admin.ID); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = p.Exec(ctx, `UPDATE ua_activation SET restore_ready=true,tasks=true,collection=true,policy_approved=true,policy_version='p1',cutoff_at=now();INSERT INTO ua_policy_notice(subject_id,policy_version)VALUES(1,'p1');INSERT INTO ua_enrollment(subject_id,cohort_id,app_scope,cohort_version,enabled_from)VALUES(1,'pilot','research','','2000-01-01')`); e != nil {
 		t.Fatal(e)
 	}
 	now := time.Now().UTC()
-	opts := uaIngestOptions(&now, domain.UAIngestLimits{AccountPostsPerMinute: 3})
+	opts := uaIngestOptions(&now, domain.UAIngestLimits{AccountPostsPerMinute: 4})
 	app.http.UAAccess, e = service.NewUAAccess(app.store, opts)
 	if e != nil {
 		t.Fatal(e)
@@ -409,6 +412,17 @@ func TestUAIngestHTTPRealSessionAndPrimaryTaskIsolation(t *testing.T) {
 		t.Fatal("missing collection token", e)
 	}
 	token := *caps.Collection.Token
+	summary := authRequest(t, h, "GET", "/api/v1/ua/usage/self?window_days=7", "", cookie, 200)
+	var actual domain.UAUsageSummary
+	if e = json.Unmarshal(summary.Body.Bytes(), &actual); e != nil || actual.Window.Days != 7 || len(actual.Features) != 8 || summary.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("summary wire", e)
+	}
+	authRequest(t, h, "GET", "/api/v1/ua/usage/self?window_days=1", "", cookie, 422)
+	authRequest(t, h, "GET", "/api/v1/ua/usage/self?from=2026-01-01", "", cookie, 422)
+	authRequest(t, h, "GET", "/api/v1/ua/usage/self?window_days=7&window_days=7", "", cookie, 422)
+	if _, e = p.Exec(ctx, `CREATE FUNCTION ua_read_fail() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'synthetic read capture failure';END$$;CREATE TRIGGER ua_read_fail BEFORE INSERT ON ua_capture_outbox FOR EACH ROW EXECUTE FUNCTION ua_read_fail()`); e != nil {
+		t.Fatal(e)
+	}
 	headerRequest := httptest.NewRequest("GET", "/api/v1/wells", nil)
 	headerRequest.Header.Set("X-Pulse-UA-Intent", uaReq(803))
 	headerRequest.Header.Set("X-Pulse-UA-Token", token)
@@ -418,7 +432,33 @@ func TestUAIngestHTTPRealSessionAndPrimaryTaskIsolation(t *testing.T) {
 	if headerResponse.Code != 200 {
 		t.Fatal("primary read", headerResponse.Code)
 	}
-	uaIntentCount(t, p, 1)
+	exportRequest := httptest.NewRequest("GET", "/api/v1/wells/export", nil)
+	exportRequest.Header.Set("X-Pulse-UA-Intent", uaReq(804))
+	exportRequest.Header.Set("X-Pulse-UA-Token", token)
+	exportRequest.AddCookie(cookie)
+	exportResponse := httptest.NewRecorder()
+	h.ServeHTTP(exportResponse, exportRequest)
+	if exportResponse.Code != 200 || exportResponse.Body.Len() == 0 || exportResponse.Header().Get("Content-Disposition") == "" {
+		t.Fatal("optional capture blocked prepared export", exportResponse.Code)
+	}
+	uaIntentCount(t, p, 2)
+	if _, e = p.Exec(ctx, `DROP TRIGGER ua_read_fail ON ua_capture_outbox`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = app.store.ReconcileUASources(ctx, 100); e != nil {
+		t.Fatal(e)
+	}
+	var readOutcomes int
+	if e = p.QueryRow(ctx, `SELECT count(*)FROM ua_outcome`).Scan(&readOutcomes); e != nil || readOutcomes != 0 {
+		t.Fatal("fabricated read recovery", readOutcomes, e)
+	}
+	if e = app.store.CaptureUAEligibility(ctx, now); e != nil {
+		t.Fatal(e)
+	}
+	var readGap bool
+	if e = p.QueryRow(ctx, `SELECT read_gap FROM ua_coverage_day WHERE cohort_id='pilot' ORDER BY day DESC LIMIT 1`).Scan(&readGap); e != nil || !readGap {
+		t.Fatal("read capture failure hidden", readGap, e)
+	}
 	body, _ := json.Marshal(uaBatch(token, uaIntent(800)))
 	response := authRequest(t, h, "POST", "/api/v1/ua/intents", string(body), cookie, 200)
 	if response.Header().Get("Cache-Control") != "no-store" {
@@ -448,7 +488,7 @@ func TestUAIngestHTTPRealSessionAndPrimaryTaskIsolation(t *testing.T) {
 	if e = p.QueryRow(ctx, `SELECT count(*)FROM ua_task_event`).Scan(&history); e != nil || history != 1 {
 		t.Fatal(history, e)
 	}
-	uaIntentCount(t, p, 2)
+	uaIntentCount(t, p, 3)
 	if _, e = p.Exec(ctx, `UPDATE auth_user SET role='viewer' WHERE id=1`); e != nil {
 		t.Fatal(e)
 	}

@@ -155,6 +155,7 @@ func (s *Server) tableExport(c *gin.Context) error {
 	}
 	filename := strings.NewReplacer("\r", "", "\n", "", "/", "_", "\\", "_", "\"", "").Replace(file.Filename)
 	c.Header("Content-Disposition", `attachment; filename="table-export.`+string(in.Format)+`"; filename*=UTF-8''`+url.PathEscape(filename))
+	uaRecordPrepared(c)
 	c.Data(http.StatusOK, file.MIME, file.Body)
 	return nil
 }

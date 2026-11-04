@@ -16829,6 +16829,216 @@
           }
         }
       }
+    },
+    "/api/v1/ua/usage/self": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_usage_self",
+        "summary": "Historical self usage summary",
+        "description": "Full UTC days only (7/28/90, default28). Current personal/enforce authority; self requires collection + ua.usage.self.read, employee requires manager_usage + ua.usage.employee.read and an exact current employee grant/org intersection. Accepted uses and recorded final outcomes have independent windows; waiting/unknown use accepted-window state as_of midnight. Exact retained historical eligibility; current roles never backfill. Decimal counts only, no source IDs/session timeline/success rate. Missing collection coverage stays explicit. No additional query filters.",
+        "x-authorization-scope": "SELF",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "window_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                28,
+                90
+              ],
+              "default": 28
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical summary; private no-store response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAUsageSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/usage/employees/{employee_id}": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_usage_employee",
+        "summary": "Historical employee usage summary",
+        "description": "Full UTC days only (7/28/90, default28). Current personal/enforce authority; self requires collection + ua.usage.self.read, employee requires manager_usage + ua.usage.employee.read and an exact current employee grant/org intersection. Accepted uses and recorded final outcomes have independent windows; waiting/unknown use accepted-window state as_of midnight. Exact retained historical eligibility; current roles never backfill. Decimal counts only, no source IDs/session timeline/success rate. Missing collection coverage stays explicit. No additional query filters.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "window_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                28,
+                90
+              ],
+              "default": 28
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical summary; private no-store response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAUsageSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29287,6 +29497,210 @@
             }
           }
         }
+      },
+      "UAWindow": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "enum": [
+              7,
+              28,
+              90
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "const": "UTC"
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "to",
+          "as_of",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "UACoverage": {
+        "type": "object",
+        "properties": {
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "revised_after_erasure": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "not_collected",
+                "gate_gap",
+                "eligibility_gap",
+                "collector_gap",
+                "source_cutoff",
+                "erasure_revision",
+                "retention_shortened"
+              ]
+            }
+          }
+        },
+        "required": [
+          "started_at",
+          "complete",
+          "revised_after_erasure",
+          "reasons"
+        ],
+        "additionalProperties": false
+      },
+      "UAOutcomeCounts": {
+        "type": "object",
+        "properties": {
+          "display_success": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "export_generated": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "preview_ready": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "committed": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "no_op": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "error": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "cancelled": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "waiting": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "unknown": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          }
+        },
+        "required": [
+          "display_success",
+          "export_generated",
+          "preview_ready",
+          "committed",
+          "no_op",
+          "error",
+          "cancelled",
+          "waiting",
+          "unknown"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeatureUsage": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "wells",
+              "well_card",
+              "telemetry",
+              "risks",
+              "checks",
+              "reviews",
+              "equipment_passport",
+              "ua_tasks"
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "uses": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 19
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/UAOutcomeCounts"
+          }
+        },
+        "required": [
+          "feature",
+          "eligible",
+          "uses",
+          "outcomes"
+        ],
+        "additionalProperties": false
+      },
+      "UAUsageSummary": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/UAWindow"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/UACoverage"
+          },
+          "features": {
+            "type": "array",
+            "minItems": 8,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/UAFeatureUsage"
+            }
+          }
+        },
+        "required": [
+          "window",
+          "coverage",
+          "features"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

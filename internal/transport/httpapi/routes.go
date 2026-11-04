@@ -25,6 +25,8 @@ func (s *Server) routes() *gin.Engine {
 	})
 	api := router.Group(s.Config.Prefix)
 	api.POST("/ua/intents", s.wrap(s.uaIntentIngest))
+	api.GET("/ua/usage/self", s.wrap(s.uaUsageSummary))
+	api.GET("/ua/usage/employees/:employee_id", s.wrap(s.uaUsageSummary))
 	api.GET("/ua/employees", s.wrap(s.uaEmployees))
 	api.GET("/ua/results", s.wrap(s.uaResultList))
 	api.POST("/ua/results/open", s.wrap(s.uaResultOpen))

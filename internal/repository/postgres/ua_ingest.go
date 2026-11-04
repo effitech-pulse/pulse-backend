@@ -221,6 +221,11 @@ func (r *Repository) IngestUAIntents(ctx context.Context, s domain.UAScope, in d
 	if _, e = tx.Exec(ctx, `SAVEPOINT ua_ingest_items`); e != nil {
 		return out, e
 	}
+	eligible, e := r.uaIngestEligibilityTx(ctx, tx, s, v)
+	if e != nil {
+		r.uaDegrade(uaNow(s), false)
+		return out, e
+	}
 	gap := false
 	abort := func(cause error) (domain.UAIngestResult, error) {
 		if _, e := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT ua_ingest_items`); e != nil {
@@ -283,6 +288,10 @@ func (r *Repository) IngestUAIntents(ctx context.Context, s domain.UAScope, in d
 		}
 		feature, e := domain.UAActionFeature(event.ActionID, event.Stage)
 		if e != nil {
+			reject(event, "invalid_action")
+			continue
+		}
+		if !eligible[feature] {
 			reject(event, "invalid_action")
 			continue
 		}

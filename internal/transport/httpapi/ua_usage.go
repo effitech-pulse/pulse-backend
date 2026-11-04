@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -100,7 +101,56 @@ func (s *Server) uaRequestOrigin(c *gin.Context, actions ...domain.UAActionID) {
 		return
 	}
 	c.Request = c.Request.WithContext(domain.WithUARequestOrigin(c.Request.Context(), origin))
+	if kind, ok := uaPreparedKind(action); ok {
+		var once sync.Once
+		c.Set("ua_prepared_recorder", func() { once.Do(func() { s.UAUsage.RecordReadOutcome(c.Request.Context(), kind) }) })
+	}
 }
 func (s *Server) uaOrigin(fn handler, actions ...domain.UAActionID) handler {
 	return func(c *gin.Context) error { s.uaRequestOrigin(c, actions...); return fn(c) }
+}
+
+func uaPreparedKind(action domain.UAActionID) (domain.UAOutcomeKind, bool) {
+	switch action {
+	case "wells.apply_query", "wells.open_card", "well_card.open_tab", "telemetry.apply", "telemetry.compare", "risks.select_run", "risks.apply_query", "risks.open_explanation", "checks.open_saved", "equipment_passport.open_history":
+		return domain.UADisplaySuccess, true
+	case "wells.export", "risks.export", "equipment_passport.export":
+		return domain.UAExportGenerated, true
+	case "equipment_passport.preview_manual", "equipment_passport.preview_xlsx":
+		return domain.UAPreviewReady, true
+	}
+	return "", false
+}
+func uaRecordPrepared(c *gin.Context) {
+	if callback, ok := c.Get("ua_prepared_recorder"); ok {
+		callback.(func())()
+	}
+}
+func (s *Server) uaUsageSummary(c *gin.Context) error {
+	if e := s.uaService(c); e != nil {
+		return e
+	}
+	if s.UAUsage == nil {
+		return domain.UAErrorf(domain.Unavailable, "ua_unavailable")
+	}
+	values, e := uaTaskQuery(c, "window_days")
+	if e != nil {
+		return e
+	}
+	q := domain.UAUsageQuery{}
+	if values.Has("window_days") {
+		q.WindowDays, e = strconv.Atoi(values.Get("window_days"))
+		if e != nil {
+			return domain.UAErrorf(domain.Invalid, "invalid_request")
+		}
+	}
+	if c.Param("employee_id") != "" {
+		id, e := strconv.ParseInt(c.Param("employee_id"), 10, 64)
+		if e != nil || id <= 0 || strconv.FormatInt(id, 10) != c.Param("employee_id") {
+			return domain.UAErrorf(domain.Invalid, "invalid_request")
+		}
+		q.EmployeeID = &id
+	}
+	out, e := s.UAUsage.Summary(c.Request.Context(), q)
+	return respond(c, 200, out, e)
 }

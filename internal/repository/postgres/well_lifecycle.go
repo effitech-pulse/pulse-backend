@@ -3,9 +3,12 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"strconv"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
@@ -21,7 +24,7 @@ func wellActor(ctx context.Context) domain.ReviewActor {
 	}
 	return actor
 }
-func appendWellEvent(ctx context.Context, db db, kind, reason string, before, after domain.Well) error {
+func (r *Repository) appendWellEvent(ctx context.Context, db pgx.Tx, kind, reason string, before, after domain.Well) error {
 	actor, err := json.Marshal(wellActor(ctx))
 	if err != nil {
 		return err
@@ -35,8 +38,27 @@ func appendWellEvent(ctx context.Context, db db, kind, reason string, before, af
 		return err
 	}
 	kindActor, sourceActor, recorded := uaSourceAttribution(ctx)
-	_, err = execute(ctx, db, sqlBuilder.Insert("well_event").Columns("well_id", "revision", "kind", "actor", "reason", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at").Values(after.ID, after.Revision, kind, actor, reason, old, next, kindActor, sourceActor, recorded))
+	_, err = execute(ctx, db, sqlBuilder.Insert("well_event").Columns("well_id", "revision", "kind", "actor", "reason", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at", "ua_origin").Values(after.ID, after.Revision, kind, actor, reason, old, next, kindActor, sourceActor, recorded, uaOriginBytes(ctx, uaWellAction(kind))))
+	if err == nil {
+		_ = r.captureUAOutcomeTx(ctx, db, domain.UASourceCapture{SourceKind: "well_event", SourceKey: fmt.Sprint(after.ID), Revision: after.Revision, Action: uaWellAction(kind), Kind: uaWellOutcome(before, after), RecordedAt: recorded, ActorKind: kindActor, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, uaWellAction(kind))})
+	}
 	return err
+}
+func uaWellAction(kind string) domain.UAActionID {
+	switch kind {
+	case "archive":
+		return "well_card.archive"
+	case "restore":
+		return "well_card.restore"
+	}
+	return "well_card.save_metadata"
+}
+func uaWellOutcome(before, after domain.Well) domain.UAOutcomeKind {
+	after.Revision = before.Revision
+	if reflect.DeepEqual(before, after) {
+		return domain.UANoOp
+	}
+	return domain.UACommitted
 }
 func (r *Repository) SetWellArchive(ctx context.Context, id int64, revision *int64, archived bool, reason string) (domain.Well, error) {
 	permission := domain.Permission("wells.restore")
@@ -56,6 +78,7 @@ func (r *Repository) setWellArchive(ctx context.Context, id int64, revision *int
 			return domain.Well{}, err
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	before, err := one[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": id}).Suffix("FOR UPDATE"))
 	if err != nil {
 		return before, err
@@ -79,9 +102,10 @@ func (r *Repository) setWellArchive(ctx context.Context, id int64, revision *int
 	if err != nil {
 		return after, err
 	}
-	if err = appendWellEvent(ctx, tx, kind, reason, before, after); err != nil {
+	if err = r.appendWellEvent(ctx, tx, kind, reason, before, after); err != nil {
 		return after, err
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return after, tx.Commit(ctx)
 }
 func (r *Repository) WellHistory(ctx context.Context, id, before int64) (domain.WellHistory, error) {

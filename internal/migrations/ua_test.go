@@ -81,3 +81,21 @@ func TestUAMigrationRejectsMissingMandatorySourceMetadata(t *testing.T) {
 		t.Fatal("applied schema28 accepted without mandatory source attribution")
 	}
 }
+
+func TestUAMigrationRejectsMissingCaptureMetadataAndIndex(t *testing.T) {
+	for _, ddl := range []string{`ALTER TABLE file_job DROP COLUMN ua_origin CASCADE`, `DROP INDEX ua_capture_actor`, `ALTER TABLE ua_collector_state DROP COLUMN producer_role CASCADE`} {
+		t.Run(ddl, func(t *testing.T) {
+			p := rbacMigrationDB(t)
+			ctx := context.Background()
+			if e := Apply(ctx, p); e != nil {
+				t.Fatal(e)
+			}
+			if _, e := p.Exec(ctx, ddl); e != nil {
+				t.Fatal(e)
+			}
+			if e := Apply(ctx, p); e == nil {
+				t.Fatal("invalid capture lineage accepted")
+			}
+		})
+	}
+}

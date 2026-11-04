@@ -181,13 +181,14 @@ func (r *Repository) AcceptFileJob(ctx context.Context, v domain.FileJobPrepared
 		return zero, e
 	}
 	actorKind, _, _ := uaSourceAttribution(ctx)
-	_, e = execute(ctx, tx, sqlBuilder.Insert("file_job").Columns("ua_actor_kind", "well_authority", "actor_authorization", "id", "input_id", "actor_account_id", "well_id", "cohort_version", "cohort_manifest_sha256", "pilot_run_id", "state", "created_at", "updated_at", "deadline_at", "start_at", "end_at", "points_count").Values(actorKind, wellAuthority, snapshot, input.ID, input.ID, actor, input.PulseWellID, p.CohortVersion, p.CohortManifestSHA256, p.RunID, "pending_dispatch", now, now, now.Add(20*time.Minute), v.Start, v.End, v.PointsCount))
+	_, e = execute(ctx, tx, sqlBuilder.Insert("file_job").Columns("ua_origin", "ua_actor_kind", "well_authority", "actor_authorization", "id", "input_id", "actor_account_id", "well_id", "cohort_version", "cohort_manifest_sha256", "pilot_run_id", "state", "created_at", "updated_at", "deadline_at", "start_at", "end_at", "points_count").Values(uaOriginBytes(ctx, "checks.submit_file"), actorKind, wellAuthority, snapshot, input.ID, input.ID, actor, input.PulseWellID, p.CohortVersion, p.CohortManifestSHA256, p.RunID, "pending_dispatch", now, now, now.Add(20*time.Minute), v.Start, v.End, v.PointsCount))
 	if e != nil {
 		return zero, e
 	}
 	if e = jobOutbox(ctx, tx, input.ID, 1, now); e != nil {
 		return zero, e
 	}
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "file_job", SourceKey: input.ID, Action: "checks.submit_file", Kind: domain.UAWaiting, RecordedAt: now, ActorKind: actorKind, ActorAccountID: &actor, Origin: uaOutcomeOrigin(ctx, "checks.submit_file")})
 	out, e := jobStatus(ctx, tx, input.ID)
 	if e != nil {
 		return zero, e

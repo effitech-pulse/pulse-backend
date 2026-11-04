@@ -207,6 +207,7 @@ func (r *Repository) UAAcknowledgeNotice(ctx context.Context, s domain.UAScope, 
 	if !v.Activation.PolicyApproved || v.Activation.PolicyVersion != in.PolicyVersion || in.PolicyVersion != s.PolicyVersion {
 		return out, domain.UAErrorf(domain.Invalid, "invalid_request")
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	_, e = execute(ctx, tx, sqlBuilder.Insert("ua_policy_notice").Columns("subject_id", "policy_version").Values(*s.Principal.AccountID, in.PolicyVersion).Suffix("ON CONFLICT DO NOTHING"))
 	if e != nil {
 		return out, e
@@ -215,6 +216,7 @@ func (r *Repository) UAAcknowledgeNotice(ctx context.Context, s domain.UAScope, 
 	if e = tx.QueryRow(ctx, `SELECT acknowledged_at FROM ua_policy_notice WHERE subject_id=$1 AND policy_version=$2`, *s.Principal.AccountID, in.PolicyVersion).Scan(&at); e != nil {
 		return out, e
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	out = domain.UANoticeReceipt{PolicyVersion: in.PolicyVersion, AcknowledgedAt: domain.UATimestamp(at)}
 	return out, tx.Commit(ctx)
 }
@@ -419,6 +421,7 @@ func (r *Repository) UAApplyGrant(ctx context.Context, s domain.UAScope, in doma
 		revoked = &now
 		action = "revoke"
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	out.Revision = preview.Revision + 1
 	_, e = tx.Exec(ctx, `INSERT INTO ua_employee_grant(viewer_id,subject_id,permission,app_scope,cohort_version,org_kind,ngdu_id,department_id,revision,revoked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(viewer_id,subject_id,permission,app_scope,cohort_version) DO UPDATE SET org_kind=EXCLUDED.org_kind,ngdu_id=EXCLUDED.ngdu_id,department_id=EXCLUDED.department_id,revision=EXCLUDED.revision,revoked_at=EXCLUDED.revoked_at`, in.ViewerID, in.SubjectID, in.Permission, in.AppScope, in.CohortVersion, in.Organization.Kind, in.Organization.NGDUID, in.Organization.DepartmentID, out.Revision, revoked)
 	if e != nil {
@@ -450,6 +453,7 @@ func (r *Repository) UAApplyGrant(ctx context.Context, s domain.UAScope, in doma
 	}
 	out.RequestID = in.RequestID
 	out.RecordedAt = domain.UATimestamp(at)
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 

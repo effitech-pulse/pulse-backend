@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -13,6 +14,8 @@ import (
 )
 
 type jobRecord struct {
+	UAOrigin      string                       `json:"ua_origin"`
+	UAActorKind   *string                      `json:"ua_actor_kind"`
 	WellAuthority *domain.FileJobWellAuthority `json:"well_authority"`
 	domain.FileJobStatus
 	Authorization        *domain.JobAuthorization `json:"actor_authorization"`
@@ -115,7 +118,7 @@ func supersedeOutbox(ctx context.Context, tx pgx.Tx, j jobRecord) error {
 	_, e := execute(ctx, tx, sqlBuilder.Update("file_job_outbox").SetMap(sq.Eq{"status": "superseded", "claim_token_sha256": nil, "claim_until": nil}).Where(sq.Eq{"job_id": j.ID}).Where(sq.NotEq{"status": "superseded"}))
 	return e
 }
-func terminalJob(ctx context.Context, tx pgx.Tx, j jobRecord, state domain.FileJobState, code string, now time.Time) error {
+func (r *Repository) terminalJob(ctx context.Context, tx pgx.Tx, j jobRecord, state domain.FileJobState, code string, now time.Time) error {
 	var safe any
 	if code != "" {
 		safe = code
@@ -135,6 +138,18 @@ func terminalJob(ctx context.Context, tx pgx.Tx, j jobRecord, state domain.FileJ
 	if e := clearRuntime(ctx, tx, j); e != nil {
 		return e
 	}
+	kind := domain.UAOutcomeError
+	if state == domain.FileJobSucceeded {
+		kind = domain.UACommitted
+	}
+	if state == domain.FileJobCancelled || state == domain.FileJobRevoked || state == domain.FileJobExpired {
+		kind = domain.UACancelled
+	}
+	actorKind := "unknown"
+	if j.UAActorKind != nil {
+		actorKind = *j.UAActorKind
+	}
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "file_job", SourceKey: j.ID, Action: "checks.submit_file", Kind: kind, RecordedAt: now, ActorKind: actorKind, ActorAccountID: &j.ActorAccountID, Origin: uaReadJobOrigin(j.UAOrigin, &j.ActorAccountID)})
 	return supersedeOutbox(ctx, tx, j)
 }
 func deniedState(j jobRecord, allowed bool, now time.Time) (domain.FileJobState, string) {
@@ -238,7 +253,7 @@ func (r *Repository) ClaimFileJob(ctx context.Context, m domain.FileJobMessage, 
 		if e = jobReceipt(ctx, tx, j, m.EventID, "processing", now); e != nil {
 			return nil, e
 		}
-		if e = terminalJob(ctx, tx, j, state, code, now); e != nil {
+		if e = r.terminalJob(ctx, tx, j, state, code, now); e != nil {
 			return nil, e
 		}
 		if _, e = execute(ctx, tx, sqlBuilder.Update("file_job_inbox").SetMap(sq.Eq{"state": "completed", "outcome": state, "updated_at": now}).Where(sq.Eq{"event_id": m.EventID})); e != nil {
@@ -262,7 +277,7 @@ func (r *Repository) ClaimFileJob(ctx context.Context, m domain.FileJobMessage, 
 		return nil, tx.Commit(ctx)
 	}
 	if j.AttemptCount >= 3 || j.DeadlineAt.Sub(now) <= 10*time.Second {
-		if e = terminalJob(ctx, tx, j, domain.FileJobFailed, "attempts_exhausted", now); e != nil {
+		if e = r.terminalJob(ctx, tx, j, domain.FileJobFailed, "attempts_exhausted", now); e != nil {
 			return nil, e
 		}
 		return nil, tx.Commit(ctx)
@@ -312,7 +327,7 @@ func (r *Repository) ExecutionFileJob(ctx context.Context, l domain.FileJobLease
 		return zero, staleLease()
 	}
 	if state, code := deniedState(j, allowed, now); state != "" {
-		if e = terminalJob(ctx, tx, j, state, code, now); e != nil {
+		if e = r.terminalJob(ctx, tx, j, state, code, now); e != nil {
 			return zero, e
 		}
 		if e = tx.Commit(ctx); e != nil {
@@ -361,7 +376,7 @@ func (r *Repository) RenewFileJob(ctx context.Context, l domain.FileJobLease) er
 		return staleLease()
 	}
 	if state, code := deniedState(j, allowed, now); state != "" {
-		if e = terminalJob(ctx, tx, j, state, code, now); e != nil {
+		if e = r.terminalJob(ctx, tx, j, state, code, now); e != nil {
 			return e
 		}
 		if e = tx.Commit(ctx); e != nil {
@@ -391,13 +406,13 @@ func jobFailureCode(f *domain.FileJobFailure) string {
 	}
 	return "execution_failed"
 }
-func retryJob(ctx context.Context, tx pgx.Tx, j jobRecord, code, outcome string, now time.Time) error {
+func (r *Repository) retryJob(ctx context.Context, tx pgx.Tx, j jobRecord, code, outcome string, now time.Time) error {
 	delay := 10 * time.Second
 	if j.AttemptCount >= 2 {
 		delay = 30 * time.Second
 	}
 	if j.AttemptCount >= 3 || !j.DeadlineAt.After(now.Add(delay+10*time.Second)) {
-		return terminalJob(ctx, tx, j, domain.FileJobFailed, "attempts_exhausted", now)
+		return r.terminalJob(ctx, tx, j, domain.FileJobFailed, "attempts_exhausted", now)
 	}
 	if e := updateJob(ctx, tx, j, sq.Eq{"state": "retry_wait", "next_attempt_at": now.Add(delay), "lease_token_sha256": nil, "lease_until": nil, "fence": sq.Expr("fence+1"), "error_code": code}, now); e != nil {
 		return e
@@ -439,7 +454,7 @@ func (r *Repository) FinishFileJob(ctx context.Context, l domain.FileJobLease, r
 		return zero, staleLease()
 	}
 	if state, code := deniedState(j, allowed, now); state != "" {
-		e = terminalJob(ctx, tx, j, state, code, now)
+		e = r.terminalJob(ctx, tx, j, state, code, now)
 	} else if result != nil {
 		if result.InputID != j.InputID {
 			return zero, domain.NewFileJobProblem(domain.Duplicate, "result_identity_conflict")
@@ -454,11 +469,11 @@ func (r *Repository) FinishFileJob(ctx context.Context, l domain.FileJobLease, r
 		if !leaseMatches(j, l, now) || !j.DeadlineAt.After(now) {
 			return zero, staleLease()
 		}
-		e = terminalJob(ctx, tx, j, domain.FileJobSucceeded, "", now)
+		e = r.terminalJob(ctx, tx, j, domain.FileJobSucceeded, "", now)
 	} else if retryableJobFailure(failure) {
-		e = retryJob(ctx, tx, j, jobFailureCode(failure), "retry", now)
+		e = r.retryJob(ctx, tx, j, jobFailureCode(failure), "retry", now)
 	} else {
-		e = terminalJob(ctx, tx, j, domain.FileJobFailed, jobFailureCode(failure), now)
+		e = r.terminalJob(ctx, tx, j, domain.FileJobFailed, jobFailureCode(failure), now)
 	}
 	if e != nil {
 		return zero, e
@@ -514,7 +529,7 @@ func (r *Repository) CancelFileJob(ctx context.Context, well int64, id string, r
 	if j.State == domain.FileJobRunning {
 		e = updateJob(ctx, tx, j, sq.Eq{"state": "cancel_requested", "cancel_requested_at": now}, now)
 	} else {
-		e = terminalJob(ctx, tx, j, domain.FileJobCancelled, "cancelled", now)
+		e = r.terminalJob(ctx, tx, j, domain.FileJobCancelled, "cancelled", now)
 	}
 	if e != nil {
 		return zero, e
@@ -629,16 +644,16 @@ func (r *Repository) reconcileFileJob(ctx context.Context, id string) (bool, err
 		publishExhausted = len(rows) > 0
 	}
 	if !allowed {
-		e = terminalJob(ctx, tx, j, domain.FileJobRevoked, "access_revoked", now)
+		e = r.terminalJob(ctx, tx, j, domain.FileJobRevoked, "access_revoked", now)
 	} else if !j.DeadlineAt.After(now) {
-		e = terminalJob(ctx, tx, j, domain.FileJobExpired, "job_deadline", now)
+		e = r.terminalJob(ctx, tx, j, domain.FileJobExpired, "job_deadline", now)
 	} else if publishExhausted {
 		e = quarantineJob(ctx, tx, j, "publish_exhausted", now)
 	} else if j.LeaseUntil != nil && !j.LeaseUntil.After(now) {
 		if j.State == domain.FileJobCancelRequested {
-			e = terminalJob(ctx, tx, j, domain.FileJobCancelled, "cancelled", now)
+			e = r.terminalJob(ctx, tx, j, domain.FileJobCancelled, "cancelled", now)
 		} else {
-			e = retryJob(ctx, tx, j, "lease_expired", "lease_expired", now)
+			e = r.retryJob(ctx, tx, j, "lease_expired", "lease_expired", now)
 		}
 	} else if j.State == domain.FileJobRetryWait && j.NextAttemptAt != nil && !j.NextAttemptAt.After(now) {
 		e = nextGeneration(ctx, tx, j, now, now)
@@ -652,4 +667,16 @@ func (r *Repository) reconcileFileJob(ctx context.Context, id string) (bool, err
 		return false, e
 	}
 	return changed, tx.Commit(ctx)
+}
+
+// row_to_json renders PostgreSQL bytea as hexadecimal, not JSON base64.
+func uaReadJobOrigin(value string, actor *int64) *domain.UAOutcomeOrigin {
+	if !strings.HasPrefix(value, `\x`) {
+		return nil
+	}
+	raw, e := hex.DecodeString(value[2:])
+	if e != nil {
+		return nil
+	}
+	return uaReadOrigin(raw, actor, "checks.submit_file")
 }
