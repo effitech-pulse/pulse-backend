@@ -67,3 +67,17 @@ func TestUAMigration26WithEarlier27AndRepeat(t *testing.T) {
 		t.Fatal(n, grants, version, e)
 	}
 }
+
+func TestUAMigrationRejectsMissingMandatorySourceMetadata(t *testing.T) {
+	p := rbacMigrationDB(t)
+	ctx := context.Background()
+	if e := Apply(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := p.Exec(ctx, `ALTER TABLE review_event DROP COLUMN source_recorded_at CASCADE`); e != nil {
+		t.Fatal(e)
+	}
+	if e := Apply(ctx, p); e == nil {
+		t.Fatal("applied schema28 accepted without mandatory source attribution")
+	}
+}

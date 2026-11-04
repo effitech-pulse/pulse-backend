@@ -18,6 +18,7 @@ const (
 
 // UAScope выводится из проверенного персонального сеанса, никогда из JSON.
 type UAScope struct {
+	TokenKey      []byte
 	Now           time.Time
 	Generation    int64
 	WellIDs       []int64

@@ -188,7 +188,8 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 	if err != nil {
 		return domain.Review{}, err
 	}
-	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw))
+	kind, sourceActor, recorded := uaSourceAttribution(ctx)
+	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw, kind, sourceActor, recorded))
 	if err != nil {
 		return domain.Review{}, err
 	}
@@ -222,4 +223,28 @@ func (r *Repository) privateReviewJobTx(ctx context.Context, tx pgx.Tx, well int
 		return row, missingFileJob()
 	}
 	return row, nil
+}
+
+// FileJobReviewEvent сохраняет owner/source guards и не читает current review state.
+func (r *Repository) FileJobReviewEvent(ctx context.Context, well int64, job string, revision int64) (domain.UAFileReviewEvent, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var out domain.UAFileReviewEvent
+	if revision <= 0 {
+		return out, missingFileJob()
+	}
+	tx, e := r.pool.Begin(ctx)
+	if e != nil {
+		return out, e
+	}
+	defer tx.Rollback(ctx)
+	if _, e = r.privateReviewJobTx(ctx, tx, well, job); e != nil {
+		return out, e
+	}
+	event, e := one[domain.ReviewEvent](ctx, tx, sqlBuilder.Select("revision", "created_at", "actor", "comment", "before_state AS before", "after_state AS after").From("review_event").Where(sq.Eq{"kind": "file_check", "target_id": job, "revision": revision}))
+	if e != nil {
+		return out, e
+	}
+	out = domain.UAFileReviewEvent{WellID: well, JobID: job, ReviewRevision: revision, Event: event}
+	return out, tx.Commit(ctx)
 }

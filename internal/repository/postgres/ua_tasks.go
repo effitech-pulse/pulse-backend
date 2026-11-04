@@ -173,6 +173,10 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if e != nil {
 		return e
 	}
+	t.Links, e = r.uaTaskLinks(ctx, tx, s, t.ID)
+	if e != nil {
+		return e
+	}
 	t.Actions = domain.UATaskCurrentActions(*t, auth)
 	return nil
 }
@@ -439,9 +443,24 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			return out, e
 		}
 	}
+	if in.Action == "complete" {
+		for _, l := range t.Links {
+			if l.Availability == "available" {
+				authority.AvailableResult = true
+			}
+		}
+		if len(t.Links) > 0 && !authority.AvailableResult && (in.CompletionNote == nil || *in.CompletionNote == "") {
+			return out, domain.UAErrorf(domain.Duplicate, "result_unavailable")
+		}
+	}
 	change, e := domain.TransitionUATask(t, in, authority, uaNow(s))
 	if e != nil {
 		return out, e
+	}
+	if in.Action == "link" || in.Action == "unlink" {
+		if e = r.uaMutateTaskLink(ctx, tx, s, t, in); e != nil {
+			return out, e
+		}
 	}
 	next := change.Task
 	if org != nil {

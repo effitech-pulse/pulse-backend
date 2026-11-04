@@ -54,6 +54,17 @@ func validateUASchema(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("missing UA table %s", table)
 		}
 	}
+	for table, columns := range map[string][]string{"manual_check": {"actor_kind", "actor_account_id", "source_recorded_at"}, "review_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "well_event": {"actor_kind", "actor_account_id", "source_recorded_at"}, "file_job": {"ua_actor_kind"}} {
+		for _, column := range columns {
+			var exists bool
+			if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1 AND column_name=$2)`, table, column).Scan(&exists); e != nil {
+				return e
+			}
+			if !exists {
+				return fmt.Errorf("missing UA source metadata %s.%s", table, column)
+			}
+		}
+	}
 	var valid bool
 	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='ua_activation' AND column_name='restore_ready') AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname=current_schema() AND indexname='ua_employee_grant_viewer') AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname=current_schema() AND indexname='ua_task_result_live') AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='ua_employee_grant'::regclass AND contype='c')`).Scan(&valid); e != nil {
 		return e

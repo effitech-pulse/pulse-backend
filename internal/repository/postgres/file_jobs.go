@@ -180,7 +180,8 @@ func (r *Repository) AcceptFileJob(ctx context.Context, v domain.FileJobPrepared
 	if e != nil {
 		return zero, e
 	}
-	_, e = execute(ctx, tx, sqlBuilder.Insert("file_job").Columns("well_authority", "actor_authorization", "id", "input_id", "actor_account_id", "well_id", "cohort_version", "cohort_manifest_sha256", "pilot_run_id", "state", "created_at", "updated_at", "deadline_at", "start_at", "end_at", "points_count").Values(wellAuthority, snapshot, input.ID, input.ID, actor, input.PulseWellID, p.CohortVersion, p.CohortManifestSHA256, p.RunID, "pending_dispatch", now, now, now.Add(20*time.Minute), v.Start, v.End, v.PointsCount))
+	actorKind, _, _ := uaSourceAttribution(ctx)
+	_, e = execute(ctx, tx, sqlBuilder.Insert("file_job").Columns("ua_actor_kind", "well_authority", "actor_authorization", "id", "input_id", "actor_account_id", "well_id", "cohort_version", "cohort_manifest_sha256", "pilot_run_id", "state", "created_at", "updated_at", "deadline_at", "start_at", "end_at", "points_count").Values(actorKind, wellAuthority, snapshot, input.ID, input.ID, actor, input.PulseWellID, p.CohortVersion, p.CohortManifestSHA256, p.RunID, "pending_dispatch", now, now, now.Add(20*time.Minute), v.Start, v.End, v.PointsCount))
 	if e != nil {
 		return zero, e
 	}

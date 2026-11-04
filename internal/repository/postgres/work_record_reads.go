@@ -191,3 +191,35 @@ func (r *Repository) LoadWorkExport(ctx context.Context, policy domain.WorkPolic
 	}
 	return out, tx.Commit(ctx)
 }
+
+// ReadWorkEvent возвращает только exact event; current work не подменяет history.
+func (r *Repository) ReadWorkEvent(ctx context.Context, policy domain.WorkPolicy, workID, eventID domain.PassportID) (domain.WorkEvent, error) {
+	var zero domain.WorkEvent
+	tx, e := passportTx(ctx, r, true)
+	if e != nil {
+		return zero, e
+	}
+	defer tx.Rollback(ctx)
+	a, _, e := passportAuthority(ctx, tx, "work_records.history.read")
+	if e != nil {
+		return zero, e
+	}
+	record, e := workReadRecord(ctx, tx, workID)
+	if e != nil {
+		return zero, e
+	}
+	if _, e = passportWells(ctx, tx, policy, a, []domain.PassportID{record.WellID}, false); e != nil {
+		return zero, e
+	}
+	row, e := one[struct{ Payload domain.WorkEvent }](ctx, tx, sqlBuilder.Select("payload").From("work_record_event").Where(sq.Eq{"id": int64(eventID), "work_id": int64(workID), "well_id": int64(record.WellID)}))
+	if e != nil {
+		return zero, e
+	}
+	event := row.Payload
+	event.After = domain.RedactWorkEquipment(event.After, a.Require("equipment_passports.read") == nil)
+	if event.Before != nil {
+		v := domain.RedactWorkEquipment(*event.Before, a.Require("equipment_passports.read") == nil)
+		event.Before = &v
+	}
+	return event, tx.Commit(ctx)
+}

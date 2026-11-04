@@ -34,7 +34,8 @@ func appendWellEvent(ctx context.Context, db db, kind, reason string, before, af
 	if err != nil {
 		return err
 	}
-	_, err = execute(ctx, db, sqlBuilder.Insert("well_event").Columns("well_id", "revision", "kind", "actor", "reason", "before_state", "after_state").Values(after.ID, after.Revision, kind, actor, reason, old, next))
+	kindActor, sourceActor, recorded := uaSourceAttribution(ctx)
+	_, err = execute(ctx, db, sqlBuilder.Insert("well_event").Columns("well_id", "revision", "kind", "actor", "reason", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at").Values(after.ID, after.Revision, kind, actor, reason, old, next, kindActor, sourceActor, recorded))
 	return err
 }
 func (r *Repository) SetWellArchive(ctx context.Context, id int64, revision *int64, archived bool, reason string) (domain.Well, error) {

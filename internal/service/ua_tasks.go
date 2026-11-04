@@ -35,6 +35,7 @@ func NewUATasks(store UATaskStore, opts UAOptions) (*UATasks, error) {
 			return nil, e
 		}
 	}
+	access.cursorKey = append([]byte(nil), key...)
 	b, e := aes.NewCipher(key)
 	if e != nil {
 		return nil, e
@@ -51,6 +52,7 @@ func (s *UATasks) scope(ctx context.Context) (domain.UAScope, error) {
 	}
 	v, e := s.access.readScope(ctx)
 	v.Now = s.access.now().UTC()
+	v.TokenKey = s.access.cursorKey
 	return v, e
 }
 func (s *UATasks) Create(ctx context.Context, in domain.UATaskCreate) (domain.UATaskCommandResult, error) {

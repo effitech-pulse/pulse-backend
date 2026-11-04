@@ -14516,7 +14516,7 @@
         ],
         "operationId": "ua_post__ua_tasks",
         "summary": "Scoped UA tasks · POST /ua/tasks",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source resolver is introduced separately; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [],
@@ -14639,7 +14639,7 @@
         ],
         "operationId": "ua_get__ua_tasks",
         "summary": "Scoped UA tasks · GET /ua/tasks",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source resolver is introduced separately; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -14815,7 +14815,7 @@
         ],
         "operationId": "ua_get__ua_tasks_task_id",
         "summary": "Scoped UA tasks · GET /ua/tasks/{task_id}",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source resolver is introduced separately; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -14932,7 +14932,7 @@
         ],
         "operationId": "ua_post__ua_tasks_task_id_commands",
         "summary": "Scoped UA tasks · POST /ua/tasks/{task_id}/commands",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source resolver is introduced separately; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -15059,7 +15059,7 @@
         ],
         "operationId": "ua_get__ua_tasks_task_id_history",
         "summary": "Scoped UA tasks · GET /ua/tasks/{task_id}/history",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source resolver is introduced separately; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -15326,6 +15326,539 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/ua/results": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_results_list",
+        "summary": "Exact committed results",
+        "description": "Current personal/enforce source authority before LIMIT; after explicit cutoff. Opaque locator tokens bind purpose/account/epoch/generation and expire in 30 minutes. Owner-only receipts remain private to the owner; no latest fallback.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            }
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "window_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                28,
+                90
+              ],
+              "default": 28
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped current projection; immutable command receipt where applicable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAResultPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/results/open": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_results_open",
+        "summary": "Resolve exact authorised typed target",
+        "description": "Reauthorizes current source and UA access in one transaction; returns a closed target union, never an arbitrary URL. Task-linked open tokens bind retained task/link membership and recheck current task access independently of the standalone result-catalog gate. Unavailable sources expose no identifiers or labels. No-store.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "201": {
+            "description": "Scoped current projection; immutable command receipt where applicable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskCommandResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Same request replay, original receipt and current authorized task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAOpenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UAOpenInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-records/{work_id}/events/{event_id}": {
+      "get": {
+        "tags": [
+          "work-records"
+        ],
+        "summary": "Exact immutable work event",
+        "operationId": "workRecordExactEvent",
+        "description": "Current work history permission, well/cohort scope and equipment projection. Exact work/event match only; never current-record fallback. No-store.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "work_records.history.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid field/JSON/workbook/query; row issues in detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local RBAC enforce and current recursive permissions required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportAuthProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable well or private object, including another owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity/revision/generation/digest conflict or preview_consumed on commit. Keep draft; prepare again. Same-key receipt retry is resolved first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "preview_expired or preview_consumed. Same-key committed retry may return prior receipt after current authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_limit_exceeded; bounded payload/workbook/package/cell exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Preview quota or process/actor work capacity exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "inactive/paused; commit_not_started or commit_rolled_back only if proven. commit_outcome_unknown/network loss must retry the same UUID/preview/digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkEvent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed validation issues; no partial commit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/wells/{well_id}/file-check-jobs/{job_id}/review/events/{revision}": {
+      "get": {
+        "tags": [
+          "file-check-jobs"
+        ],
+        "summary": "Exact private file review event",
+        "description": "Current Q1/job/source policy and owner guard, including administrators. Exact positive saved revision only, no latest/file-result fallback. No-store.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAFileReviewEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/FileJob401"
+          },
+          "403": {
+            "$ref": "#/components/responses/FileJob403"
+          },
+          "404": {
+            "$ref": "#/components/responses/FileJob404"
+          },
+          "409": {
+            "$ref": "#/components/responses/FileJob409"
+          },
+          "413": {
+            "$ref": "#/components/responses/FileJob413"
+          },
+          "422": {
+            "$ref": "#/components/responses/FileJob422"
+          },
+          "429": {
+            "$ref": "#/components/responses/FileJob429"
+          },
+          "503": {
+            "$ref": "#/components/responses/FileJob503"
+          },
+          "410": {
+            "$ref": "#/components/responses/FileJob410"
+          }
+        },
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "filechecks.read"
+        ],
+        "operationId": "fileJobExactReviewEvent"
       }
     }
   },
@@ -27448,6 +27981,231 @@
           "next_cursor"
         ],
         "additionalProperties": false
+      },
+      "UAOpenTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "event_id",
+              "well_id",
+              "tab"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "event"
+              },
+              "event_id": {
+                "type": "string",
+                "maxLength": 2048,
+                "minLength": 1
+              },
+              "well_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "tab": {
+                "type": "string",
+                "enum": [
+                  "checks",
+                  "history"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "well_id",
+              "check_id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "file_check"
+              },
+              "well_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "check_id": {
+                "type": "string",
+                "pattern": "^q1_[0-9a-f]{32}$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "well_id",
+              "job_id",
+              "review_revision"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "file_check_review"
+              },
+              "well_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "job_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "review_revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "receipt_id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "passport_receipt"
+              },
+              "receipt_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "well_id",
+              "work_id",
+              "event_id",
+              "revision"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "work_event"
+              },
+              "well_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "work_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "event_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              }
+            }
+          }
+        ]
+      },
+      "UAOpenInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "open_token"
+        ],
+        "properties": {
+          "open_token": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1
+          }
+        }
+      },
+      "UAOpenResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/UAOpenTarget"
+          }
+        }
+      },
+      "UAResultPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UAResultSummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048
+          }
+        }
+      },
+      "UAFileReviewEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "well_id",
+          "job_id",
+          "review_revision",
+          "event"
+        ],
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "job_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "review_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "event": {
+            "$ref": "#/components/schemas/ReviewEvent"
+          }
+        }
       }
     },
     "securitySchemes": {

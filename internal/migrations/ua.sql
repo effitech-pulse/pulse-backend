@@ -1,3 +1,13 @@
+ALTER TABLE file_job ADD COLUMN ua_actor_kind text CHECK(ua_actor_kind IN('personal','shared','system','unknown'));
+ALTER TABLE manual_check ADD COLUMN actor_kind text, ADD COLUMN actor_account_id bigint, ADD COLUMN source_recorded_at timestamptz;
+ALTER TABLE manual_check ADD CONSTRAINT manual_check_ua_actor_shape CHECK(COALESCE((actor_kind IS NULL AND actor_account_id IS NULL AND source_recorded_at IS NULL) OR (actor_kind IN('personal','shared','system','unknown') AND source_recorded_at IS NOT NULL AND ((actor_kind='personal' AND actor_account_id>0) OR (actor_kind<>'personal' AND actor_account_id IS NULL))),false));
+CREATE INDEX manual_check_ua_actor ON manual_check(actor_account_id,source_recorded_at DESC) WHERE actor_kind='personal';
+ALTER TABLE review_event ADD COLUMN actor_kind text, ADD COLUMN actor_account_id bigint, ADD COLUMN source_recorded_at timestamptz;
+ALTER TABLE review_event ADD CONSTRAINT review_event_ua_actor_shape CHECK(COALESCE((actor_kind IS NULL AND actor_account_id IS NULL AND source_recorded_at IS NULL) OR (actor_kind IN('personal','shared','system','unknown') AND source_recorded_at IS NOT NULL AND ((actor_kind='personal' AND actor_account_id>0) OR (actor_kind<>'personal' AND actor_account_id IS NULL))),false));
+CREATE INDEX review_event_ua_actor ON review_event(actor_account_id,source_recorded_at DESC) WHERE actor_kind='personal';
+ALTER TABLE well_event ADD COLUMN actor_kind text, ADD COLUMN actor_account_id bigint, ADD COLUMN source_recorded_at timestamptz;
+ALTER TABLE well_event ADD CONSTRAINT well_event_ua_actor_shape CHECK(COALESCE((actor_kind IS NULL AND actor_account_id IS NULL AND source_recorded_at IS NULL) OR (actor_kind IN('personal','shared','system','unknown') AND source_recorded_at IS NOT NULL AND ((actor_kind='personal' AND actor_account_id>0) OR (actor_kind<>'personal' AND actor_account_id IS NULL))),false));
+CREATE INDEX well_event_ua_actor ON well_event(actor_account_id,source_recorded_at DESC) WHERE actor_kind='personal';
 -- Schema28: независимый additive UA feature; миграция не выдаёт доступ.
 CREATE TABLE ua_activation (
  id boolean PRIMARY KEY DEFAULT true CHECK(id), generation bigint NOT NULL DEFAULT 1 CHECK(generation>0),

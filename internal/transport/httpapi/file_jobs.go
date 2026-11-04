@@ -414,3 +414,19 @@ func (s *Server) updateFileJobReview(c *gin.Context) error {
 func contextWithFileJobAdmission(c *gin.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(c.Request.Context(), 45*time.Second)
 }
+
+func (s *Server) fileJobReviewEvent(c *gin.Context) error {
+	if e := s.fileJobReady(c); e != nil {
+		return e
+	}
+	well, e := fileJobWell(c)
+	if e != nil {
+		return e
+	}
+	revision, e := strconv.ParseInt(c.Param("revision"), 10, 64)
+	if e != nil || revision <= 0 || strconv.FormatInt(revision, 10) != c.Param("revision") || c.Request.URL.RawQuery != "" {
+		return validation("invalid_file_job_request")
+	}
+	v, e := s.FileJobs.ReviewEvent(c.Request.Context(), well, c.Param("job_id"), revision)
+	return respond(c, 200, v, e)
+}

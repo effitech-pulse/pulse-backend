@@ -229,10 +229,12 @@ func (r *Repository) TaskHistory(ctx context.Context, s domain.UAScope, id int64
 					state.WellID = nil
 				}
 			}
-			// No source fields are returned until the exact Task3 resolver reauthorizes them.
+			// History stores local link IDs; source permissions are current for every read.
 			for i := range state.Links {
-				state.Links[i].Availability = "unavailable"
-				state.Links[i].Result = nil
+				state.Links[i], e = r.redactUALinkTx(ctx, tx, s, id, state.Links[i].LinkID)
+				if e != nil {
+					return out, e
+				}
 			}
 		}
 		out.Items = append(out.Items, row.event)

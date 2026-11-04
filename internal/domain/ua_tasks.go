@@ -31,7 +31,7 @@ type UATaskActions struct {
 	Unlink   bool `json:"unlink"`
 }
 
-// UAResultLink не содержит source ID; точный typed результат добавляет Task3.
+// UAResultLink раскрывает typed source summary только после текущей проверки source ACL.
 type UAResultLink struct {
 	LinkID       int64            `json:"link_id,string"`
 	Availability string           `json:"availability"`
@@ -188,7 +188,11 @@ type UATaskHistoryPage struct {
 }
 
 func UATaskSnapshot(t UATask) UATaskHistoryState {
-	return UATaskHistoryState{t.Status, t.Assignee, t.DueDate, t.Title, t.Description, t.WellID, t.Completion, t.Links}
+	links := make([]UAResultLink, len(t.Links))
+	for i, l := range t.Links {
+		links[i] = UAResultLink{LinkID: l.LinkID, Availability: "unavailable"}
+	}
+	return UATaskHistoryState{t.Status, t.Assignee, t.DueDate, t.Title, t.Description, t.WellID, t.Completion, links}
 }
 func UATaskText(s string, min, max int) bool {
 	if !utf8.ValidString(s) {
@@ -325,7 +329,7 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 		}
 		t.DueDate = in.DueDate
 	case "link", "unlink":
-		return UATaskChange{}, UAErrorf(Duplicate, "result_unavailable")
+		// The repository validates and mutates exact links in the same transaction.
 	}
 	if changed {
 		t.Revision++

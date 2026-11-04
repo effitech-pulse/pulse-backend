@@ -34,3 +34,9 @@ type UATaskStore interface {
 	TaskHistory(context.Context, domain.UAScope, int64, domain.UAPageQuery) (domain.UATaskHistoryPage, error)
 	ListUAEmployees(context.Context, domain.UAScope, domain.UAEmployeeQuery) (domain.UAEmployeePage, error)
 }
+
+type UAResultStore interface {
+	UATaskStore
+	ListUAResults(context.Context, domain.UAScope, domain.UAResultQuery) (domain.UAResultRecords, error)
+	OpenUAResult(context.Context, domain.UAScope, domain.UAOpenInput) (domain.UAOpenTarget, error)
+}

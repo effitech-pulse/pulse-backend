@@ -96,12 +96,6 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			Dashboards: dashboards,
 		},
 	}
-	server.UAAccess, server.UATasks, err = buildUAAccess(ctx, c, store, scope)
-	if err != nil {
-		_ = client.Close()
-		pool.Close()
-		return nil, err
-	}
 	server.DailyFlow, err = buildDailyFlow(ctx, c, server.Catalog, scope, time.Now())
 	if err != nil {
 		_ = client.Close()
@@ -130,6 +124,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 	server.Checks = service.NewChecks(store, server.Integrations).WithScope(scope)
 	server.Reviews = service.NewReviews(store).WithCatalog(store).WithScope(scope)
 	server.Presentation = service.NewPresentation(store).WithSource(archive).WithScope(scope)
+	uaStore := store
 	if c.FileCheckMode == "synthetic" {
 		var trusted *postgres.Repository
 		server.FileJobs, _, trusted, err = buildFileJobs(ctx, c, store, scope, client)
@@ -138,7 +133,14 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			pool.Close()
 			return nil, err
 		}
+		uaStore = trusted
 		server.Reviews = service.NewReviews(trusted).WithCatalog(trusted).WithScope(scope)
+	}
+	server.UAAccess, server.UATasks, server.UAResults, err = buildUAAccess(ctx, c, uaStore, scope)
+	if err != nil {
+		_ = client.Close()
+		pool.Close()
+		return nil, err
 	}
 	if c.CohortJobMode == "synthetic" {
 		server.CohortJobs, _, err = buildCohortJobs(ctx, c, store)

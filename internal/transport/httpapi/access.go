@@ -245,7 +245,7 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 	allowed := false
 	if c.Request.Method == "GET" {
 		switch relative {
-		case "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
+		case "/wells/:well_id/file-check-jobs/:job_id/review/events/:revision", "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
 			allowed = p.Role == "technologist"
 		case "/ml/runs", "/ml/runs/:run_id/snapshot":
 			allowed = s.ML != nil && s.ML.IsCohort()

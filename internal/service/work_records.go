@@ -177,3 +177,21 @@ func (s *WorkRecords) WriteWorkbook(ctx context.Context, in domain.WorkExportReq
 	}
 	return passportServiceError(s.codec.Encode(ctx, w, v))
 }
+
+// Event reads one immutable event and never falls back to the current record.
+func (s *WorkRecords) Event(ctx context.Context, workID, eventID domain.PassportID) (domain.WorkEvent, error) {
+	if e := passportServiceAuthority(ctx, "work_records.history.read"); e != nil {
+		return domain.WorkEvent{}, e
+	}
+	if workID <= 0 || eventID <= 0 {
+		return domain.WorkEvent{}, domain.WorkError(domain.Missing, "resource_unavailable")
+	}
+	store, ok := s.store.(interface {
+		ReadWorkEvent(context.Context, domain.WorkPolicy, domain.PassportID, domain.PassportID) (domain.WorkEvent, error)
+	})
+	if !ok {
+		return domain.WorkEvent{}, domain.WorkError(domain.Unavailable, "work_records_unavailable")
+	}
+	v, e := store.ReadWorkEvent(ctx, s.policy(), workID, eventID)
+	return v, passportServiceError(e)
+}
