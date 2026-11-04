@@ -228,3 +228,7 @@ Startup reconciliation запускается даже при ML autorun OFF: т
 `process_interrupted`. Rows, принадлежащие durable cohort jobs, исключены.
 Живой владелец lock защищён от второго API-процесса. Durable resume здесь нет;
 повтор создаёт новую попытку. Q1/C1/C2 и scheduler по умолчанию остаются выключены.
+
+## Эксплуатация · schema27
+
+OperatingReports использует один чистый domain расчёт для HTTP и отдельного XLSX adapter. PostgreSQL читает полный разрешённый срез в REPEATABLE READ до агрегации; команды READ COMMITTED блокируют well/timeline и атомарно сохраняют intervals/audit/receipt. Повторная проверка current authority/session/source выполняется в новой транзакции после расчёта и encoding, до выдачи. Журнал работ и телеметрия не классифицируют состояние. [Контракт и эксплуатация](operating-reports.md).

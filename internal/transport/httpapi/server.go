@@ -31,6 +31,7 @@ type Server struct {
 	Notifications      *service.Notifications
 	EquipmentPassports *service.EquipmentPassports
 	WorkRecords        *service.WorkRecords
+	OperatingReports   *service.OperatingReports
 	Events             *service.Events
 	CollectionJobs     *service.CollectionJobs
 	CohortJobs         *service.CohortJobs
@@ -75,6 +76,10 @@ func respond[T any](c *gin.Context, status int, value T, err error) error {
 }
 
 func writeError(c *gin.Context, err error) {
+	if c.Request != nil && c.Request.URL != nil && operatingPath(c.Request.URL.Path) {
+		writeOperatingError(c, err)
+		return
+	}
 	if private, _ := c.Get("notification_private"); private == true {
 		err = notificationHTTPError(err)
 	}

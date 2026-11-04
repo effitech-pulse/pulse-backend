@@ -14205,6 +14205,740 @@
         },
         "x-authorization-scope": "SELF + registered report provider guards"
       }
+    },
+    "/api/v1/operating-reports/capabilities": {
+      "get": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingCapabilities",
+        "summary": "operatingCapabilities",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingCapabilities"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/api/v1/operating-reports/query": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingReport",
+        "summary": "operatingReport",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingReport"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatingReportRequest"
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/api/v1/operating-reports/export": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingExport",
+        "summary": "operatingExport",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.export"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatingExportRequest"
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/api/v1/wells/{well_id}/operating-states/query": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingTimeline",
+        "summary": "operatingTimeline",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingTimeline"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatingTimelineRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/wells/{well_id}/operating-states/commands": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingCommand",
+        "summary": "operatingCommand",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_states.update"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingReceipt"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatingCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/wells/{well_id}/operating-states/{interval_id}/history": {
+      "get": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingHistory",
+        "summary": "operatingHistory",
+        "description": "Personal enforce session and explicit grants. No-store. Current authority/scope/source revalidated before response. See docs/operating-reports.md. Unknown includes gaps; no telemetry inference. Request≤64KiB, deadline30s, no partial totals.",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Complete authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingHistoryPage"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          },
+          {
+            "name": "interval_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -24837,6 +25571,1209 @@
             "description": "Ordered subset of registered visual column keys"
           }
         }
+      },
+      "OperatingID": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*$",
+        "description": "Positive int64 decimal string ≤9223372036854775807."
+      },
+      "OperatingRevision": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)$"
+      },
+      "OperatingTime": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+        "description": "Explicit RFC3339 offset, microsecond precision; output UTC with exactly six fractional digits."
+      },
+      "OperatingState": {
+        "type": "string",
+        "enum": [
+          "operating",
+          "repair",
+          "idle",
+          "unknown"
+        ]
+      },
+      "OperatingReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "OperatingSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ngdu_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          },
+          "department_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          },
+          "well_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "include_archived": {
+            "type": "boolean"
+          }
+        },
+        "required": []
+      },
+      "OperatingQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "current",
+              "period"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Europe/Moscow"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/OperatingSelection"
+          },
+          "query": {
+            "$ref": "#/components/schemas/TableQuery"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "description": "Frozen normalized query. current: as_of only, absent first request freezes now. period: from+to only, absent pair freezes Moscow month start→now. All bounds≤now; period≤366days. Only state/in filter; sort well_id/well_number/ngdu_name/department_name/state."
+      },
+      "OperatingReportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "current",
+              "period"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Europe/Moscow"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/OperatingSelection"
+          },
+          "query": {
+            "$ref": "#/components/schemas/TableQuery"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "expected_view_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "OperatingExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "current",
+              "period"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Europe/Moscow"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/OperatingSelection"
+          },
+          "query": {
+            "$ref": "#/components/schemas/TableQuery"
+          },
+          "expected_view_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "expected_view_id"
+        ]
+      },
+      "OperatingMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "denominator_us": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "duration_us": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operating": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "repair": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "idle": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "unknown": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              }
+            },
+            "required": [
+              "operating",
+              "repair",
+              "idle",
+              "unknown"
+            ]
+          },
+          "hours": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operating": {
+                "type": "string"
+              },
+              "repair": {
+                "type": "string"
+              },
+              "idle": {
+                "type": "string"
+              },
+              "unknown": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operating",
+              "repair",
+              "idle",
+              "unknown"
+            ]
+          },
+          "percent": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operating": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "repair": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "idle": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unknown": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operating",
+              "repair",
+              "idle",
+              "unknown"
+            ]
+          },
+          "coverage_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "denominator_us",
+          "duration_us",
+          "hours",
+          "percent",
+          "coverage_percent"
+        ]
+      },
+      "OperatingSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_count": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "state_counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operating": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "repair": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "idle": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              },
+              "unknown": {
+                "$ref": "#/components/schemas/OperatingRevision"
+              }
+            },
+            "required": [
+              "operating",
+              "repair",
+              "idle",
+              "unknown"
+            ]
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "well_count",
+          "state_counts",
+          "period"
+        ]
+      },
+      "OperatingBasis": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "interval",
+              "gap"
+            ]
+          },
+          "interval_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "effective_from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "effective_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_confirmed_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "work_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_ref_redacted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "work_ref_redacted"
+        ],
+        "description": "Gap has no fabricated record identity/time. work_ref is omitted without work_records.read; explicit null otherwise. Open assertion is not telemetry freshness."
+      },
+      "OperatingRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "well_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ngdu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "department": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeline_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OperatingState"
+          },
+          "state_basis": {
+            "$ref": "#/components/schemas/OperatingBasis"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "well_id",
+          "well_number",
+          "ngdu",
+          "department",
+          "active",
+          "archived_at",
+          "timeline_revision",
+          "state",
+          "state_basis",
+          "period"
+        ]
+      },
+      "OperatingDepartmentGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "department": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/OperatingSummary"
+          }
+        },
+        "required": [
+          "department",
+          "summary"
+        ]
+      },
+      "OperatingGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ngdu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingDepartmentGroup"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/OperatingSummary"
+          }
+        },
+        "required": [
+          "ngdu",
+          "departments",
+          "summary"
+        ]
+      },
+      "OperatingReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "operating-report-v1"
+            ]
+          },
+          "view_id": {
+            "type": "string"
+          },
+          "captured_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "current_membership_and_organization"
+            ]
+          },
+          "normalized_query": {
+            "$ref": "#/components/schemas/OperatingQuery"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OperatingSummary"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingGroup"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingRow"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "view_id",
+          "captured_at",
+          "basis",
+          "normalized_query",
+          "totals",
+          "groups",
+          "items",
+          "next_cursor"
+        ]
+      },
+      "OperatingInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "well_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OperatingState"
+          },
+          "effective_from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "effective_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "voided"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "last_confirmed_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "work_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_ref_redacted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "well_id",
+          "state",
+          "effective_from",
+          "effective_to",
+          "revision",
+          "validity",
+          "recorded_at",
+          "last_confirmed_at",
+          "source",
+          "reason",
+          "work_ref_redacted"
+        ]
+      },
+      "OperatingChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "$ref": "#/components/schemas/OperatingInterval"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ]
+      },
+      "OperatingReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "well_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "timeline_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingChange"
+            }
+          },
+          "event_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingID"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "well_id",
+          "timeline_revision",
+          "recorded_at",
+          "changes",
+          "event_ids"
+        ]
+      },
+      "OperatingCommandData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/OperatingState"
+          },
+          "effective_from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "effective_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "work_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirm_continuing": {
+            "type": "boolean"
+          }
+        },
+        "required": []
+      },
+      "OperatingCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "transition",
+              "close",
+              "correct",
+              "void"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_timeline_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "interval_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "expected_interval_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "data": {
+            "$ref": "#/components/schemas/OperatingCommandData"
+          }
+        },
+        "required": [
+          "action",
+          "request_id",
+          "expected_timeline_revision",
+          "reason",
+          "data"
+        ],
+        "description": "create: state/from/to required; transition: state/effective_at + confirm_continuing=true; close: target+revision and effective_at only; correct: target+revision and nonempty PATCH; void: target+revision and data={}. Open requires explicit confirm_continuing=true. Reason UTF-8≤8000bytes, trimmed1–2000 codepoints, no controls except LF/TAB. Omitted work_ref preserves link; null/value requires work_records.read. Exact same actor/request UUID replay returns original receipt after current authorization; differing intention409."
+      },
+      "OperatingReportContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "$ref": "#/components/schemas/OperatingQuery"
+          },
+          "expected_view_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "expected_view_id"
+        ]
+      },
+      "OperatingTimelineRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "report_context": {
+            "$ref": "#/components/schemas/OperatingReportContext"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "OperatingSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OperatingState"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "interval",
+              "gap"
+            ]
+          },
+          "interval": {
+            "$ref": "#/components/schemas/OperatingInterval"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "state",
+          "kind"
+        ]
+      },
+      "OperatingTimeline": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "timeline_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_interval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingSegment"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeline_view_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "well_id",
+          "timeline_revision",
+          "archived_at",
+          "current_interval",
+          "items",
+          "next_cursor",
+          "timeline_view_id"
+        ]
+      },
+      "OperatingActor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ]
+      },
+      "OperatingEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "well_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "interval_id": {
+            "$ref": "#/components/schemas/OperatingID"
+          },
+          "action": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "timeline_revision": {
+            "$ref": "#/components/schemas/OperatingRevision"
+          },
+          "effective_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/OperatingActor"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "$ref": "#/components/schemas/OperatingInterval"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "well_id",
+          "interval_id",
+          "action",
+          "revision",
+          "timeline_revision",
+          "effective_at",
+          "recorded_at",
+          "actor",
+          "reason",
+          "before",
+          "after",
+          "request_id"
+        ]
+      },
+      "OperatingHistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingEvent"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "OperatingCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "can_read": {
+            "type": "boolean"
+          },
+          "can_update": {
+            "type": "boolean"
+          },
+          "can_export": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "max_period_days": {
+                "type": "integer"
+              },
+              "max_wells": {
+                "type": "integer"
+              },
+              "max_intervals": {
+                "type": "integer"
+              },
+              "max_page_size": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max_period_days",
+              "max_wells",
+              "max_intervals",
+              "max_page_size"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "schema_version",
+          "can_read",
+          "can_update",
+          "can_export",
+          "timezone",
+          "limits"
+        ]
+      },
+      "OperatingProblem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
       }
     },
     "securitySchemes": {

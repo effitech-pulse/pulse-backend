@@ -13,6 +13,12 @@ type RoutePolicy struct {
 
 var authorizationPolicies = []RoutePolicy{
 	{Method: "POST", Path: "/table-exports/:report_key", ScopeRule: "SELF"},
+	{Method: "GET", Path: "/operating-reports/capabilities", ScopeRule: "CAPABILITY"},
+	{Method: "POST", Path: "/operating-reports/query", All: []domain.Permission{"operating_reports.read"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/operating-reports/export", All: []domain.Permission{"operating_reports.export"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/wells/:well_id/operating-states/query", All: []domain.Permission{"operating_reports.read"}, ScopeRule: "PRIVATE"},
+	{Method: "POST", Path: "/wells/:well_id/operating-states/commands", All: []domain.Permission{"operating_states.update"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/wells/:well_id/operating-states/:interval_id/history", All: []domain.Permission{"operating_reports.read"}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/work-records/capabilities", Any: [][]domain.Permission{{"work_records.read"}, {"equipment_passports.read"}}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/wells/:well_id/work-records", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/work-records/:work_id", All: []domain.Permission{"work_records.read"}, ScopeRule: "PRIVATE"},

@@ -171,3 +171,19 @@ func TestOperatingHiddenWorkReference(t *testing.T) {
 	_, e = r.ApplyOperatingCommand(ctx, policy, 1, correct)
 	equipmentKind(t, e, domain.Forbidden)
 }
+func TestOperatingWellSelectionCap(t *testing.T) {
+	r, ctx, p := operatingFixtureDB(t)
+	_, e := p.Exec(ctx, `INSERT INTO well(ngdu,department,active)SELECT 0,0,false FROM generate_series(1,9999)`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	now := domain.OperatingTime{Time: time.Now().UTC()}
+	q := domain.OperatingQuery{Mode: "current", AsOf: &now}
+	_, e = r.ReadOperatingSnapshot(ctx, domain.OperatingPolicy{AppScope: "research"}, q)
+	equipmentKind(t, e, domain.Invalid)
+	q.Selection.WellIDs = []domain.PassportID{1, 3}
+	snapshot, e := r.ReadOperatingSnapshot(ctx, domain.OperatingPolicy{AppScope: "research"}, q)
+	if e != nil || len(snapshot.Wells) != 2 || snapshot.Wells[1].Active {
+		t.Fatalf("selection before cap/active inference: %+v %v", snapshot, e)
+	}
+}

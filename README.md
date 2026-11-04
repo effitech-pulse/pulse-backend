@@ -91,7 +91,7 @@ make build
 ./bin/api
 ```
 
-Миграции выполняются явно; текущая Go-схема имеет версию26 (персональные сведения профиля26 поверх dev-only upstream schema25, persisted run admission24 и source tombstone23 поверх dev seed journal22 поверх schema21 места работы с НГДУ/ЦДНГ и schema20 работ поверх schema19 персональных уведомлений поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения26 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
+Миграции выполняются явно; текущая Go-схема имеет версию27 (эксплуатационные интервалы27 поверх персональных сведений профиля26 поверх dev-only upstream schema25, persisted run admission24 и source tombstone23 поверх dev seed journal22 поверх schema21 места работы с НГДУ/ЦДНГ и schema20 работ поверх schema19 персональных уведомлений поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения27 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
 
 Проверьте доступность:
 
@@ -106,6 +106,7 @@ curl http://127.0.0.1:8000/health
 
 | Раздел | Маршруты | Возможности |
 |---|---|---|
+| Эксплуатация | `/api/v1/operating-reports/*`, `/api/v1/wells/{id}/operating-states/*` | Ручные интервалы, current/period и XLSX; personal/enforce, separate grants; [контракт](docs/operating-reports.md) |
 | Оборудование | `/api/v1/wells/{id}/equipment-passport`, `/api/v1/equipment-passports/*` | Ручной ввод, private preview/commit, XLSX и история; local/enforce, explicit grant; [контракт и эксплуатация](docs/equipment-passports.md) |
 | Сотрудники | `/api/v1/people`, `/api/v1/people/{account_id}` | Безопасный справочник коллег для персональных сеансов; [профили](docs/rbac.md#профили-сотрудников) |
 | Доступ | `/api/v1/auth/*` | Сеансы, роли и область доступа; подготовлен адаптерный интерфейс SSO |
@@ -217,3 +218,5 @@ real-file enable запрещён startup validation. Synthetic proof не яв�
 
 Узкая локальная maintenance-фаза удаления «ДЕМО» из восьми названий справочников,
 без изменения публичного cohort API: [reference-names](docs/dev-reference-names.md).
+
+Ручные эксплуатационные интервалы, отчёты current/period и сверяемый XLSX требуют явной schema27 и отдельных grants: [Эксплуатация](docs/operating-reports.md). Автоматического определения по телеметрии и backfill из работ нет.

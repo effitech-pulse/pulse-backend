@@ -30,6 +30,16 @@ func TestOperatingReportFourWells(t *testing.T) {
 	if r.Totals.WellCount != 4 || r.Totals.Period.DenominatorUS != 345600000000 || r.Totals.Period.Hours["operating"] != "42.00" || *r.Totals.Period.Percent["repair"] != "6.25" || *r.Totals.Period.CoveragePercent != "62.50" || r.Totals.StateCounts["operating"] != 2 || r.Totals.StateCounts["unknown"] != 2 {
 		t.Fatalf("wrong totals: %+v %+v", r.Totals, r.Totals.Period)
 	}
+	for state, want := range map[OperatingState]string{"operating": "42.00", "repair": "6.00", "idle": "12.00", "unknown": "36.00"} {
+		if r.Totals.Period.Hours[state] != want {
+			t.Fatalf("%s hours %s", state, r.Totals.Period.Hours[state])
+		}
+	}
+	for state, want := range map[OperatingState]string{"operating": "43.75", "repair": "6.25", "idle": "12.50", "unknown": "37.50"} {
+		if *r.Totals.Period.Percent[state] != want {
+			t.Fatalf("%s percent", state)
+		}
+	}
 	snap.Wells = append(snap.Wells[:1], snap.Wells[2:]...)
 	r, e = CalculateOperatingReport(q, snap)
 	if e != nil {

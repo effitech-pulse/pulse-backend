@@ -18,6 +18,14 @@ func ParseOperatingTime(s string) (OperatingTime, error) {
 	if !operatingTimePattern.MatchString(s) {
 		return OperatingTime{}, OperatingError(Invalid, "validation_error")
 	}
+	if s[len(s)-1] != 'Z' {
+		offset := s[len(s)-6:]
+		hour, _ := strconv.Atoi(offset[1:3])
+		minute, _ := strconv.Atoi(offset[4:6])
+		if hour > 23 || minute > 59 {
+			return OperatingTime{}, OperatingError(Invalid, "validation_error")
+		}
+	}
 	t, e := time.Parse(time.RFC3339Nano, s)
 	if e != nil {
 		return OperatingTime{}, OperatingError(Invalid, "validation_error")
@@ -134,6 +142,9 @@ func NormalizeOperatingQuery(q OperatingQuery, now time.Time) (OperatingQuery, e
 		if s.Field != "well_id" {
 			sorts = append(sorts, s)
 		}
+	}
+	if len(sorts) > 2 {
+		return bad()
 	}
 	direction := "asc"
 	for _, s := range q.Query.Sort {

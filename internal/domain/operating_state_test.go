@@ -103,3 +103,23 @@ func TestOperatingPermissionClosure(t *testing.T) {
 		}
 	}
 }
+func TestOperatingOffsetAndSortRoundtrip(t *testing.T) {
+	for _, s := range []string{"2026-11-01T00:00:00+24:00", "2026-11-01T00:00:00+00:60"} {
+		if _, e := ParseOperatingTime(s); e == nil {
+			t.Fatalf("invalid offset accepted %s", s)
+		}
+	}
+	now := time.Now().UTC()
+	q := OperatingQuery{Mode: "current", Query: TableQuery{Version: 1, Sort: []TableSort{{Field: "state", Direction: "asc"}, {Field: "well_number", Direction: "desc"}}}}
+	q, e := NormalizeOperatingQuery(q, now)
+	if e != nil || len(q.Query.Sort) != 3 {
+		t.Fatal(e)
+	}
+	if _, e = NormalizeOperatingQuery(q, now); e != nil {
+		t.Fatal("normalized query cannot roundtrip", e)
+	}
+	q.Query.Sort = []TableSort{{Field: "state", Direction: "asc"}, {Field: "well_number", Direction: "asc"}, {Field: "ngdu_name", Direction: "asc"}}
+	if _, e = NormalizeOperatingQuery(q, now); e == nil {
+		t.Fatal("three non-ID sorts accepted")
+	}
+}
