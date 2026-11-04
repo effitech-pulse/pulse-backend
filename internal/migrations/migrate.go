@@ -88,11 +88,18 @@ var devLiveSchema string
 //go:embed employee_personal.sql
 var employeePersonalSchema string
 
+//go:embed ua.sql
+var uaSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 26
+const CurrentVersion = 28
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
+	return applyWithFeatures(ctx, pool, featureMigrations)
+}
+
+func applyWithFeatures(ctx context.Context, pool *pgxpool.Pool, features []featureMigration) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -278,6 +285,9 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if _, err = tx.Exec(ctx, employeePersonalSchema); err != nil {
 			return err
 		}
+	}
+	if err = applyFeatureMigrations(ctx, tx, features); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }

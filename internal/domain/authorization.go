@@ -126,6 +126,10 @@ func buildPermissionRegistry() []PermissionDefinition {
 	add("roles.manage", "roles.read access.manage_global", "global", "Управление ролями")
 	add("groups.manage", "groups.read access.manage_global", "global", "Управление группами")
 	add("access.manage_global", "", "global", "Глобальное управление доступом")
+	add("ua.tasks.self ua.results.self.read ua.usage.self.read ua.feedback.submit", "", "self", "Моя работа")
+	add("ua.work.employee.read ua.usage.employee.read", "", "employee", "Работа сотрудников")
+	add("ua.tasks.employee.manage", "ua.work.employee.read", "employee", "Управление заданиями")
+	add("ua.product.read", "", "product", "Использование Pulse")
 	slices.SortFunc(out, func(a, b PermissionDefinition) int {
 		if c := strings.Compare(a.Resource, b.Resource); c != 0 {
 			return c

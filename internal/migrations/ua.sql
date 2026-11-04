@@ -1,0 +1,150 @@
+-- Schema28: независимый additive UA feature; миграция не выдаёт доступ.
+CREATE TABLE ua_activation (
+ id boolean PRIMARY KEY DEFAULT true CHECK(id), generation bigint NOT NULL DEFAULT 1 CHECK(generation>0),
+ tasks boolean NOT NULL DEFAULT false, self_history boolean NOT NULL DEFAULT false,
+ collection boolean NOT NULL DEFAULT false, manager_usage boolean NOT NULL DEFAULT false,
+ product boolean NOT NULL DEFAULT false, feedback boolean NOT NULL DEFAULT false,
+ policy_approved boolean NOT NULL DEFAULT false, policy_version text NOT NULL DEFAULT '',
+ catalog_version text NOT NULL DEFAULT 'ua-catalog-v1' CHECK(catalog_version='ua-catalog-v1'),
+ org_timezone text NOT NULL DEFAULT 'Europe/Moscow' CHECK(org_timezone='Europe/Moscow'),
+ cutoff_at timestamptz, restore_ready boolean NOT NULL DEFAULT false,
+ ledger_watermark bigint NOT NULL DEFAULT 0 CHECK(ledger_watermark>=0),
+ CHECK(NOT(tasks OR self_history OR collection OR manager_usage OR product OR feedback) OR (policy_approved AND policy_version<>'' AND cutoff_at IS NOT NULL))
+);
+INSERT INTO ua_activation(id) VALUES(true);
+CREATE TABLE ua_subject_erasure (
+ subject_id bigint PRIMARY KEY CHECK(subject_id>0), requested_at timestamptz NOT NULL,
+ effective_at timestamptz NOT NULL, applied_watermark bigint NOT NULL CHECK(applied_watermark>=0)
+);
+CREATE TABLE ua_policy_notice (
+ subject_id bigint NOT NULL REFERENCES auth_user(id) ON DELETE RESTRICT,
+ policy_version text NOT NULL CHECK(char_length(policy_version) BETWEEN 1 AND 200),
+ acknowledged_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(subject_id,policy_version)
+);
+CREATE TABLE ua_enrollment (
+ subject_id bigint PRIMARY KEY REFERENCES auth_user(id) ON DELETE RESTRICT,
+ cohort_id text NOT NULL CHECK(char_length(cohort_id) BETWEEN 1 AND 120),
+ app_scope text NOT NULL CHECK(app_scope IN('research','cohort')), cohort_version text NOT NULL,
+ enabled_from timestamptz NOT NULL, enabled_to timestamptz,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ CHECK(enabled_to IS NULL OR enabled_to>=enabled_from), CHECK(app_scope='cohort' OR cohort_version='')
+);
+CREATE TABLE ua_employee_grant (
+ viewer_id bigint NOT NULL REFERENCES auth_user(id) ON DELETE RESTRICT,
+ subject_id bigint NOT NULL REFERENCES auth_user(id) ON DELETE RESTRICT,
+ permission text NOT NULL CHECK(permission IN('ua.work.employee.read','ua.tasks.employee.manage','ua.usage.employee.read')),
+ app_scope text NOT NULL CHECK(app_scope IN('research','cohort')), cohort_version text NOT NULL,
+ org_kind text NOT NULL CHECK(org_kind IN('organization','ngdu','department')),
+ ngdu_id bigint, department_id bigint,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0), revoked_at timestamptz,
+ PRIMARY KEY(viewer_id,subject_id,permission,app_scope,cohort_version),
+ CHECK((org_kind='organization' AND ngdu_id IS NULL AND department_id IS NULL) OR
+       (org_kind='ngdu' AND ngdu_id IS NOT NULL AND department_id IS NULL) OR
+       (org_kind='department' AND ngdu_id IS NOT NULL AND department_id IS NOT NULL)),
+ CHECK(app_scope='cohort' OR cohort_version='')
+);
+CREATE INDEX ua_employee_grant_viewer ON ua_employee_grant(viewer_id,permission,subject_id) WHERE revoked_at IS NULL;
+CREATE TABLE ua_admin_event (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, request_id uuid NOT NULL UNIQUE,
+ action text NOT NULL CHECK(action IN('grant','revoke','enroll','activate','erase','restore_prepare','restore_reconcile','restore_open')),
+ fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32), viewer_id bigint, subject_id bigint,
+ permission text, revision bigint NOT NULL CHECK(revision>0), recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ua_task (
+ task_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ creator_id bigint REFERENCES auth_user(id) ON DELETE RESTRICT, assignee_id bigint REFERENCES auth_user(id) ON DELETE RESTRICT,
+ visibility text NOT NULL CHECK(visibility IN('personal','managed')),
+ status text NOT NULL DEFAULT 'assigned' CHECK(status IN('assigned','in_progress','completed','cancelled')),
+ title text NOT NULL CHECK(char_length(title)<=160), description text NOT NULL DEFAULT '' CHECK(char_length(description)<=2000),
+ due_date date NOT NULL CHECK(due_date BETWEEN '2000-01-01' AND '2100-12-31'),
+ org_kind text NOT NULL CHECK(org_kind IN('organization','ngdu','department')), ngdu_id bigint,department_id bigint,
+ app_scope text NOT NULL CHECK(app_scope IN('research','cohort')),cohort_version text NOT NULL, well_id bigint,
+ started_at timestamptz,terminal_at timestamptz,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),
+ completion_kind text CHECK(completion_kind IN('result','self_reported')),completion_note text CHECK(char_length(completion_note)<=1000),
+ CHECK((status IN('completed','cancelled'))=(terminal_at IS NOT NULL)),
+ CHECK((org_kind='organization' AND ngdu_id IS NULL AND department_id IS NULL) OR (org_kind='ngdu' AND ngdu_id IS NOT NULL AND department_id IS NULL) OR (org_kind='department' AND ngdu_id IS NOT NULL AND department_id IS NOT NULL))
+);
+CREATE INDEX ua_task_assignee ON ua_task(assignee_id,status,due_date,task_id);
+CREATE INDEX ua_task_manager ON ua_task(visibility,app_scope,cohort_version,due_date,task_id);
+CREATE TABLE ua_task_event (
+ event_id bigint GENERATED ALWAYS AS IDENTITY UNIQUE,task_id bigint NOT NULL REFERENCES ua_task(task_id) ON DELETE CASCADE,
+ revision bigint NOT NULL CHECK(revision>0),actor_id bigint REFERENCES auth_user(id) ON DELETE RESTRICT,
+ action text NOT NULL CHECK(action IN('create','start','complete','cancel','reopen','reassign','edit','link','unlink')),
+ reason text CHECK(char_length(reason)<=1000),before_state jsonb,after_state jsonb NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(task_id,revision)
+);
+CREATE INDEX ua_task_event_history ON ua_task_event(task_id,revision DESC);
+CREATE TABLE ua_task_command (
+ actor_id bigint NOT NULL REFERENCES auth_user(id) ON DELETE RESTRICT,request_id uuid NOT NULL,
+ fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32),task_id bigint NOT NULL REFERENCES ua_task(task_id) ON DELETE CASCADE,
+ applied_revision bigint NOT NULL CHECK(applied_revision>0),action text NOT NULL,changed boolean NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(actor_id,request_id)
+);
+CREATE TABLE ua_task_result_link (
+ link_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,task_id bigint NOT NULL REFERENCES ua_task(task_id) ON DELETE CASCADE,
+ source_kind text NOT NULL CHECK(source_kind IN('manual_check','check_review','alert_review','well_event','file_check','file_check_review','passport_receipt','work_event')),
+ source_key text NOT NULL CHECK(octet_length(source_key)<=2048),protected_locator bytea NOT NULL,
+ actor_account_id bigint,created_revision bigint NOT NULL CHECK(created_revision>0),removed_revision bigint CHECK(removed_revision>created_revision)
+);
+CREATE UNIQUE INDEX ua_task_result_live ON ua_task_result_link(source_kind,source_key) WHERE removed_revision IS NULL;
+CREATE TABLE ua_source_fact (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source_kind text NOT NULL,
+ source_key text NOT NULL CHECK(octet_length(source_key)<=2048),source_revision bigint,
+ protected_locator bytea NOT NULL,actor_kind text NOT NULL CHECK(actor_kind IN('personal','shared','system','unknown')),
+ actor_account_id bigint,source_recorded_at timestamptz NOT NULL,well_id bigint,
+ app_scope text NOT NULL,cohort_version text NOT NULL,capture_version text NOT NULL,
+ UNIQUE NULLS NOT DISTINCT(source_kind,source_key,source_revision)
+);
+CREATE INDEX ua_source_fact_actor ON ua_source_fact(actor_account_id,source_recorded_at DESC,id DESC);
+CREATE TABLE ua_intent (
+ subject_id bigint NOT NULL,intent_id uuid NOT NULL,event_id uuid NOT NULL,
+ feature text NOT NULL CHECK(feature IN('wells','well_card','telemetry','risks','checks','reviews','equipment_passport','ua_tasks')),
+ action text NOT NULL CHECK(char_length(action)<=100),catalog_version text NOT NULL CHECK(catalog_version='ua-catalog-v1'),
+ stage text NOT NULL CHECK(stage IN('view','use')),accepted_at timestamptz NOT NULL,accepted_day date NOT NULL,
+ cohort_id text NOT NULL,fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32),
+ disposition text NOT NULL DEFAULT 'pending' CHECK(disposition IN('pending','unknown','resolved')),
+ PRIMARY KEY(subject_id,intent_id),UNIQUE(subject_id,event_id)
+);
+CREATE INDEX ua_intent_cohort ON ua_intent(cohort_id,accepted_day,feature,subject_id);
+CREATE INDEX ua_intent_subject ON ua_intent(subject_id,accepted_day,feature);
+CREATE TABLE ua_outcome (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source_identity text NOT NULL,action text NOT NULL,
+ intent_id uuid,subject_id bigint,cohort_id text,
+ feature text NOT NULL CHECK(feature IN('wells','well_card','telemetry','risks','checks','reviews','equipment_passport','ua_tasks')),
+ kind text NOT NULL CHECK(kind IN('display_success','export_generated','preview_ready','committed','no_op','error','cancelled','waiting','unknown')),
+ code text CHECK(code IN('validation','forbidden','conflict','unavailable','processing_failed')),
+ recorded_at timestamptz NOT NULL,recorded_day date NOT NULL,UNIQUE(source_identity,action,kind)
+);
+CREATE INDEX ua_outcome_cohort ON ua_outcome(cohort_id,recorded_day,feature,subject_id);
+CREATE INDEX ua_outcome_subject ON ua_outcome(subject_id,recorded_day,feature);
+CREATE TABLE ua_eligibility_day (
+ day date NOT NULL,subject_id bigint NOT NULL,feature text NOT NULL CHECK(feature IN('wells','well_card','telemetry','risks','checks','reviews','equipment_passport','ua_tasks')),
+ cohort_id text NOT NULL,available boolean NOT NULL DEFAULT true CHECK(available),reason text NOT NULL,
+ policy_version text NOT NULL,catalog_version text NOT NULL,epoch bigint NOT NULL CHECK(epoch>0),fingerprint bytea NOT NULL,
+ PRIMARY KEY(day,subject_id,feature,cohort_id)
+);
+CREATE INDEX ua_eligibility_cohort ON ua_eligibility_day(cohort_id,feature,day,subject_id);
+CREATE TABLE ua_coverage_day (
+ day date NOT NULL,cohort_id text NOT NULL,policy_version text NOT NULL,catalog_version text NOT NULL,
+ gate_complete boolean NOT NULL DEFAULT false,collector_complete boolean NOT NULL DEFAULT false,
+ eligibility_complete boolean NOT NULL DEFAULT false,erasure_revision bigint NOT NULL DEFAULT 0 CHECK(erasure_revision>=0),
+ heartbeat_at timestamptz,PRIMARY KEY(day,cohort_id)
+);
+CREATE TABLE ua_capture_outbox (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source_identity text NOT NULL UNIQUE,source_kind text NOT NULL,
+ protected_locator bytea NOT NULL,action text NOT NULL,recorded_at timestamptz NOT NULL,
+ intent_id uuid,subject_id bigint,cohort_id text,
+ status text NOT NULL DEFAULT 'pending' CHECK(status IN('pending','leased','processed','expired')),
+ lease_until timestamptz,attempt_count integer NOT NULL DEFAULT 0 CHECK(attempt_count>=0),next_attempt_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ua_capture_claim ON ua_capture_outbox(status,next_attempt_at,id);
+CREATE TABLE ua_feedback (
+ feedback_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id bigint,request_id uuid NOT NULL,
+ category text NOT NULL CHECK(category IN('missing','difficult','remove')),
+ feature text NOT NULL CHECK(feature IN('wells','well_card','telemetry','risks','checks','reviews','equipment_passport','ua_tasks','new_feature')),
+ description text NOT NULL CHECK(char_length(description) BETWEEN 1 AND 500),contact_text text CHECK(char_length(contact_text) BETWEEN 1 AND 200),display_name text,
+ state text NOT NULL DEFAULT 'open' CHECK(state IN('open','closed')),recorded_at timestamptz NOT NULL DEFAULT now(),closed_at timestamptz,
+ fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32),cohort_id text NOT NULL,
+ UNIQUE(actor_id,request_id),CHECK((contact_text IS NULL)=(display_name IS NULL)),CHECK(state<>'closed' OR contact_text IS NULL)
+);
+CREATE INDEX ua_feedback_cohort ON ua_feedback(cohort_id,recorded_at DESC,feedback_id DESC);

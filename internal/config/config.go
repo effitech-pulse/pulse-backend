@@ -16,6 +16,7 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
+	UAPolicyPath       string
 	DailyFlowMode      string
 	DevDatasetTargetID string
 	AuditRetentionDays int
@@ -89,6 +90,7 @@ func envInt(key string, fallback int) (int, error) {
 func Load() (Config, error) {
 	_ = godotenv.Load(".env")
 	c := Config{
+		UAPolicyPath:                 env("UA_POLICY_PATH", ""),
 		DailyFlowMode:                env("DAILY_FLOW_MODE", "off"),
 		DevDatasetTargetID:           env("DEV_DATASET_TARGET_ID", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),

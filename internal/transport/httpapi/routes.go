@@ -17,13 +17,16 @@ func (s *Server) routes() *gin.Engine {
 	router.HandleMethodNotAllowed = true
 	router.MaxMultipartMemory = 2 * 1024 * 1024
 	_ = router.SetTrustedProxies(nil)
-	router.Use(s.notificationsHeaders(), s.eventsHeaders(), s.observationMiddleware(), s.auditMiddleware(), gin.CustomRecoveryWithWriter(io.Discard, s.recoverPanic),
+	router.Use(s.uaHeaders(), s.notificationsHeaders(), s.eventsHeaders(), s.observationMiddleware(), s.auditMiddleware(), gin.CustomRecoveryWithWriter(io.Discard, s.recoverPanic),
 		s.corsMiddleware(), s.authorizeMiddleware())
 	router.GET("/health", s.wrap(s.health))
 	router.GET("/openapi.json", func(c *gin.Context) {
 		c.Data(http.StatusOK, "application/json", openAPI)
 	})
 	api := router.Group(s.Config.Prefix)
+	api.GET("/ua/capabilities", s.wrap(s.uaCapabilities))
+	api.GET("/ua/policy", s.wrap(s.uaPolicy))
+	api.PUT("/ua/notice", s.wrap(s.uaNotice))
 	api.POST("/table-exports/:report_key", s.wrap(s.tableExport))
 	s.registerEquipmentPassportRoutes(api)
 	s.registerWorkRecordRoutes(api)

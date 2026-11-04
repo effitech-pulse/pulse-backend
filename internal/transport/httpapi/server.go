@@ -25,6 +25,7 @@ import (
 var openAPI = api.Specification
 
 type Server struct {
+	UAAccess     *service.UAAccess
 	DailyFlow    *service.DailyFlow
 	TableExports *service.TableExports
 
@@ -75,6 +76,10 @@ func respond[T any](c *gin.Context, status int, value T, err error) error {
 }
 
 func writeError(c *gin.Context, err error) {
+	if private, _ := c.Get("ua_private"); private == true {
+		uaWriteError(c, err)
+		return
+	}
 	if private, _ := c.Get("notification_private"); private == true {
 		err = notificationHTTPError(err)
 	}

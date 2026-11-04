@@ -14205,6 +14205,309 @@
         },
         "x-authorization-scope": "SELF + registered report provider guards"
       }
+    },
+    "/api/v1/ua/capabilities": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Текущие возможности UA",
+        "operationId": "ua_capabilities_get",
+        "description": "Только local personal session и RBAC enforce; gates по умолчанию выключены. Неизвестные/повторные query keys и JSON fields запрещены; один UTF-8 JSON документ, body ≤16 KiB. Notice не является согласием и не включает gates.",
+        "x-authorization-scope": "SELF",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Current personal session response; Cache-Control: no-store",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UACapabilities"
+                },
+                "example": {
+                  "schema_version": "ua-v1",
+                  "catalog_version": "ua-catalog-v1",
+                  "policy_version": "off",
+                  "generation": "1",
+                  "timezone": "Europe/Moscow",
+                  "tasks": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "self_history": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "self_usage": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "manager_work": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "manager_usage": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "product": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "feedback": {
+                    "enabled": false,
+                    "reason": "feature_off"
+                  },
+                  "can_create_personal": false,
+                  "can_manage_tasks": false,
+                  "can_read_employee_results": false,
+                  "can_read_employee_usage": false,
+                  "collection": {
+                    "enabled": false,
+                    "reason": "feature_off",
+                    "token": null,
+                    "token_expires_at": null
+                  },
+                  "notice": {
+                    "required": false,
+                    "version": "off",
+                    "acknowledged_at": null
+                  },
+                  "retention": {
+                    "usage_full_days": 90,
+                    "terminal_task_days": 365,
+                    "feedback_days": 180,
+                    "erasure_max_days": 30,
+                    "backup_max_days": 35
+                  },
+                  "windows_days": [
+                    7,
+                    28,
+                    90
+                  ],
+                  "default_window_days": 28
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/policy": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Как используются данные UA",
+        "operationId": "ua_policy_get",
+        "description": "Только local personal session и RBAC enforce; gates по умолчанию выключены. Неизвестные/повторные query keys и JSON fields запрещены; один UTF-8 JSON документ, body ≤16 KiB. Notice не является согласием и не включает gates.",
+        "x-authorization-scope": "SELF",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Current personal session response; Cache-Control: no-store",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/notice": {
+      "put": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Подтверждение показа уведомления UA",
+        "operationId": "ua_notice_put",
+        "description": "Только local personal session и RBAC enforce; gates по умолчанию выключены. Неизвестные/повторные query keys и JSON fields запрещены; один UTF-8 JSON документ, body ≤16 KiB. Notice не является согласием и не включает gates.",
+        "x-authorization-scope": "SELF",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Current personal session response; Cache-Control: no-store",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UANoticeReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error detail, no private identifiers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UANoticeInput"
+              },
+              "example": {
+                "request_id": "61bfb169-60cd-4b44-9d10-019dbb49072b",
+                "policy_version": "policy-v1"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -24837,6 +25140,370 @@
             "description": "Ordered subset of registered visual column keys"
           }
         }
+      },
+      "UAGate": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "feature_off",
+              "permission_required",
+              "notice_required"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "UARetention": {
+        "type": "object",
+        "properties": {
+          "usage_full_days": {
+            "type": "integer",
+            "const": 90
+          },
+          "terminal_task_days": {
+            "type": "integer",
+            "const": 365
+          },
+          "feedback_days": {
+            "type": "integer",
+            "const": 180
+          },
+          "erasure_max_days": {
+            "type": "integer",
+            "const": 30
+          },
+          "backup_max_days": {
+            "type": "integer",
+            "const": 35
+          }
+        },
+        "required": [
+          "usage_full_days",
+          "terminal_task_days",
+          "feedback_days",
+          "erasure_max_days",
+          "backup_max_days"
+        ],
+        "additionalProperties": false
+      },
+      "UANoticeInput": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "policy_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "request_id",
+          "policy_version"
+        ],
+        "additionalProperties": false
+      },
+      "UANoticeReceipt": {
+        "type": "object",
+        "properties": {
+          "policy_version": {
+            "type": "string"
+          },
+          "acknowledged_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "\\.\\d{6}Z$"
+          }
+        },
+        "required": [
+          "policy_version",
+          "acknowledged_at"
+        ],
+        "additionalProperties": false
+      },
+      "UAPolicy": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "catalog_version": {
+            "type": "string",
+            "const": "ua-catalog-v1"
+          },
+          "employee_recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retention": {
+            "$ref": "#/components/schemas/UARetention"
+          },
+          "contact_text": {
+            "type": "string"
+          },
+          "notice_text": {
+            "type": "string"
+          },
+          "acknowledgement_is_consent": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "version",
+          "purpose",
+          "catalog_version",
+          "employee_recipients",
+          "retention",
+          "contact_text",
+          "notice_text",
+          "acknowledgement_is_consent"
+        ],
+        "additionalProperties": false
+      },
+      "UACapabilities": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "ua-v1"
+          },
+          "catalog_version": {
+            "type": "string",
+            "const": "ua-catalog-v1"
+          },
+          "policy_version": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "timezone": {
+            "type": "string",
+            "const": "Europe/Moscow"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "self_history": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "self_usage": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "manager_work": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "manager_usage": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "product": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "feedback": {
+            "$ref": "#/components/schemas/UAGate"
+          },
+          "can_create_personal": {
+            "type": "boolean"
+          },
+          "can_manage_tasks": {
+            "type": "boolean"
+          },
+          "can_read_employee_results": {
+            "type": "boolean"
+          },
+          "can_read_employee_usage": {
+            "type": "boolean"
+          },
+          "collection": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "enabled",
+                  "feature_off",
+                  "notice_required",
+                  "not_enrolled"
+                ]
+              },
+              "token": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "token_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "reason",
+              "token",
+              "token_expires_at"
+            ],
+            "additionalProperties": false
+          },
+          "notice": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "string"
+              },
+              "acknowledged_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "required",
+              "version",
+              "acknowledged_at"
+            ],
+            "additionalProperties": false
+          },
+          "retention": {
+            "$ref": "#/components/schemas/UARetention"
+          },
+          "windows_days": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "const": 7
+              },
+              {
+                "const": 28
+              },
+              {
+                "const": 90
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "default_window_days": {
+            "type": "integer",
+            "const": 28
+          }
+        },
+        "required": [
+          "schema_version",
+          "catalog_version",
+          "policy_version",
+          "generation",
+          "timezone",
+          "tasks",
+          "self_history",
+          "self_usage",
+          "manager_work",
+          "manager_usage",
+          "product",
+          "feedback",
+          "can_create_personal",
+          "can_manage_tasks",
+          "can_read_employee_results",
+          "can_read_employee_usage",
+          "collection",
+          "notice",
+          "retention",
+          "windows_days",
+          "default_window_days"
+        ],
+        "additionalProperties": false
+      },
+      "UAError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "forbidden",
+              "not_found",
+              "conflict",
+              "validation_error",
+              "rate_limited",
+              "external_service_error"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "session_expired",
+              "permission_required",
+              "feature_off",
+              "notice_required",
+              "collection_off",
+              "resource_unavailable",
+              "revision_conflict",
+              "idempotency_conflict",
+              "invalid_transition",
+              "result_already_linked",
+              "result_unavailable",
+              "body_too_large",
+              "invalid_request",
+              "cursor_restart_required",
+              "unsupported_catalog",
+              "quota_exceeded",
+              "ua_unavailable"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

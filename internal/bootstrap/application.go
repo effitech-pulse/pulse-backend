@@ -96,6 +96,12 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			Dashboards: dashboards,
 		},
 	}
+	server.UAAccess, err = buildUAAccess(ctx, c, store, scope)
+	if err != nil {
+		_ = client.Close()
+		pool.Close()
+		return nil, err
+	}
 	server.DailyFlow, err = buildDailyFlow(ctx, c, server.Catalog, scope, time.Now())
 	if err != nil {
 		_ = client.Close()
