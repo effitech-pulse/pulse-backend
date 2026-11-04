@@ -2,8 +2,9 @@ package service
 
 import (
 	"context"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"io"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 type OperatingReportEncoder interface {

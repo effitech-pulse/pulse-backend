@@ -2,15 +2,18 @@ package integration
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
-	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 )
 
 func operatingFixtureDB(t *testing.T) (*postgres.Repository, context.Context, *pgxpool.Pool) {
@@ -68,6 +71,26 @@ func TestOperatingCommandsAuditAndRetry(t *testing.T) {
 	if e != nil || len(history.Items) != 2 || history.Items[0].Before == nil {
 		t.Fatalf("history: %+v %v", history, e)
 	}
+	page, e := r.ReadOperatingHistory(ctx, p, 1, receipt.Changes[0].After.ID, domain.OperatingHistoryRequest{PageSize: 1})
+	if e != nil || page.NextCursor == nil {
+		t.Fatalf("history firstpage: %+v %v", page, e)
+	}
+	next, e := r.ReadOperatingHistory(ctx, p, 1, receipt.Changes[0].After.ID, domain.OperatingHistoryRequest{PageSize: 1, Cursor: *page.NextCursor})
+	if e != nil || len(next.Items) != 1 || next.NextCursor != nil {
+		t.Fatalf("history continuation: %+v %v", next, e)
+	}
+	_, e = r.ReadOperatingHistory(ctx, p, 1, receipt.Changes[0].After.ID, domain.OperatingHistoryRequest{PageSize: 1, Cursor: *page.NextCursor + "\n"})
+	equipmentKind(t, e, domain.Invalid)
+	decoded, _ := base64.RawURLEncoding.DecodeString(*page.NextCursor)
+	var cursor struct {
+		Fingerprint string `json:"fingerprint"`
+	}
+	if e = json.Unmarshal(decoded, &cursor); e != nil {
+		t.Fatal(e)
+	}
+	_, e = r.ReadOperatingHistory(ctx, p, 1, receipt.Changes[0].After.ID, domain.OperatingHistoryRequest{PageSize: 1, Cursor: domain.EncodeOperatingHistoryCursor(cursor.Fingerprint, 2)})
+	equipmentKind(t, e, domain.Invalid)
+
 }
 func TestOperatingScopeAndArchive(t *testing.T) {
 	r, ctx := operatingFixture(t)
@@ -186,4 +209,15 @@ func TestOperatingWellSelectionCap(t *testing.T) {
 	if e != nil || len(snapshot.Wells) != 2 || snapshot.Wells[1].Active {
 		t.Fatalf("selection before cap/active inference: %+v %v", snapshot, e)
 	}
+}
+func TestOperatingTimelineCurrentOverlapOutsideRequestedRange(t *testing.T) {
+	r, ctx, p := operatingFixtureDB(t)
+	_, e := p.Exec(ctx, `INSERT INTO operating_interval(well_id,revision,state,effective_from,effective_to,validity,source,recorded_at,last_confirmed_at,actor_account_id,reason)VALUES(1,1,'operating',clock_timestamp()-interval '1 hour',NULL,'recorded','manual',clock_timestamp(),clock_timestamp(),1,'Corrupt fixture A'),(1,1,'repair',clock_timestamp()-interval '30 minutes',NULL,'recorded','manual',clock_timestamp(),clock_timestamp(),1,'Corrupt fixture B')`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	from := domain.OperatingTime{Time: time.Now().UTC().Add(-72 * time.Hour)}
+	to := domain.OperatingTime{Time: from.Add(24 * time.Hour)}
+	_, e = r.ReadOperatingTimeline(ctx, domain.OperatingPolicy{AppScope: "research"}, 1, domain.OperatingTimelineRequest{From: from, To: to})
+	equipmentKind(t, e, domain.Unavailable)
 }

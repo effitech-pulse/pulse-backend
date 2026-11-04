@@ -1,11 +1,13 @@
 package httpapi
 
 import (
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
-	"github.com/gin-gonic/gin"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 func TestOperatingStrictBody(t *testing.T) {

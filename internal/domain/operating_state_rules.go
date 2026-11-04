@@ -196,3 +196,16 @@ func operatingFieldJSON[T any](f Field[T]) *json.RawMessage {
 	}
 	return &raw
 }
+
+// OperatingCurrentAssertion не выбирает победителя при повреждённых пересекающихся фактах.
+// Вход — recorded intervals одной well, содержащие один и тот же server cutoff.
+func OperatingCurrentAssertion(intervals []OperatingInterval, allowed bool) (*OperatingInterval, error) {
+	if len(intervals) > 1 {
+		return nil, OperatingError(Unavailable, "report_unavailable")
+	}
+	if len(intervals) == 0 {
+		return nil, nil
+	}
+	current := RedactOperatingInterval(intervals[0], allowed)
+	return &current, nil
+}

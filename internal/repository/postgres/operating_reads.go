@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"time"
 
@@ -217,11 +216,8 @@ func (r *Repository) ReadOperatingTimeline(ctx context.Context, p domain.Operati
 		return out, domain.OperatingError(domain.Missing, "not_found")
 	}
 	out.Well = snapshot.Wells[0]
-	for _, i := range snapshot.CurrentIntervals {
-		v := domain.RedactOperatingInterval(i, snapshot.CanReadWork)
-		out.CurrentInterval = &v
-	}
-	return out, nil
+	out.CurrentInterval, e = domain.OperatingCurrentAssertion(snapshot.CurrentIntervals, snapshot.CanReadWork)
+	return out, e
 }
 func (r *Repository) ReadOperatingHistory(ctx context.Context, p domain.OperatingPolicy, well, id domain.PassportID, req domain.OperatingHistoryRequest) (domain.OperatingHistoryPage, error) {
 	out := domain.OperatingHistoryPage{Items: []domain.OperatingEvent{}}
@@ -258,17 +254,9 @@ func (r *Repository) ReadOperatingHistory(ctx context.Context, p domain.Operatin
 		Revision domain.PassportRevision
 	}{a, wells[0], id, intervals[0].Revision})
 	out.Guard = domain.OperatingGuard{Fingerprint: fingerprint, Authority: a, Source: p.AppScope + ":" + p.CohortVersion, IntervalID: id, Query: domain.OperatingQuery{Mode: "history", Selection: domain.OperatingSelection{WellIDs: []domain.PassportID{well}}}}
-	offset := 0
-	if req.Cursor != "" {
-		raw, e := base64.RawURLEncoding.DecodeString(req.Cursor)
-		var c struct {
-			Fingerprint string
-			Offset      int
-		}
-		if e != nil || json.Unmarshal(raw, &c) != nil || c.Fingerprint != fingerprint || c.Offset < 0 {
-			return out, domain.OperatingError(domain.Invalid, "cursor_restart_required")
-		}
-		offset = c.Offset
+	offset, e := domain.DecodeOperatingHistoryCursor(req.Cursor, fingerprint, intervals[0].Revision)
+	if e != nil {
+		return out, e
 	}
 	query := sqlBuilder.Select("id,well_id,interval_id,action,revision,timeline_revision,effective_at,recorded_at,actor,reason,before_payload,after_payload,request_id::text").From("operating_event").Where(sq.Eq{"well_id": int64(well), "interval_id": int64(id)}).OrderBy("revision DESC,id DESC").Limit(uint64(req.PageSize + 1)).Offset(uint64(offset))
 	sql, args, e := build(query)
@@ -317,11 +305,7 @@ func (r *Repository) ReadOperatingHistory(ctx context.Context, p domain.Operatin
 	}
 	if len(out.Items) > req.PageSize {
 		out.Items = out.Items[:req.PageSize]
-		raw, _ := json.Marshal(struct {
-			Fingerprint string
-			Offset      int
-		}{fingerprint, offset + req.PageSize})
-		cursor := base64.RawURLEncoding.EncodeToString(raw)
+		cursor := domain.EncodeOperatingHistoryCursor(fingerprint, offset+req.PageSize)
 		out.NextCursor = &cursor
 	}
 	return out, tx.Commit(ctx)

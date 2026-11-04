@@ -4,11 +4,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
-	"github.com/xuri/excelize/v2"
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 func TestOperatingXLSXLiteralIDsAndRedaction(t *testing.T) {

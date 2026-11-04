@@ -2,11 +2,12 @@ package bootstrap
 
 import (
 	"context"
+	"log/slog"
+
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
-	"log/slog"
 )
 
 func buildOperatingReports(ctx context.Context, c config.Config, store *postgres.Repository, scope service.FundScope) (*service.OperatingReports, error) {

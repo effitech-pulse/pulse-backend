@@ -3,10 +3,11 @@ package service
 import (
 	"bytes"
 	"context"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"io"
 	"testing"
 	"time"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 type operatingTestStore struct {

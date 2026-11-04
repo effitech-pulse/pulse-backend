@@ -123,3 +123,18 @@ func TestOperatingOffsetAndSortRoundtrip(t *testing.T) {
 		t.Fatal("three non-ID sorts accepted")
 	}
 }
+func TestOperatingCurrentAssertionRejectsOverlap(t *testing.T) {
+	from := opTime("2026-11-01T00:00:00Z")
+	intervals := []OperatingInterval{{ID: 1, WellID: 1, State: "operating", Validity: "recorded", EffectiveFrom: from}, {ID: 2, WellID: 1, State: "repair", Validity: "recorded", EffectiveFrom: from}}
+	if _, e := OperatingCurrentAssertion(intervals, false); e == nil {
+		t.Fatal("multiple current assertions accepted")
+	}
+	current, e := OperatingCurrentAssertion(intervals[:1], false)
+	if e != nil || current.ID != 1 || !current.WorkRefRedacted {
+		t.Fatal("single current assertion", e)
+	}
+	current, e = OperatingCurrentAssertion(nil, false)
+	if e != nil || current != nil {
+		t.Fatal("gap fabricated an assertion")
+	}
+}

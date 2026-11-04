@@ -2,13 +2,14 @@ package integration
 
 import (
 	"bytes"
-	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
-	"github.com/effitech-pulse/pulse-backend/internal/service"
 	"os"
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
 // Capacity runs explicitly once, not on every full integration suite.
