@@ -18,6 +18,9 @@ type OperatingPolicy = PassportPolicy
 
 // OperatingGuard — только серверная граница текущих прав и полного source snapshot.
 type OperatingGuard struct {
+	ServiceSource string
+	IntervalID    PassportID
+
 	Fingerprint string
 	Query       OperatingQuery
 	Authority   AuthorizationSnapshot
@@ -62,11 +65,12 @@ type OperatingWell struct {
 	TimelineRevision PassportRevision    `json:"timeline_revision"`
 }
 type OperatingSnapshot struct {
-	Wells       []OperatingWell
-	Intervals   []OperatingInterval
-	Guard       OperatingGuard
-	CapturedAt  OperatingTime
-	CanReadWork bool
+	CurrentIntervals []OperatingInterval
+	Wells            []OperatingWell
+	Intervals        []OperatingInterval
+	Guard            OperatingGuard
+	CapturedAt       OperatingTime
+	CanReadWork      bool
 }
 type OperatingMetrics struct {
 	DenominatorUS   int64                      `json:"denominator_us,string"`
