@@ -40,12 +40,16 @@ func (s *UAAccess) readScope(ctx context.Context) (domain.UAScope, error) {
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 	}
 	if s.scope != nil {
-		c, _, e := s.scope.Members(ctx)
+		c, wells, e := s.scope.Members(ctx)
 		if e != nil {
 			return out, domain.UAErrorf(domain.Unavailable, "ua_unavailable")
 		}
 		out.AppScope = "cohort"
 		out.CohortVersion = c.Version
+		out.WellIDs = make([]int64, 0, len(wells))
+		for _, w := range wells {
+			out.WellIDs = append(out.WellIDs, w.ID)
+		}
 	}
 	return out, nil
 }

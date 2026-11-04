@@ -25,6 +25,7 @@ import (
 var openAPI = api.Specification
 
 type Server struct {
+	UATasks      *service.UATasks
 	UAAccess     *service.UAAccess
 	DailyFlow    *service.DailyFlow
 	TableExports *service.TableExports

@@ -24,3 +24,13 @@ type UAGrantStore interface {
 	UAPreviewGrant(context.Context, domain.UAScope, domain.UAGrantChange) (domain.UAGrantPreview, error)
 	UAApplyGrant(context.Context, domain.UAScope, domain.UAGrantChange, string) (domain.UAGrantReceipt, error)
 }
+
+type UATaskStore interface {
+	UAAccessStore
+	CreateTask(context.Context, domain.UAScope, domain.UATaskCreate) (domain.UATaskCommandResult, error)
+	ApplyTaskCommand(context.Context, domain.UAScope, int64, domain.UATaskCommand) (domain.UATaskCommandResult, error)
+	ListTasks(context.Context, domain.UAScope, domain.UATaskQuery) (domain.UATaskPage, error)
+	GetTask(context.Context, domain.UAScope, int64) (domain.UATask, error)
+	TaskHistory(context.Context, domain.UAScope, int64, domain.UAPageQuery) (domain.UATaskHistoryPage, error)
+	ListUAEmployees(context.Context, domain.UAScope, domain.UAEmployeeQuery) (domain.UAEmployeePage, error)
+}

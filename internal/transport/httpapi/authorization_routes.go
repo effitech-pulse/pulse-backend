@@ -12,6 +12,12 @@ type RoutePolicy struct {
 }
 
 var authorizationPolicies = []RoutePolicy{
+	{Method: "GET", Path: "/ua/employees", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "POST", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/tasks/:task_id", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "POST", Path: "/ua/tasks/:task_id/commands", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/tasks/:task_id/history", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/capabilities", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "SELF"},
 	{Method: "GET", Path: "/ua/policy", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "SELF"},
 	{Method: "PUT", Path: "/ua/notice", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "SELF"},

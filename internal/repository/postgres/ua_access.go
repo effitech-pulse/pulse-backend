@@ -142,7 +142,22 @@ func (r *Repository) UAAccessState(ctx context.Context, s domain.UAScope) (out d
 		if e != nil {
 			return out, e
 		}
-		if subject.Active && uaOrgAllows(out.Authorization, subject, g.org) {
+		allowed := subject.Active && uaOrgAllows(out.Authorization, subject, g.org)
+		if !allowed && (g.p == domain.UAWorkEmployeeRead || g.p == domain.UATasksEmployeeManage) {
+			q := sqlBuilder.Select("t.task_id").From("ua_task t").Where(sq.Eq{"t.assignee_id": g.id, "t.visibility": "managed"}).Where(uaTaskPredicate(out.Authorization, s, "t")).Where(uaGrantPredicate(*s.Principal.AccountID, g.p, s, "t")).Limit(1)
+			raw, args, e := build(q)
+			if e != nil {
+				return out, e
+			}
+			var taskID int64
+			e = tx.QueryRow(ctx, raw, args...).Scan(&taskID)
+			if e == nil {
+				allowed = true
+			} else if !errors.Is(e, pgx.ErrNoRows) {
+				return out, e
+			}
+		}
+		if allowed {
 			out.EmployeePermissions = append(out.EmployeePermissions, g.p)
 		}
 	}

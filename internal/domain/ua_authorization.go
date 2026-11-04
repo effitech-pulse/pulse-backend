@@ -1,6 +1,9 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 const (
 	UATasksSelf           Permission = "ua.tasks.self"
@@ -15,6 +18,9 @@ const (
 
 // UAScope выводится из проверенного персонального сеанса, никогда из JSON.
 type UAScope struct {
+	Now           time.Time
+	Generation    int64
+	WellIDs       []int64
 	Principal     Principal
 	AppScope      string
 	CohortVersion string
