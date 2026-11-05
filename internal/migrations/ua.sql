@@ -208,3 +208,13 @@ CREATE INDEX file_job_ua_recover ON file_job(created_at,id) WHERE ua_actor_kind=
 CREATE INDEX file_job_ua_final_recover ON file_job(finished_at,id) WHERE ua_actor_kind='personal' AND ua_origin IS NOT NULL AND finished_at IS NOT NULL;
 
 ALTER TABLE ua_capture_outbox ADD COLUMN policy_version text NOT NULL DEFAULT '';
+
+ALTER TABLE ua_feedback ADD COLUMN app_scope text NOT NULL DEFAULT 'research' CHECK(app_scope IN('research','cohort')),
+ ADD COLUMN cohort_version text NOT NULL DEFAULT '';
+CREATE INDEX ua_feedback_actor_day ON ua_feedback(actor_id,recorded_at);
+CREATE TABLE ua_feedback_close (
+ actor_id bigint NOT NULL CHECK(actor_id>0),request_id uuid NOT NULL,
+ feedback_id bigint NOT NULL,closed_at timestamptz NOT NULL,
+ PRIMARY KEY(feedback_id),UNIQUE(actor_id,request_id)
+);
+CREATE INDEX ua_feedback_close_target ON ua_feedback_close(feedback_id,closed_at);

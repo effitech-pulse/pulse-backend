@@ -246,3 +246,7 @@ Collection остаётся выключенным до отдельного в�
 Durable UA outcomes, historical eligibility, coverage и source call inventory:
 [UA collection](docs/ua-collection.md). Summary API считает полные UTC days;
 read/export capture failure не превращается в подтверждённый outcome.
+
+Продуктовая UA аналитика: [пороговые daily7/28/90 и явный feedback](docs/ua-product.md).
+Внутренние contributor IDs не выходят в wire; сравнения публикаций разных дней
+не имеют математической privacy гарантии. Product/feedback gates остаются opt-in.

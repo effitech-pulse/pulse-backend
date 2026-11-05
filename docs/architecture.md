@@ -235,3 +235,10 @@ Optional durable source projection, producer heartbeat и исторически
 описаны в [UA collection](ua-collection.md), включая точный source/hook inventory.
 Source actor metadata атомарна source transaction, optional UA outbox — savepoint;
 read/export gaps остаются явными. Collection default-off до отдельной runtime приёмки.
+
+Продуктовый UA отчёт: [daily family, privacy и explicit feedback](ua-product.md).
+Все7/28/90 считаются одной read-only RR транзакцией; snapshot authority сохраняет
+проверки personal session/epoch/tombstone, но не берёт row locks. Пишущие UA
+операции сохраняют lock-bearing authority. Internal bitsets ограничены всем
+retained90-day+current набором≤100, не текущими активными enrollment.
+Математическая защита сравнений публикаций разных дней не обещается.

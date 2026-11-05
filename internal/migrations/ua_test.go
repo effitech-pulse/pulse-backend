@@ -99,3 +99,21 @@ func TestUAMigrationRejectsMissingCaptureMetadataAndIndex(t *testing.T) {
 		})
 	}
 }
+
+func TestUAFeedbackMigrationRejectsIncompleteReceiptLineage(t *testing.T) {
+	for _, ddl := range []string{"DROP TABLE ua_feedback_close", "ALTER TABLE ua_feedback DROP COLUMN app_scope", "ALTER TABLE ua_feedback_close DROP CONSTRAINT ua_feedback_close_pkey"} {
+		t.Run(ddl, func(t *testing.T) {
+			p := rbacMigrationDB(t)
+			ctx := context.Background()
+			if e := Apply(ctx, p); e != nil {
+				t.Fatal(e)
+			}
+			if _, e := p.Exec(ctx, ddl); e != nil {
+				t.Fatal(e)
+			}
+			if e := Apply(ctx, p); e == nil {
+				t.Fatal("marked UA28 accepted incomplete feedback lineage")
+			}
+		})
+	}
+}

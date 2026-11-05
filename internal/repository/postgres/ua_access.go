@@ -21,6 +21,14 @@ var _ service.UAAccessStore = (*Repository)(nil)
 
 // uaAuthorityTx берёт только user→UA locks; graph lock здесь запрещён.
 func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UAScope) (domain.UAAccessState, error) {
+	return r.uaAuthorityValidatedTx(ctx, tx, s, true)
+}
+
+// uaAuthoritySnapshotTx is used exclusively by read-only repeatable-read reports.
+func (r *Repository) uaAuthoritySnapshotTx(ctx context.Context, tx pgx.Tx, s domain.UAScope) (domain.UAAccessState, error) {
+	return r.uaAuthorityValidatedTx(ctx, tx, s, false)
+}
+func (r *Repository) uaAuthorityValidatedTx(ctx context.Context, tx pgx.Tx, s domain.UAScope, lock bool) (domain.UAAccessState, error) {
 	var out domain.UAAccessState
 	p := s.Principal
 	current, ok := domain.CurrentPrincipal(ctx)
@@ -30,8 +38,10 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if s.AppScope != "research" && s.AppScope != "cohort" || s.AppScope == "research" && s.CohortVersion != "" || s.AppScope == "cohort" && s.CohortVersion == "" {
 		return out, domain.UAErrorf(domain.Forbidden, "permission_required")
 	}
-	if _, e := execute(ctx, tx, sqlBuilder.Select("id").From("auth_user").Where(sq.Eq{"id": *p.AccountID}).Suffix("FOR SHARE")); e != nil {
-		return out, e
+	if lock {
+		if _, e := execute(ctx, tx, sqlBuilder.Select("id").From("auth_user").Where(sq.Eq{"id": *p.AccountID}).Suffix("FOR SHARE")); e != nil {
+			return out, e
+		}
 	}
 	a, e := authorization(ctx, tx, *p.AccountID)
 	if e != nil {
@@ -52,7 +62,11 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 	}
 	act := &out.Activation
-	if e = tx.QueryRow(ctx, `SELECT generation,tasks,self_history,collection,manager_usage,product,feedback,policy_approved,policy_version,catalog_version,restore_ready,ledger_watermark FROM ua_activation WHERE id FOR SHARE`).Scan(&act.Generation, &act.Tasks, &act.SelfHistory, &act.Collection, &act.ManagerUsage, &act.Product, &act.Feedback, &act.PolicyApproved, &act.PolicyVersion, &act.CatalogVersion, &act.RestoreReady, &act.LedgerWatermark); e != nil {
+	suffix := ""
+	if lock {
+		suffix = " FOR SHARE"
+	}
+	if e = tx.QueryRow(ctx, `SELECT generation,tasks,self_history,collection,manager_usage,product,feedback,policy_approved,policy_version,catalog_version,restore_ready,ledger_watermark FROM ua_activation WHERE id`+suffix).Scan(&act.Generation, &act.Tasks, &act.SelfHistory, &act.Collection, &act.ManagerUsage, &act.Product, &act.Feedback, &act.PolicyApproved, &act.PolicyVersion, &act.CatalogVersion, &act.RestoreReady, &act.LedgerWatermark); e != nil {
 		return out, e
 	}
 	if !act.RestoreReady {
@@ -71,7 +85,7 @@ func (r *Repository) uaAuthorityTx(ctx context.Context, tx pgx.Tx, s domain.UASc
 			return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 		}
 		var verified bool
-		e = tx.QueryRow(ctx, `SELECT true FROM auth_session WHERE token_hash=$1 AND user_id=$2 AND authz_epoch=$3 AND expires_at>$4 FOR SHARE`, s.SessionDigest, *p.AccountID, a.Epoch, uaNow(s)).Scan(&verified)
+		e = tx.QueryRow(ctx, `SELECT true FROM auth_session WHERE token_hash=$1 AND user_id=$2 AND authz_epoch=$3 AND expires_at>$4`+suffix, s.SessionDigest, *p.AccountID, a.Epoch, uaNow(s)).Scan(&verified)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 		}

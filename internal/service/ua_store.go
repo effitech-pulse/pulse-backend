@@ -47,4 +47,8 @@ type UAUsageStore interface {
 	IngestUAIntents(context.Context, domain.UAScope, domain.UAIntentBatch) (domain.UAIngestResult, error)
 	ReadUAUsage(context.Context, domain.UAScope, domain.UAUsageQuery) (domain.UAUsageSummary, error)
 	RecordUAReadOutcome(context.Context, domain.UAScope, domain.UASourceCapture) error
+	ReadUAProductFamily(context.Context, domain.UAScope, time.Time) (domain.UAProductFamily, error)
+	SubmitUAFeedback(context.Context, domain.UAScope, domain.UAFeedbackInput) (domain.UAFeedbackReceipt, error)
+	ListUAFeedback(context.Context, domain.UAScope, domain.UAFeedbackQuery) (domain.UAFeedbackPage, error)
+	CloseUAFeedback(context.Context, domain.UAScope, int64, domain.UAFeedbackCloseInput) (domain.UAFeedbackCloseReceipt, error)
 }

@@ -17039,6 +17039,500 @@
           }
         }
       }
+    },
+    "/api/v1/ua/product": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_product",
+        "summary": "Daily product usage",
+        "description": "Personal enforce session + ua.product.read + product gate + approved policy. One fixed disjoint server cohort across retained90full UTC days/current subjects, max100. Missing or ambiguous internal mapping503. All7/28/90 in one read-only repeatable-read snapshot; no GET writes. Default28, k5 per cell, low_use0–4 hides counts/outcomes/share, conservative coverage, complementary priority28 then7 then90. Same-day read order/viewer independent mask. No mathematical guarantee across different daily publications. No employee/org/action/as_of/time filters, export, IDs or drilldown.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Private no-store report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAProductReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "window_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                28,
+                90
+              ],
+              "default": 28
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/ua/feedback": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_feedback_submit",
+        "summary": "Submit explicit product feedback",
+        "description": "Personal enforce session + ua.feedback.submit + feedback gate + approved policy. No enrollment/notice/collection prerequisite. Common fixed server cohort; new author admitted only under retained/current union100. No eligibility/use side effects. Max10/day/account. Current authority before replay. Same actor/request/normalized payload replays200; changed payload409. Text180days, product contributor membership90days.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "201": {
+            "description": "First accepted submission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAFeedbackReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Authorized replay of original receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAFeedbackReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UAFeedbackInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/product/feedback": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_product_feedback",
+        "summary": "List explicit feedback",
+        "description": "ua.product.read + product gate + approved policy. Fixed cohort,180day TTL and tombstone predicates before LIMIT. Text/contact sent explicitly, independent from thresholded category counts; no subject IDs or usage joins. Cursor binds actor,epoch,generation,policy,scope,cohort,limit and expires30min. Read-only snapshot. Contact null when declined or closed.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Private no-store explicit messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAFeedbackPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/ua/product/feedback/{feedback_id}/close": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_product_feedback_close",
+        "summary": "Close explicit feedback",
+        "description": "Current product authority/cohort/tombstone and persisted request conflict checks precede replay. Atomic contact erasure. One durable first-close receipt per feedback_id; exact replay returns immutable closed_at. New unreserved UUID on already closed feedback is a no-op without alias storage. First request reused across accessible targets409; foreign/inaccessible feedback404.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Closed feedback, immutable first closed_at",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAFeedbackCloseReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error; no private identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UAFeedbackCloseInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29699,6 +30193,483 @@
           "window",
           "coverage",
           "features"
+        ],
+        "additionalProperties": false
+      },
+      "UAProductMetric": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "exact"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            },
+            "required": [
+              "state",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "suppressed"
+              },
+              "value": {
+                "type": "null"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "small_cell",
+                  "complementary"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "value",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "insufficient"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "state",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "UAProductOutcomeMetrics": {
+        "type": "object",
+        "properties": {
+          "display_success": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "export_generated": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "preview_ready": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "no_op": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "error": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "cancelled": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "waiting": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "unknown": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          }
+        },
+        "required": [
+          "display_success",
+          "export_generated",
+          "preview_ready",
+          "committed",
+          "no_op",
+          "error",
+          "cancelled",
+          "waiting",
+          "unknown"
+        ],
+        "additionalProperties": false
+      },
+      "UAProductFeedbackMetrics": {
+        "type": "object",
+        "properties": {
+          "missing": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "difficult": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "remove": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          }
+        },
+        "required": [
+          "missing",
+          "difficult",
+          "remove"
+        ],
+        "additionalProperties": false
+      },
+      "UAProductFeature": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "wells",
+              "well_card",
+              "telemetry",
+              "risks",
+              "checks",
+              "reviews",
+              "equipment_passport",
+              "ua_tasks"
+            ]
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "low_use",
+              "insufficient"
+            ]
+          },
+          "eligible": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "active_users": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "use_count": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "use_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcomes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UAProductOutcomeMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback_counts": {
+            "$ref": "#/components/schemas/UAProductFeedbackMetrics"
+          }
+        },
+        "required": [
+          "feature",
+          "availability",
+          "state",
+          "eligible",
+          "active_users",
+          "use_count",
+          "use_share",
+          "outcomes",
+          "feedback_counts"
+        ],
+        "additionalProperties": false
+      },
+      "UAProductReport": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/UAWindow"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/UACoverage"
+          },
+          "catalog_version": {
+            "const": "ua-catalog-v1"
+          },
+          "policy_version": {
+            "type": "string"
+          },
+          "cohort_label": {
+            "type": "string"
+          },
+          "eligible": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "active": {
+            "$ref": "#/components/schemas/UAProductMetric"
+          },
+          "features": {
+            "type": "array",
+            "minItems": 8,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/UAProductFeature"
+            }
+          }
+        },
+        "required": [
+          "window",
+          "coverage",
+          "catalog_version",
+          "policy_version",
+          "cohort_label",
+          "eligible",
+          "active",
+          "features"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedbackInput": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "difficult",
+              "remove"
+            ]
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "wells",
+              "well_card",
+              "telemetry",
+              "risks",
+              "checks",
+              "reviews",
+              "equipment_passport",
+              "ua_tasks",
+              "new_feature"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "allow_contact": {
+            "type": "boolean"
+          },
+          "contact_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "category",
+          "feature",
+          "description",
+          "allow_contact"
+        ],
+        "additionalProperties": false,
+        "description": "Explicit text only; allow_contact=true requires nonempty contact_text. False normalizes contact to null. No inferred login, object IDs or context."
+      },
+      "UAFeedbackReceipt": {
+        "type": "object",
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "feedback_id",
+          "recorded_at"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedbackContact": {
+        "type": "object",
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "contact_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "display_name",
+          "contact_text"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedback": {
+        "type": "object",
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "difficult",
+              "remove"
+            ]
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "wells",
+              "well_card",
+              "telemetry",
+              "risks",
+              "checks",
+              "reviews",
+              "equipment_passport",
+              "ua_tasks",
+              "new_feature"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UAFeedbackContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "feedback_id",
+          "category",
+          "feature",
+          "description",
+          "recorded_at",
+          "contact",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedbackPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UAFeedback"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedbackCloseInput": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "UAFeedbackCloseReceipt": {
+        "type": "object",
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19
+          },
+          "state": {
+            "const": "closed"
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "feedback_id",
+          "state",
+          "closed_at"
         ],
         "additionalProperties": false
       }

@@ -12,6 +12,10 @@ type RoutePolicy struct {
 }
 
 var authorizationPolicies = []RoutePolicy{
+	{Method: "GET", Path: "/ua/product", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "POST", Path: "/ua/feedback", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/product/feedback", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "POST", Path: "/ua/product/feedback/:feedback_id/close", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "POST", Path: "/ua/intents", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/usage/self", All: []domain.Permission{}, ScopeRule: "SELF"},
 	{Method: "GET", Path: "/ua/usage/employees/:employee_id", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
