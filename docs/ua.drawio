@@ -1,0 +1,553 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-05T00:00:00.000Z" agent="Pulse architect-planner · Task8-D" version="24.7.17" type="device" compressed="false">
+  <diagram id="current-511d314" name="Current · 511d314 · schema26">
+    <mxGraphModel dx="2400" dy="1450" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1450" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c-title" value="CURRENT · C3 / релевантные компоненты Pulse" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=27;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="25" width="2300" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="c-provenance" value="Source baseline: backend511d314fb04cd30c96916e13baa33ace38935c05 / schema26. Source facts; runtime activation отдельно. UA ещё отсутствует." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=15;fontColor=#25344A;fontStyle=0;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="2300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c-api" value="&lt;b&gt;Существующий контейнер · pulse-backend / Go ≥1.25 / Gin&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#94a3b8;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+          <mxGeometry x="420" y="190" width="1320" height="870" as="geometry" />
+        </mxCell>
+        <mxCell id="c-person" value="&lt;b&gt;Технолог / администратор&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Человек]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Работает в текущей области доступа" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="225" width="280" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="c-spa" value="&lt;b&gt;Pulse frontend&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий контейнер · React18 / Nginx]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Карточки, проверки, паспорт, работы&lt;br&gt;F3 история / F4 уведомления&lt;br&gt;Таблицы и экспорт; UA views нет" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="410" width="280" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="c-data" value="&lt;b&gt;Pulse Data / архивы&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие внешние контейнеры]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Получение телеметрии&lt;br&gt;Предметные source boundaries" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="810" width="280" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="c-http" value="&lt;b&gt;HTTP /api/v1&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Компонент · Gin transport]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Typed DTO / routes&lt;br&gt;Personal local или legacy profile&lt;br&gt;Существующие source capabilities" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="40" y="65" width="330" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="c-access" value="&lt;b&gt;Access / RBAC&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Компонент · current authority]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Union direct/group permissions&lt;br&gt;Org ∩ technical funds / app scope&lt;br&gt;active / authz_epoch; fresh checks в tx" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="480" y="65" width="360" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="c-events" value="&lt;b&gt;Events / F3&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Компонент · предметное чтение]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Manual / review / well events&lt;br&gt;Current source ACL до keyset&lt;br&gt;Не employee analytics" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="920" y="65" width="340" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="c-sources" value="&lt;b&gt;Checks / Reviews / Wells&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие domain writes]&lt;/span&gt;&lt;br&gt;&lt;br&gt;ManualCheck: нет сохранённого actor&lt;br&gt;Review / well events: actor snapshots&lt;br&gt;Revision / request identity зависят от source&lt;br&gt;HTTP200 не доказывает committed result" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="40" y="310" width="550" height="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c-passport" value="&lt;b&gt;Equipment passports / WorkRecords&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие domain writes · schema18/20]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Commit receipt + immutable events&lt;br&gt;WorkRecord recorded / voided уже есть&lt;br&gt;Actor ввода ≠ физический Performer&lt;br&gt;Private passport/work receipts: owner-only" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="700" y="310" width="550" height="235" as="geometry" />
+        </mxCell>
+        <mxCell id="c-audit" value="&lt;b&gt;HTTP audit&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Компонент · технический журнал]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Method / path / status после запроса&lt;br&gt;Отдельная tx, retention7дней&lt;br&gt;Не атомарное доказательство результата" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="40" y="660" width="550" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="c-notify" value="&lt;b&gt;Notifications / F4&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий компонент]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Личная scoped лента / read-state&lt;br&gt;Facts записывают source writers&lt;br&gt;Не история заданий сотрудников" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="c-api">
+          <mxGeometry x="700" y="660" width="550" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="c-workers" value="&lt;b&gt;Q1/Q2 worker processes&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие контейнеры · Go]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Durable jobs / leases / authority&lt;br&gt;Q1 private file result: owner-only&lt;br&gt;Worker identity не человек-исполнитель" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1840" y="230" width="500" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="c-pg" value="&lt;b&gt;Операционная PostgreSQL16&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий контейнер · schema26]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Auth graph / sessions / source scope&lt;br&gt;manual_check / review_event / well_event&lt;br&gt;Private jobs / receipts / immutable work events&lt;br&gt;F3/F4 facts и технический audit&lt;br&gt;Нет ua_task / ua_intent / UA eligibility" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1840" y="520" width="500" height="350" as="geometry" />
+        </mxCell>
+        <mxCell id="c-rabbit" value="&lt;b&gt;RabbitMQ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий контейнер]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Q1/Q2 opaque wakeups, не analytics" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1840" y="950" width="500" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c-ml" value="&lt;b&gt;Python ML service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий контейнер · gRPC]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Расчёт / inference, не UA&lt;br&gt;pulse-model и contracts — библиотеки" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="1840" y="1140" width="500" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c-note" value="&lt;b&gt;Что UA должна добавить&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Gap относительно baseline511d]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Нет назначений и task workflow; WorkRecord не является заданием.&lt;br&gt;Нет employee-scoped grants / исторического usage denominator / product privacy.&lt;br&gt;F3 и audit не заменяют durable outcomes. Manual actor нельзя backfill текущим читателем." style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1170" width="1660" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="ce01" value="Использует интерфейс" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-person" target="c-spa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce02" value="HTTP /api/v1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;startArrow=block;startFill=1;" edge="1" parent="1" source="c-spa" target="c-http">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="505" />
+              <mxPoint x="360" y="322" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce03" value="Проверенный principal / exact permissions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-http" target="c-access">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce04" value="Явные команды" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-http" target="c-sources">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="625" y="440" />
+              <mxPoint x="695" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce05" value="Preview → explicit commit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-http" target="c-passport">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="795" y="440" />
+              <mxPoint x="1390" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce06" value="Current ACL / scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="c-access" target="c-events">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce07" value="Fresh authority: auth_user lock / epoch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="c-access" target="c-pg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="420" />
+              <mxPoint x="1785" y="420" />
+              <mxPoint x="1785" y="640" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce08" value="Authorized source reads / RR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-events" target="c-pg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1770" y="320" />
+              <mxPoint x="1770" y="560" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce09" value="Domain state + source event commit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-sources" target="c-pg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="780" />
+              <mxPoint x="1790" y="780" />
+              <mxPoint x="1790" y="690" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce10" value="Receipt / events / work provenance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-passport" target="c-pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce11" value="Best-effort after response" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="c-http" target="c-audit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="330" />
+              <mxPoint x="390" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce12" value="Отдельная audit tx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="c-audit" target="c-pg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="1085" />
+              <mxPoint x="1795" y="1085" />
+              <mxPoint x="1795" y="820" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce13" value="Source facts / personal read-state" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-notify" target="c-pg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1760" y="920" />
+              <mxPoint x="1790" y="920" />
+              <mxPoint x="1790" y="820" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce14" value="Существующая телеметрия" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-data" target="c-sources">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="365" y="885" />
+              <mxPoint x="365" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce15" value="Fenced source state / atomic finalization" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;startArrow=block;startFill=1;" edge="1" parent="1" source="c-workers" target="c-pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce16" value="Opaque wakeup / at-least-once" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-rabbit" target="c-workers">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2370" y="1000" />
+              <mxPoint x="2370" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce17" value="Существующий gRPC inference" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-sources" target="c-ml">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1040" y="1120" />
+              <mxPoint x="1790" y="1120" />
+              <mxPoint x="1790" y="1220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce18" value="Pinned compute" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-workers" target="c-ml">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2375" y="380" />
+              <mxPoint x="2375" y="1220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c-footer" value="C3 scope: релевантные source/access/history компоненты; observability/BI/landing и deployment details опущены. Голубой — existing module; серый — внешний контейнер; фиолетовый — операционные данные." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=13;fontColor=#25344A;fontStyle=0;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1380" width="2300" height="45" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="proposed-ua-schema28" name="Proposed · UA schema28 · DRAFT">
+    <mxGraphModel dx="3000" dy="2200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3000" pageHeight="2200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p-title" value="PROPOSED · UA schema28 · C3 в существующем Pulse" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=27;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="25" width="2920" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="p-status" value="DRAFT target / не claim реализованных операций. Основание: одобренные UA architecture/API + daily privacy ruling. Primary BE сверяет с frozen Task7/8 перед final acceptance." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=16;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="2920" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="p-api" value="&lt;b&gt;Существующий Go API контейнер · Gin → typed service/domain → PostgreSQL adapters&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#94a3b8;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+          <mxGeometry x="420" y="180" width="2020" height="1320" as="geometry" />
+        </mxCell>
+        <mxCell id="p-db" value="&lt;b&gt;Существующая PostgreSQL16 · schema28 (27 независима)&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#9673a6;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+          <mxGeometry x="2520" y="180" width="440" height="1490" as="geometry" />
+        </mxCell>
+        <mxCell id="p-person" value="&lt;b&gt;Сотрудник / руководитель / product&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Личные accounts]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Раздельные capabilities и employee scope" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="215" width="280" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="p-spa" value="&lt;b&gt;Pulse frontend&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий React18 / Nginx контейнер]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Моя работа / Работа сотрудников&lt;br&gt;Использование Pulse / явная feedback&lt;br&gt;Notice + current capabilities&lt;br&gt;Memory-only queue / private epoch&lt;br&gt;Существующие таблицы и экспорт сохранены" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="410" width="280" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p-data" value="&lt;b&gt;Pulse Data / архивы&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие внешние контейнеры]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Телеметрия / source data path&lt;br&gt;Без нового UA data service" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="790" width="280" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p-workers" value="&lt;b&gt;Go workers / RabbitMQ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующие контейнеры]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Q1/Q2 source finalization&lt;br&gt;UA не добавляет broker / worker service" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1050" width="280" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p-ml" value="&lt;b&gt;Python ML service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Существующий gRPC контейнер]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Inference не меняется&lt;br&gt;UA не считает ML worker actor сотрудником" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1310" width="280" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p-http" value="&lt;b&gt;HTTP /api/v1/ua&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Typed transport / explicit adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Closed DTO / actions / route templates&lt;br&gt;Optional intent headers для business APIs&lt;br&gt;Не принимает client actor/outcome/URL" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="30" y="55" width="340" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="p-access" value="&lt;b&gt;UAAccess + source authorization&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Current authority / trust fence]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Personal + RBAC enforce / exact typed permissions&lt;br&gt;Employee grant ∩ current org/well/app scope&lt;br&gt;active / epoch / gate / policy / restore_ready&lt;br&gt;Source owner-only ACL сохраняются, в том числе для admin" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=15;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="430" y="55" width="590" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="p-task" value="&lt;b&gt;UATasks&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Domain module · обязательная история]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Один assignee; revision + request_id + immutable receipt&lt;br&gt;Task + event + receipt + links одной tx&lt;br&gt;Exact source link не открывает private result&lt;br&gt;Assignee ≠ actor ≠ physical performer; completion_note без Pulse основания" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="1120" y="55" width="820" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="p-source" value="&lt;b&gt;Существующие source writes&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Checks / Reviews / Wells / Passport / Work / Q1]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Новый manual actor только после cutoff; старые unknown&lt;br&gt;Обязательные source record / actor / exact revision&lt;br&gt;Source rollback ⇒ нет committed outcome&lt;br&gt;Q1 acceptance ≠ final result; actor из trusted source origin" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="30" y="320" width="580" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="p-capture" value="&lt;b&gt;UA source adapters&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Optional outcome capture]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Stable server action + exact committed identity&lt;br&gt;Bounded outbox в source tx / savepoint&lt;br&gt;Сбой capture сохраняет source commit&lt;br&gt;Degraded flag / coverage gap; no-loss не обещается" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="700" y="320" width="440" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="p-intent" value="&lt;b&gt;UA intent ingestion&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Недоверенное намерение, не результат]&lt;/span&gt;&lt;br&gt;&lt;br&gt;8 allowlisted features / explicit view и use&lt;br&gt;Session token + epoch / dedup / quotas&lt;br&gt;Server accepted time + original cohort&lt;br&gt;Нет raw URL, query, values, files или autocapture" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="1220" y="320" width="720" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="p-reconcile" value="&lt;b&gt;UA maintenance / reconciler&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[В том же Go процессе · PG leader]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Claim bounded outbox / idempotent outcome INSERT&lt;br&gt;Recovery только из trusted durable source evidence&lt;br&gt;Erasure и TTL до replay; missing origin ⇒ unknown&lt;br&gt;Read/export gaps не выдумываются задним числом" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="30" y="670" width="580" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-eligibility" value="&lt;b&gt;Eligibility / producer health&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Дневная история доступности]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Before/after role/group/scope/gate hooks&lt;br&gt;Daily snapshot, accepted-use recheck&lt;br&gt;Role heartbeat60s; restart/gap&amp;gt;120s ⇒ gap&lt;br&gt;Current role не исторический denominator" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="700" y="670" width="440" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-feedback" value="&lt;b&gt;Explicit feedback&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Standalone domain message]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Личное право + approved policy + feedback gate&lt;br&gt;Не требует collection / enrollment / notice&lt;br&gt;Fixed server cohort; shared retained subject universe≤100&lt;br&gt;Контакт только по switch; текст не auto-telemetry" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="1220" y="670" width="720" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-rr" value="&lt;b&gt;Product / personal aggregate query&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Read-only repeatable-read · temporary dataset]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Один fixed cohort / UTC as_of / rolling7,28,90&lt;br&gt;Period distinct из historical eligibility + raw&lt;br&gt;Outcomes по recorded day, use по accepted day&lt;br&gt;RR family не сохраняется как historical snapshot" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="30" y="1010" width="580" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-pure" value="&lt;b&gt;SuppressUAProduct&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Pure domain helper, без IDs на wire]&lt;/span&gt;&lt;br&gt;&lt;br&gt;k5 / low-use0–4 / incomplete coverage&lt;br&gt;Fixed query family / complementary masks&lt;br&gt;Приоритет28→7→90; event time-band authors&lt;br&gt;Нет гарантий любых междневных сравнений" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="700" y="1010" width="440" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-results" value="&lt;b&gt;UAResults / exact source readers&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Current source ACL до lookup / limit / open]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Точные saved event/revision/receipt, без latest fallback&lt;br&gt;Q1/passport/work receipts: owner-only&lt;br&gt;Недоступный source ⇒ opaque unavailable&lt;br&gt;Никакого implicit task complete или замены performer" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#c99732;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-api">
+          <mxGeometry x="1220" y="1010" width="720" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p-control" value="&lt;b&gt;Authority / restore control&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Auth users / roles / grants / epochs&lt;br&gt;UA gates + notice + fixed cohort&lt;br&gt;No automatic grants / default off" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
+          <mxGeometry x="40" y="65" width="360" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="p-business" value="&lt;b&gt;Существующие source данные&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Manual / review / well / Q1&lt;br&gt;Passport/work immutable events&lt;br&gt;Business retention независима от UA" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
+          <mxGeometry x="40" y="330" width="360" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="p-taskdb" value="&lt;b&gt;Task model / history&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Tasks / events / command receipts&lt;br&gt;Protected exact result locators&lt;br&gt;Open +365дней после terminal" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
+          <mxGeometry x="40" y="590" width="360" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="p-usagedb" value="&lt;b&gt;Usage projection / coverage&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Intent / outbox / outcomes&lt;br&gt;Daily eligibility / producer health&lt;br&gt;Raw90полныхUTCдней+current≤91сут&lt;br&gt;Original cohort / erasure tombstones" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
+          <mxGeometry x="40" y="850" width="360" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="p-feedbackdb" value="&lt;b&gt;Feedback / voluntary contact&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;180дней; contact erase on close&lt;br&gt;Не создаёт use / active / eligibility" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
+          <mxGeometry x="40" y="1160" width="360" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p-trust" value="&lt;b&gt;Операционный trust context · planned Task7, без нового hosted UA service&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#c99732;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+          <mxGeometry x="420" y="1610" width="2020" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="p-operator" value="&lt;b&gt;Trusted operator CLI&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Backend maintenance entrypoint · не app admin]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Profile / authority validation до WithUAOperator&lt;br&gt;Grant preview/apply; erase; verify; bounded sweep&lt;br&gt;Server-owned role/admission controls, не browser&lt;br&gt;Daily cleanup; erase≤30дней; source history не переписывать" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+          <mxGeometry x="40" y="80" width="520" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="p-restore" value="&lt;b&gt;Restore gate&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Fail-closed protocol · planned]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Prepare: restore_ready=false / gates off&lt;br&gt;Reconcile независимого ledger до reads&lt;br&gt;Verify → explicit restore-open&lt;br&gt;Collection/report gates остаются off" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+          <mxGeometry x="670" y="80" width="470" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="p-ledger" value="&lt;b&gt;Independent deletion ledger&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Защищённый file store вне app backups]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Append-only / fsync / digest + external high-watermark&lt;br&gt;Erasure durable запись до success&lt;br&gt;Missing / stale / corrupt ledger ⇒ restore закрыт&lt;br&gt;Новый source replay не воскрешает удалённого subject" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+          <mxGeometry x="1250" y="80" width="700" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="p-backups" value="&lt;b&gt;Application backups&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Операторская инфраструктура]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Срок≤35дней: inventory evidence&lt;br&gt;Restore в закрытом режиме&lt;br&gt;Ledger не входит в этот backup set" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="2560" y="1740" width="360" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="p-footer" value="Синие: existing source modules. Жёлтые: UA target components. Зелёные: trust fences. Фиолетовые: данные. Штриховые стрелки: policy/optional/operational relations. Нет нового аналитического сервиса, arbitrary filters, employee drill-down product или personal export." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#25344A;fontStyle=0;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="2080" width="2920" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="p-final-note" value="FINAL RECONCILE REQUIRED: primary BE сверяет все proposed nodes/edges с frozen Task7/8 source, actual gates/CLI/profile/ledger paths и final module/runtime evidence. Эта diagram не включает сбор или права." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=13;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="2160" width="2920" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="pe01" value="Использует разрешённые views" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-person" target="p-spa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe02" value="HTTP commands / masked DTO; epoch purge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;startArrow=block;startFill=1;" edge="1" parent="1" source="p-spa" target="p-http">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="525" />
+              <mxPoint x="360" y="310" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe03" value="Verified session / current capabilities" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-http" target="p-access">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe04" value="Explicit task command / current employee scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-access" target="p-task">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe05" value="Fresh authority в каждой tx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-access" target="p-control">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1480" y="460" />
+              <mxPoint x="2470" y="460" />
+              <mxPoint x="2470" y="340" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe06" value="Gate + notice + enrollment + token" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-access" target="p-intent">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1480" y="460" />
+              <mxPoint x="2000" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe07" value="Отдельная feedback capability" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-access" target="p-feedback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2400" y="460" />
+              <mxPoint x="2400" y="960" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe08" value="После source permission / exact identity" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-source" target="p-capture">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe09" value="Необязательная usage проекция" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-task" target="p-capture">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1970" y="460" />
+              <mxPoint x="1340" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe10" value="Обязательный atomic task effect" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-task" target="p-taskdb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2470" y="315" />
+              <mxPoint x="2470" y="870" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe11" value="Обязательный domain commit / source actor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-source" target="p-business">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="740" y="790" />
+              <mxPoint x="2490" y="790" />
+              <mxPoint x="2490" y="590" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe12" value="Unique durable outbox; savepoint fail-soft" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-capture" target="p-usagedb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1360" y="790" />
+              <mxPoint x="2470" y="790" />
+              <mxPoint x="2470" y="1155" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe13" value="Accepted identity / dedup" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-intent" target="p-usagedb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2490" y="620" />
+              <mxPoint x="2490" y="1240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe14" value="Leased read / atomic dedup outcome" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;startArrow=block;startFill=1;" edge="1" parent="1" source="p-usagedb" target="p-reconcile">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2470" y="1300" />
+              <mxPoint x="2470" y="1110" />
+              <mxPoint x="740" y="1110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe15" value="Trusted source recovery / cutoff" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-reconcile" target="p-business">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="965" />
+              <mxPoint x="400" y="1525" />
+              <mxPoint x="2500" y="1525" />
+              <mxPoint x="2500" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe16" value="Before/after authority hooks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-access" target="p-eligibility">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1060" y="420" />
+              <mxPoint x="1060" y="960" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe17" value="Well / membership / source gate hooks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-source" target="p-eligibility">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="740" y="810" />
+              <mxPoint x="1340" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe18" value="Historical availability + gap watermarks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-eligibility" target="p-usagedb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1600" y="1110" />
+              <mxPoint x="2455" y="1110" />
+              <mxPoint x="2455" y="1210" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe19" value="Явная отправка / contact opt-in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-feedback" target="p-feedbackdb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2475" y="965" />
+              <mxPoint x="2475" y="1410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe20" value="Read-only RR: raw + eligibility + feedback" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-db" target="p-rr">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2495" y="1550" />
+              <mxPoint x="740" y="1550" />
+              <mxPoint x="740" y="1440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe21" value="Bounded family + contributor bands" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-rr" target="p-pure">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe22" value="Только masked output, без subject IDs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-pure" target="p-http">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="1300" />
+              <mxPoint x="380" y="315" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe23" value="Exact source read / current source ACL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-results" target="p-business">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2480" y="1300" />
+              <mxPoint x="2480" y="655" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe24" value="Explicit exact link / revision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-task" target="p-results">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2385" y="410" />
+              <mxPoint x="2385" y="1300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe25" value="Existing source path" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-data" target="p-source">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="365" y="865" />
+              <mxPoint x="365" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe26" value="Existing source final tx / trusted original actor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-workers" target="p-source">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="345" y="1125" />
+              <mxPoint x="345" y="700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe27" value="Existing gRPC compute; UA не меняет ML" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-source" target="p-ml">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="385" y="735" />
+              <mxPoint x="385" y="1380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe28" value="Explicit maintenance authority / no auto-grants" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-operator" target="p-control">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="1730" />
+              <mxPoint x="2450" y="1730" />
+              <mxPoint x="2450" y="315" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe29" value="Bounded TTL / tombstone / erasure" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-operator" target="p-usagedb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="1890" />
+              <mxPoint x="2480" y="1890" />
+              <mxPoint x="2480" y="1200" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe30" value="Append durable erasure first" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-operator" target="p-ledger">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1070" y="1995" />
+              <mxPoint x="1640" y="1995" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe31" value="Verified full journal / expected watermark" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-ledger" target="p-restore">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pe32" value="Gate closed until replay+verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-restore" target="p-control">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1600" y="1740" />
+              <mxPoint x="2505" y="1740" />
+              <mxPoint x="2505" y="315" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe33" value="Restore only while reads closed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-backups" target="p-restore">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2530" y="2040" />
+              <mxPoint x="1560" y="2040" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pe34" value="restore_ready / gate check before UA read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-control" target="p-http">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2505" y="165" />
+              <mxPoint x="400" y="165" />
+              <mxPoint x="400" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
