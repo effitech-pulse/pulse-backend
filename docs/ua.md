@@ -206,7 +206,7 @@ UTC-дня с учётом порогов и покрытия; `new_feature` н�
 | Область | Статус |
 | --- | --- |
 | Schema28, policy, gates, permissions, enrollment и employee grants | Требуют явной подготовки; миграция их не активирует. |
-| Операторские процедуры, физический TTL/erase и restore | Реализация и эксплуатационная приёмка ещё завершаются; финальные команды здесь не зафиксированы. |
+| Операторские процедуры, физический TTL/erase и restore | Source и focused PG/process проверки завершены; команды и trust predicates — [operator protocol](ua-operations.md). Deployment evidence остаётся отдельным gate. |
 | Полные module gates, нагрузка, runtime и browser с реальным API | Финальная приёмка ещё не завершена. Промышленная готовность не заявлена. |
 
 Политика задаёт 90 полных дней usage (с текущим днём — не более 91 суток),
@@ -219,4 +219,5 @@ UTC-дня с учётом порогов и покрытия; `new_feature` н�
 Механизмы сбора — [UA collection](ua-collection.md), продуктовые агрегаты
 и сообщения — [UA product](ua-product.md).
 [Редактируемая C4-схема](ua.drawio) разделяет историческую Current и Proposed UA;
-страница Proposed остаётся DRAFT до финальной сверки операторской реализации.
+страница Proposed сверяется с текущим source; разрешение на пилот определяется
+[runbook](ua-runbook.md) и отдельными runtime evidence.

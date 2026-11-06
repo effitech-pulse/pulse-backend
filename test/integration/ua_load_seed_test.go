@@ -56,7 +56,7 @@ type uaLoadPrepared struct {
 	features      [8]domain.UAFeature
 }
 
-var uaLoadActions = [8]domain.UAActionID{"wells.export", "well_card.save_metadata", "telemetry.apply", "risks.select_run", "checks.submit_file", "reviews.save_check", "equipment_passport.preview_manual", "ua_tasks.edit"}
+var uaLoadActions = [8]domain.UAActionID{"wells.export", "well_card.save_metadata", "telemetry.apply", "risks.select_run", "checks.submit_period", "reviews.save_check", "equipment_passport.preview_manual", "ua_tasks.edit"}
 
 func uaLoadPrepare(cfg uaLoadSeedConfig) (*uaLoadPrepared, error) {
 	invalid := errors.New("invalid synthetic UA load config")
@@ -97,7 +97,7 @@ func uaLoadPrepare(cfg uaLoadSeedConfig) (*uaLoadPrepared, error) {
 	}
 	for i, subject := range cfg.Subjects {
 		auth := subject.Eligibility.Authorization
-		if auth.AccountID <= 0 || auth.Epoch <= 0 || auth.Require() != nil || i > 0 && cfg.Subjects[i-1].Eligibility.Authorization.AccountID == auth.AccountID || !subject.Eligibility.Sources.FileChecks || auth.Require("filechecks.read", "filechecks.run") != nil || len(subject.SessionDigest) != 64 {
+		if auth.AccountID <= 0 || auth.Epoch <= 0 || auth.Require() != nil || i > 0 && cfg.Subjects[i-1].Eligibility.Authorization.AccountID == auth.AccountID || !subject.Eligibility.Sources.PeriodChecks || auth.Require("checks.read") != nil || len(subject.SessionDigest) != 64 {
 			return nil, invalid
 		}
 		for _, c := range subject.SessionDigest {
@@ -168,19 +168,19 @@ type uaLoadOutcome struct {
 	identity         string
 }
 
-// outcomeSlots counts an expanded local stream: each distinct intent contributes
-// one terminal fact; file checks additionally contribute a preceding waiting fact.
-// Local0 stays unknown and local1 is reserved for separately scheduled late facts.
+// outcomeSlots maps distinct synchronous terminal facts, reserving a small
+// explicit unknown sample and separate next-day source facts. No Q1 jobs ran.
 func (p *uaLoadPrepared) outcomeSlots(day, subject, before int) int {
-	first := (4 - p.rotation(day, subject) + 8) % 8
-	if first < 2 {
-		first += 8
+	count := before
+	if subject%10 == 0 {
+		if before > 0 {
+			count--
+		}
+		if before > 1 && day < p.cfg.FullDays && p.lateOutcome(day+1, subject) {
+			count--
+		}
 	}
-	checks := 0
-	if before > first {
-		checks = 1 + (before-1-first)/8
-	}
-	return max(0, before-2) + checks
+	return count
 }
 func (p *uaLoadPrepared) lateOutcome(day, subject int) bool {
 	return day > 0 && subject%10 == 0 && p.intent(day-1, subject, 1).feature != 4
@@ -190,10 +190,8 @@ func (p *uaLoadPrepared) outcome(index int64) uaLoadOutcome {
 	within := int(index % int64(p.cfg.OutcomesPerDay))
 	subject := sort.Search(100, func(si int) bool { return within < p.cfg.OutcomesPerDay*p.offset[si+1]/p.cfg.IntentsPerDay })
 	start := p.cfg.OutcomesPerDay * p.offset[subject] / p.cfg.IntentsPerDay
-	end := p.cfg.OutcomesPerDay * p.offset[subject+1] / p.cfg.IntentsPerDay
 	slot := within - start
 	var origin *uaLoadIntent
-	waiting := false
 	if p.lateOutcome(day, subject) {
 		if slot == 0 {
 			i := p.intent(day-1, subject, 1)
@@ -205,10 +203,9 @@ func (p *uaLoadPrepared) outcome(index int64) uaLoadOutcome {
 	if origin == nil {
 		capacity := p.outcomeSlots(day, subject, p.count[subject])
 		if slot < capacity {
-			local := 2 + sort.Search(p.count[subject]-2, func(j int) bool { return p.outcomeSlots(day, subject, j+3) > slot })
+			local := sort.Search(p.count[subject], func(j int) bool { return p.outcomeSlots(day, subject, j+1) > slot })
 			i := p.intent(day, subject, local)
 			origin = &i
-			waiting = i.feature == 4 && slot == p.outcomeSlots(day, subject, local) && within+1 < end
 		}
 	}
 	feature := int(index % 8)
@@ -221,9 +218,6 @@ func (p *uaLoadPrepared) outcome(index int64) uaLoadOutcome {
 		identity = fmt.Sprintf("ua-load:%08x:intent:%012x", p.cfg.Seed, origin.ordinal)
 		if origin.day == day {
 			fraction := time.Duration(2)
-			if waiting {
-				fraction = 1
-			}
 			span := p.day(day).Add(12 * time.Hour).Sub(origin.accepted)
 			if feature == 4 {
 				span = min(span, 15*time.Minute)
@@ -239,17 +233,13 @@ func (p *uaLoadPrepared) outcome(index int64) uaLoadOutcome {
 	case 3:
 		kind = domain.UAOutcomeError
 		code = "processing_failed"
-	case 4:
-		if waiting {
-			kind = domain.UAWaiting
-		}
 	case 5:
 		kind = domain.UANoOp
 	case 6:
 		kind = domain.UAPreviewReady
 	}
 	// A small explicit unprovable sample preserves source-actor erasure coverage.
-	// Never split a file-check pair or relabel it as another committed source fact.
+	// Never relabel an unprovable source fact as another committed source fact.
 	if origin != nil && feature != 4 && index%257 == 256 {
 		origin = nil
 		identity = fmt.Sprintf("ua-load:%08x:unproven:%012x", p.cfg.Seed, index+1)
@@ -409,10 +399,7 @@ func seedUALoad(ctx context.Context, pool *pgxpool.Pool, cfg uaLoadSeedConfig) (
 		{"ua_intent_delivery", []string{"subject_id", "event_id", "intent_id", "slot"}, days * int64(cfg.IntentsPerDay) * 2, &result.DeliveryRows, func(index int64) ([]any, error) {
 			i := p.intentIndex(index / 2)
 			slot := int16(index%2 + 1)
-			event := i.event
-			if slot == 2 {
-				event = p.uuid(3, i.ordinal)
-			}
+			event := p.deliveryEvent(i, slot)
 			return []any{p.cfg.Subjects[i.subject].Eligibility.Authorization.AccountID, uaLoadUUID(event), uaLoadUUID(i.intent), slot}, nil
 		}},
 		{"ua_outcome", []string{"source_identity", "action", "intent_id", "subject_id", "cohort_id", "feature", "kind", "code", "recorded_at", "recorded_day", "source_actor_id", "app_scope", "cohort_version"}, days * int64(cfg.OutcomesPerDay), &result.Outcomes, func(index int64) ([]any, error) {
@@ -480,7 +467,7 @@ func seedUALoad(ctx context.Context, pool *pgxpool.Pool, cfg uaLoadSeedConfig) (
 func uaLoadPureConfig() uaLoadSeedConfig {
 	cfg := uaLoadSeedConfig{Now: time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC), Seed: 0x1234, FullDays: 2, IntentsPerDay: 1600, OutcomesPerDay: 1600, AppScope: "research", CohortID: "synthetic-load", PolicyVersion: "p1", ActivationGeneration: 1}
 	for i := 0; i < 100; i++ {
-		cfg.Subjects = append(cfg.Subjects, uaLoadSeedSubject{SessionDigest: fmt.Sprintf("%064x", i+1), Eligibility: domain.UAEligibilityInput{Authorization: domain.AuthorizationSnapshot{AccountID: int64(100 - i), Epoch: 1, Active: true, Permissions: []domain.Permission{"wells.read", "telemetry.read", "risks.read", "checks.read", "checks.review", "filechecks.read", "filechecks.run", "equipment_passports.read", domain.UATasksSelf}}, Personal: true, Enrolled: true, PolicyApproved: true, Collection: true, VisibleWell: true, Sources: domain.UASourceCapabilities{Wells: true, Telemetry: true, Risks: true, PeriodChecks: true, FileChecks: true, EquipmentPassport: true, Tasks: true}}})
+		cfg.Subjects = append(cfg.Subjects, uaLoadSeedSubject{SessionDigest: fmt.Sprintf("%064x", i+1), Eligibility: domain.UAEligibilityInput{Authorization: domain.AuthorizationSnapshot{AccountID: int64(100 - i), Epoch: 1, Active: true, Permissions: []domain.Permission{"wells.read", "telemetry.read", "risks.read", "checks.read", "checks.review", "equipment_passports.read", domain.UATasksSelf}}, Personal: true, Enrolled: true, PolicyApproved: true, Collection: true, VisibleWell: true, Sources: domain.UASourceCapabilities{Wells: true, Telemetry: true, Risks: true, PeriodChecks: true, EquipmentPassport: true, Tasks: true}}})
 	}
 	return cfg
 }
@@ -520,7 +507,7 @@ func TestUALoadSeedPureIdentitiesBandsAndRates(t *testing.T) {
 					t.Fatal("generator nondeterministic")
 				}
 				mask |= 1 << i.feature
-				for _, id := range []string{i.intent, i.event, p.uuid(3, i.ordinal)} {
+				for _, id := range []string{i.intent, i.event} {
 					if seen[id] {
 						t.Fatal("identity collision")
 					}
@@ -550,7 +537,7 @@ func TestUALoadSeedPureIdentitiesBandsAndRates(t *testing.T) {
 			t.Fatal("account POST budget infeasible")
 		}
 	}
-	cross, pairs, unproven := 0, 0, 0
+	cross, unproven := 0, 0
 	terminals := map[string]bool{}
 	for index := int64(0); index < 4800; index++ {
 		o := p.outcome(index)
@@ -564,32 +551,27 @@ func TestUALoadSeedPureIdentitiesBandsAndRates(t *testing.T) {
 			unproven++
 			continue
 		}
-		if o.origin.local == 0 || o.origin.subject != o.subject || o.origin.feature != o.feature || o.recorded.Before(o.origin.accepted) {
+		if o.origin.subject != o.subject || o.origin.feature != o.feature || o.recorded.Before(o.origin.accepted) {
 			t.Fatal("linked outcome lost origin")
 		}
 		if o.origin.day < int(index/1600) {
 			cross++
 		}
 		if o.feature == 4 && o.recorded.Sub(o.origin.accepted) > 20*time.Minute {
-			t.Fatal("Q1 projection outside20m source horizon")
+			t.Fatal("period projection outside20m source horizon")
 		}
 		if o.kind == domain.UAWaiting {
-			final := p.outcome(index + 1)
-			if final.kind != domain.UACommitted || final.origin == nil || final.origin.intent != o.origin.intent || final.identity != o.identity || final.recorded.Before(o.recorded) {
-				t.Fatal("Q1 waiting/final pair invalid")
-			}
-			pairs++
-		} else {
-			if terminals[o.origin.intent] {
-				t.Fatal("duplicate terminal fact for intent")
-			}
-			terminals[o.origin.intent] = true
+			t.Fatal("synchronous period source produced waiting")
 		}
+		if terminals[o.origin.intent] {
+			t.Fatal("duplicate terminal fact for intent")
+		}
+		terminals[o.origin.intent] = true
 	}
-	if cross == 0 || pairs == 0 || unproven == 0 {
+	if cross == 0 || unproven == 0 {
 		t.Fatal("outcomes disguised as 1:1 acceptance stream")
 	}
-	for si := 0; si < 100; si++ {
+	for si := 0; si < 100; si += 10 {
 		for day := 0; day <= 2; day++ {
 			if terminals[p.intent(day, si, 0).intent] {
 				t.Fatal("unknown use got terminal")
@@ -616,7 +598,7 @@ func TestUALoadSeedPureRejectsInvalidTruth(t *testing.T) {
 			c.Subjects[1].Eligibility.Authorization.AccountID = c.Subjects[0].Eligibility.Authorization.AccountID
 		},
 		"epoch": func(c *uaLoadSeedConfig) { c.Subjects[0].Eligibility.Authorization.Epoch = 0 }, "inactive": func(c *uaLoadSeedConfig) { c.Subjects[0].Eligibility.Authorization.Active = false }, "eligibility": func(c *uaLoadSeedConfig) { c.Subjects[0].Eligibility.VisibleWell = false },
-		"filegate": func(c *uaLoadSeedConfig) { c.Subjects[0].Eligibility.Sources.FileChecks = false }, "filepermission": func(c *uaLoadSeedConfig) {
+		"periodgate": func(c *uaLoadSeedConfig) { c.Subjects[0].Eligibility.Sources.PeriodChecks = false }, "periodpermission": func(c *uaLoadSeedConfig) {
 			c.Subjects[0].Eligibility.Authorization.Permissions = []domain.Permission{domain.UATasksSelf}
 		},
 		"digest": func(c *uaLoadSeedConfig) { c.Subjects[0].SessionDigest = strings.Repeat("A", 64) }, "fulldays": func(c *uaLoadSeedConfig) { c.FullDays = 91 }, "fewdays": func(c *uaLoadSeedConfig) { c.FullDays = 1 }, "density": func(c *uaLoadSeedConfig) { c.IntentsPerDay = 1601 }, "lowdensity": func(c *uaLoadSeedConfig) { c.IntentsPerDay = 1200 }, "quota": func(c *uaLoadSeedConfig) { c.IntentsPerDay = 100400 }, "outcomes": func(c *uaLoadSeedConfig) { c.OutcomesPerDay = 0 }, "clock": func(c *uaLoadSeedConfig) { c.Now = c.Now.Add(-time.Hour) }, "zone": func(c *uaLoadSeedConfig) { c.Now = c.Now.In(time.FixedZone("east", 3600)) }, "generation": func(c *uaLoadSeedConfig) { c.ActivationGeneration = 0 }, "policy": func(c *uaLoadSeedConfig) { c.PolicyVersion = "" }, "cohort": func(c *uaLoadSeedConfig) { c.CohortID = "" }, "app": func(c *uaLoadSeedConfig) { c.AppScope = "cohort" },
@@ -701,10 +683,11 @@ func TestUALoadSeedPGTiny(t *testing.T) {
 		{"subject/day all features", `SELECT count(*) FROM (SELECT subject_id,accepted_day FROM ua_intent GROUP BY 1,2 HAVING count(DISTINCT feature)=8) g`, 300},
 		{"hot subject/days", `SELECT count(*) FROM (SELECT subject_id,accepted_day FROM ua_intent GROUP BY 1,2 HAVING count(*)=32) g`, 60},
 		{"cold subject/days", `SELECT count(*) FROM (SELECT subject_id,accepted_day FROM ua_intent GROUP BY 1,2 HAVING count(*)=12) g`, 240},
+		{"source header second alias", `SELECT count(*) FROM ua_intent i JOIN ua_intent_delivery d USING(subject_id,intent_id) WHERE d.slot=2 AND d.event_id=i.intent_id`, 4800},
 		{"two valid slots", `SELECT count(*) FROM (SELECT i.subject_id,i.intent_id FROM ua_intent i JOIN ua_intent_delivery d USING(subject_id,intent_id) GROUP BY i.subject_id,i.intent_id,i.event_id HAVING count(*)=2 AND count(DISTINCT d.event_id)=2 AND bool_or(d.slot=1 AND d.event_id=i.event_id) AND bool_or(d.slot=2 AND d.event_id<>i.event_id)) g`, 4800},
 		{"metadata mismatch", `SELECT count(*) FROM ua_intent i LEFT JOIN auth_session s ON s.token_hash=i.session_digest AND s.user_id=i.subject_id AND s.authz_epoch=i.authz_epoch LEFT JOIN ua_enrollment e ON e.subject_id=i.subject_id AND e.cohort_id=i.cohort_id AND e.app_scope=i.app_scope AND e.cohort_version=i.cohort_version WHERE s.user_id IS NULL OR e.subject_id IS NULL OR i.authz_epoch<>1 OR i.activation_generation<>1 OR i.policy_version<>'p1' OR i.catalog_version<>'ua-catalog-v1' OR i.stage<>'use'`, 0},
 		{"counter mismatch", `WITH actual AS(SELECT accepted_day AS day,subject_id,count(*) AS n FROM ua_intent GROUP BY 1,2 UNION ALL SELECT accepted_day,0,count(*) FROM ua_intent GROUP BY 1) SELECT count(*) FROM actual a FULL JOIN ua_ingest_day q USING(day,subject_id) WHERE a.n IS DISTINCT FROM q.accepted_count::bigint OR q.exhausted`, 0},
-		{"Q1 source horizon", `SELECT count(*) FROM ua_outcome o JOIN ua_intent i USING(subject_id,intent_id) WHERE o.action='checks.submit_file' AND o.recorded_at>i.accepted_at+interval '20 minutes'`, 0},
+		{"period source horizon", `SELECT count(*) FROM ua_outcome o JOIN ua_intent i USING(subject_id,intent_id) WHERE o.action='checks.submit_period' AND o.recorded_at>i.accepted_at+interval '20 minutes'`, 0},
 		{"outcome date mismatch", `SELECT count(*) FROM ua_outcome WHERE recorded_day<>(recorded_at AT TIME ZONE 'UTC')::date`, 0},
 		{"linked outcome mismatch", `SELECT count(*) FROM ua_outcome o LEFT JOIN ua_intent i USING(subject_id,intent_id) WHERE o.intent_id IS NOT NULL AND (i.intent_id IS NULL OR o.source_actor_id<>i.subject_id OR o.action<>i.action OR o.feature<>i.feature OR o.cohort_id<>i.cohort_id OR o.app_scope<>i.app_scope OR o.cohort_version<>i.cohort_version OR o.recorded_at<i.accepted_at)`, 0},
 		{"coverage gaps", `SELECT count(*) FROM ua_coverage_day WHERE NOT(gate_complete AND collector_complete AND eligibility_complete) OR quota_gap OR degraded OR read_gap OR eligibility_gap OR erasure_revision<>0 OR policy_version<>'p1' OR catalog_version<>'ua-catalog-v1' OR cohort_id<>'synthetic-load'`, 0},
@@ -721,7 +704,7 @@ func TestUALoadSeedPGTiny(t *testing.T) {
 	for _, check := range []struct{ name, query string }{
 		{"cross-day linked outcome", `SELECT EXISTS(SELECT 1 FROM ua_outcome o JOIN ua_intent i USING(subject_id,intent_id) WHERE o.recorded_day>i.accepted_day)`},
 		{"use without terminal outcome", `SELECT EXISTS(SELECT 1 FROM ua_intent i WHERE NOT EXISTS(SELECT 1 FROM ua_outcome o WHERE o.subject_id=i.subject_id AND o.intent_id=i.intent_id AND o.kind NOT IN('waiting','unknown')))`},
-		{"waiting/final Q1 pair", `SELECT EXISTS(SELECT 1 FROM ua_outcome w JOIN ua_outcome f USING(subject_id,intent_id,source_identity,action) WHERE w.kind='waiting' AND f.kind='committed' AND w.action='checks.submit_file' AND f.recorded_at>=w.recorded_at)`},
+		{"no fabricated waiting", `SELECT NOT EXISTS(SELECT 1 FROM ua_outcome WHERE kind='waiting')`},
 		{"nullable attribution with known source actor", `SELECT EXISTS(SELECT 1 FROM ua_outcome o JOIN auth_user u ON u.id=o.source_actor_id WHERE o.intent_id IS NULL AND o.subject_id IS NULL AND o.cohort_id IS NULL)`},
 	} {
 		var got bool
@@ -942,5 +925,41 @@ func TestUALoadSeedPureIndependentOutcomeCount(t *testing.T) {
 	}
 	if len(terminal) == 0 {
 		t.Fatal("independent count lost linked facts")
+	}
+}
+
+func TestUALoadSeedPurePeriodTruthWithoutFilePolicy(t *testing.T) {
+	cfg := uaLoadPureConfig()
+	for i := range cfg.Subjects {
+		cfg.Subjects[i].Eligibility.Sources.FileChecks = false
+	}
+	p, err := uaLoadPrepare(cfg)
+	if err != nil {
+		t.Fatal("100-author period truth rejected", err)
+	}
+	if uaLoadActions[4] != "checks.submit_period" {
+		t.Fatal("load depends on capped file policy")
+	}
+	for i := int64(0); i < 4800; i++ {
+		if p.outcome(i).kind == domain.UAWaiting {
+			t.Fatal("synchronous period source manufactured Q1 waiting")
+		}
+	}
+}
+
+func (p *uaLoadPrepared) deliveryEvent(i uaLoadIntent, slot int16) string {
+	if slot == 2 {
+		return i.intent
+	}
+	return i.event
+}
+func TestUALoadSeedPureSecondAliasMatchesSourceHeader(t *testing.T) {
+	p, e := uaLoadPrepare(uaLoadPureConfig())
+	if e != nil {
+		t.Fatal(e)
+	}
+	i := p.intent(0, 0, 0)
+	if p.deliveryEvent(i, 2) != i.intent || p.deliveryEvent(i, 1) == i.intent {
+		t.Fatal("source header EventID=IntentID requires its existing second alias")
 	}
 }

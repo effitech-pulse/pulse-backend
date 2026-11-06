@@ -255,3 +255,5 @@ UA retention/erasure/restore и отдельные trusted operator-команд
 [UA operations](docs/ua-operations.md). Normal production profile/SQL grants,
 readonly ledger mount, Linux `acl` packaging и backup≤35d требуют отдельных
 операторских свидетельств до включения; синтетическая проверка их не подменяет.
+
+UA: [готовность и проверки](docs/ua-runbook.md), [operator protocol](docs/ua-operations.md).

@@ -264,7 +264,7 @@ func TestUAIngestHeaderFirstOriginImmutableAndAccountIsolation(t *testing.T) {
 		t.Fatal(origin, e)
 	}
 	out, e := usage.Ingest(ctx, uaBatch(token, intent))
-	if e != nil || !out.Accepted[0].Replay || len(out.Origins) != 1 || !out.Origins[0].AcceptedAt.Equal(origin.AcceptedAt) {
+	if e != nil || len(out.Accepted) != 1 || !out.Accepted[0].Replay || len(out.Origins) != 1 || !out.Origins[0].AcceptedAt.Equal(origin.AcceptedAt) {
 		t.Fatal(out, e)
 	}
 	// New cohort/token doesn't rewrite the original accepted origin on retry.
@@ -276,10 +276,10 @@ func TestUAIngestHeaderFirstOriginImmutableAndAccountIsolation(t *testing.T) {
 		t.Fatal(e)
 	}
 	out, e = usage.Ingest(ctx, uaBatch(*caps.Collection.Token, intent))
-	if e != nil || out.Origins[0].CohortID != "pilot" {
+	if e != nil || len(out.Origins) != 1 || out.Origins[0].CohortID != "pilot" {
 		t.Fatal(out, e)
 	}
-	other := rbacReadUser(t, p, "ua-ingest-other", `{"kind":"organization","ngdu_id":null,"department_id":null}`, "ua.tasks.self")
+	other := rbacReadUser(t, p, "ua-ingest-other", `{"kind":"organization","ngdu_id":null,"department_id":null}`, "ua.tasks.self", "wells.read")
 	a, e := r.Authorization(ctx, other)
 	if e != nil {
 		t.Fatal(e)
@@ -300,7 +300,7 @@ func TestUAIngestHeaderFirstOriginImmutableAndAccountIsolation(t *testing.T) {
 		t.Fatal(e)
 	}
 	out, e = usage.Ingest(otherctx, uaBatch(*caps.Collection.Token, intent))
-	if e != nil || out.Accepted[0].Replay || out.Origins[0].SubjectID != other {
+	if e != nil || len(out.Accepted) != 1 || len(out.Origins) != 1 || out.Accepted[0].Replay || out.Origins[0].SubjectID != other {
 		t.Fatal(out, e)
 	}
 	uaIntentCount(t, p, 2)

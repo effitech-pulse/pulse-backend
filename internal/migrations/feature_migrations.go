@@ -17,6 +17,19 @@ type featureMigration struct {
 
 var featureMigrations = []featureMigration{{Version: 28, SQL: uaSchema, Validate: validateUASchema}}
 
+// RegisteredVersions возвращает точные ID миграций текущего checkout, включая разрывы.
+func RegisteredVersions() []int {
+	versions := make([]int, 26, 26+len(featureMigrations))
+	for i := range versions {
+		versions[i] = i + 1
+	}
+	for _, migration := range featureMigrations {
+		versions = append(versions, migration.Version)
+	}
+	slices.Sort(versions)
+	return versions
+}
+
 func applyFeatureMigrations(ctx context.Context, tx pgx.Tx, registry []featureMigration) error {
 	registry = slices.Clone(registry)
 	slices.SortFunc(registry, func(a, b featureMigration) int { return a.Version - b.Version })

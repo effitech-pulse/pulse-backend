@@ -95,10 +95,11 @@
         <mxCell id="ce07" value="Fresh authority: auth_user lock / epoch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="c-access" target="c-pg">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1300" y="420" />
-              <mxPoint x="1785" y="420" />
+              <mxPoint x="1300" y="455" />
+              <mxPoint x="1785" y="455" />
               <mxPoint x="1785" y="640" />
             </Array>
+            <mxPoint x="-180" y="-12" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="ce08" value="Authorized source reads / RR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-events" target="c-pg">
@@ -107,6 +108,7 @@
               <mxPoint x="1770" y="320" />
               <mxPoint x="1770" y="560" />
             </Array>
+            <mxPoint x="0" y="40" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="ce09" value="Domain state + source event commit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c-sources" target="c-pg">
@@ -189,7 +191,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="proposed-ua-schema28" name="Proposed · UA schema28 · DRAFT">
+  <diagram id="proposed-ua-schema28" name="Proposed · UA schema28 · SOURCE">
     <mxGraphModel dx="3000" dy="2200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3000" pageHeight="2200" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -197,7 +199,7 @@
         <mxCell id="p-title" value="PROPOSED · UA schema28 · C3 в существующем Pulse" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=27;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="25" width="2920" height="55" as="geometry" />
         </mxCell>
-        <mxCell id="p-status" value="DRAFT target / не claim реализованных операций. Основание: одобренные UA architecture/API + daily privacy ruling. Primary BE сверяет с frozen Task7/8 перед final acceptance." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=16;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+        <mxCell id="p-status" value="UA schema28 source: Tasks1–7 реализованы. Gates default-off. Module/load/runtime и rollout evidence проверяются отдельно; daily privacy ruling сохраняется." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=16;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="90" width="2920" height="65" as="geometry" />
         </mxCell>
         <mxCell id="p-api" value="&lt;b&gt;Существующий Go API контейнер · Gin → typed service/domain → PostgreSQL adapters&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#94a3b8;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
@@ -272,16 +274,16 @@
         <mxCell id="p-feedbackdb" value="&lt;b&gt;Feedback / voluntary contact&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[PG data group]&lt;/span&gt;&lt;br&gt;&lt;br&gt;180дней; contact erase on close&lt;br&gt;Не создаёт use / active / eligibility" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-db">
           <mxGeometry x="40" y="1160" width="360" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="p-trust" value="&lt;b&gt;Операционный trust context · planned Task7, без нового hosted UA service&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#c99732;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+        <mxCell id="p-trust" value="&lt;b&gt;Операционный trust context · schema28 source, не app admin&lt;/b&gt;" style="rounded=1;arcSize=3;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#c99732;strokeWidth=2;dashed=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=16;fontFamily=Helvetica;fontSize=17;fontColor=#334155;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
           <mxGeometry x="420" y="1610" width="2020" height="410" as="geometry" />
         </mxCell>
-        <mxCell id="p-operator" value="&lt;b&gt;Trusted operator CLI&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Backend maintenance entrypoint · не app admin]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Profile / authority validation до WithUAOperator&lt;br&gt;Grant preview/apply; erase; verify; bounded sweep&lt;br&gt;Server-owned role/admission controls, не browser&lt;br&gt;Daily cleanup; erase≤30дней; source history не переписывать" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+        <mxCell id="p-operator" value="&lt;b&gt;Trusted operator CLI&lt;/b&gt;&lt;br&gt;[ua-admin / ua-maintenance · command-only]&lt;br&gt;UID0 profile/parents + ACL; отдельная actual DB role&lt;br&gt;Active mapped account + access.manage_global&lt;br&gt;Grant/erase/restore; bounded sweep≤1000&lt;br&gt;Daily cleanup / erase≤30дней: operator monitoring" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
           <mxGeometry x="40" y="80" width="520" height="270" as="geometry" />
         </mxCell>
-        <mxCell id="p-restore" value="&lt;b&gt;Restore gate&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Fail-closed protocol · planned]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Prepare: restore_ready=false / gates off&lt;br&gt;Reconcile независимого ledger до reads&lt;br&gt;Verify → explicit restore-open&lt;br&gt;Collection/report gates остаются off" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+        <mxCell id="p-restore" value="&lt;b&gt;Restore gate&lt;/b&gt;&lt;br&gt;[Implemented protocol · gates default-off]&lt;br&gt;Prepare закрывает ready + шесть gates&lt;br&gt;Reconcile: bounded immutable progress / request UUID&lt;br&gt;Verify/open pin exact ledger через DB commit&lt;br&gt;Open ставит ready; feature gates остаются off" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
           <mxGeometry x="670" y="80" width="470" height="270" as="geometry" />
         </mxCell>
-        <mxCell id="p-ledger" value="&lt;b&gt;Independent deletion ledger&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Защищённый file store вне app backups]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Append-only / fsync / digest + external high-watermark&lt;br&gt;Erasure durable запись до success&lt;br&gt;Missing / stale / corrupt ledger ⇒ restore закрыт&lt;br&gt;Новый source replay не воскрешает удалённого subject" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
+        <mxCell id="p-ledger" value="&lt;b&gt;Independent deletion ledger&lt;/b&gt;&lt;br&gt;[Защищённый file store вне app backups]&lt;br&gt;Append/fsync/digest; known prefix не откатывается&lt;br&gt;Pending exclusion до append; no ack при failure&lt;br&gt;WithCurrent file→DB; TryCurrent не ждёт lock&lt;br&gt;Missing/stale/corrupt/busy ⇒ UA unavailable" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="p-trust">
           <mxGeometry x="1250" y="80" width="700" height="270" as="geometry" />
         </mxCell>
         <mxCell id="p-backups" value="&lt;b&gt;Application backups&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px&quot;&gt;[Операторская инфраструктура]&lt;/span&gt;&lt;br&gt;&lt;br&gt;Срок≤35дней: inventory evidence&lt;br&gt;Restore в закрытом режиме&lt;br&gt;Ledger не входит в этот backup set" style="rounded=1;arcSize=7;html=1;whiteSpace=wrap;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontColor=#25344A;fontFamily=Helvetica;fontSize=14;align=center;verticalAlign=middle;spacing=14;" vertex="1" parent="1">
@@ -290,7 +292,7 @@
         <mxCell id="p-footer" value="Синие: existing source modules. Жёлтые: UA target components. Зелёные: trust fences. Фиолетовые: данные. Штриховые стрелки: policy/optional/operational relations. Нет нового аналитического сервиса, arbitrary filters, employee drill-down product или personal export." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#25344A;fontStyle=0;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="2080" width="2920" height="75" as="geometry" />
         </mxCell>
-        <mxCell id="p-final-note" value="FINAL RECONCILE REQUIRED: primary BE сверяет все proposed nodes/edges с frozen Task7/8 source, actual gates/CLI/profile/ledger paths и final module/runtime evidence. Эта diagram не включает сбор или права." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=13;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
+        <mxCell id="p-final-note" value="SOURCE RECONCILED: current UA source/CLI/profile/ledger paths показаны; target deployment mounts, module/load/runtime и rollout evidence проверяются отдельно. Diagram не включает gates, grants или сбор." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=13;fontColor=#25344A;fontStyle=1;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="2160" width="2920" height="35" as="geometry" />
         </mxCell>
         <mxCell id="pe01" value="Использует разрешённые views" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-person" target="p-spa">
@@ -310,39 +312,45 @@
         <mxCell id="pe04" value="Explicit task command / current employee scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-access" target="p-task">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="pe05" value="Fresh authority в каждой tx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-access" target="p-control">
+        <mxCell id="pe05" value="Fresh authority в каждой tx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="p-access" target="p-control">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1480" y="460" />
-              <mxPoint x="2470" y="460" />
+              <mxPoint x="1480" y="395" />
+              <mxPoint x="1480" y="445" />
+              <mxPoint x="2470" y="445" />
               <mxPoint x="2470" y="340" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="pe06" value="Gate + notice + enrollment + token" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-access" target="p-intent">
+        <mxCell id="pe06" value="Gate + notice + enrollment + token" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;exitX=1;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p-access" target="p-intent">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1480" y="460" />
-              <mxPoint x="2000" y="460" />
+              <mxPoint x="1485" y="435" />
+              <mxPoint x="1485" y="465" />
+              <mxPoint x="2000" y="465" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="pe07" value="Отдельная feedback capability" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-access" target="p-feedback">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="pe07" value="Отдельная feedback capability" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#5b8a55;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0.64;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p-access" target="p-feedback">
+          <mxGeometry relative="1" as="geometry" x="0.75">
             <Array as="points">
-              <mxPoint x="2400" y="460" />
-              <mxPoint x="2400" y="960" />
+              <mxPoint x="1480" y="405" />
+              <mxPoint x="1480" y="480" />
+              <mxPoint x="2400" y="480" />
+              <mxPoint x="2400" y="800" />
+              <mxPoint x="2100" y="800" />
             </Array>
+            <mxPoint x="0" y="20" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="pe08" value="После source permission / exact identity" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-source" target="p-capture">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="pe09" value="Необязательная usage проекция" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="p-task" target="p-capture">
+        <mxCell id="pe09" value="Необязательная usage проекция" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;dashed=1;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p-task" target="p-capture">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1970" y="460" />
-              <mxPoint x="1340" y="460" />
+              <mxPoint x="1704" y="485" />
+              <mxPoint x="1340" y="485" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -384,8 +392,8 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="2470" y="1300" />
-              <mxPoint x="2470" y="1110" />
-              <mxPoint x="740" y="1110" />
+              <mxPoint x="2470" y="1100" />
+              <mxPoint x="740" y="1100" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -418,8 +426,9 @@
         <mxCell id="pe18" value="Historical availability + gap watermarks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#334155;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p-eligibility" target="p-usagedb">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1600" y="1110" />
-              <mxPoint x="2455" y="1110" />
+              <mxPoint x="1600" y="960" />
+              <mxPoint x="1600" y="1145" />
+              <mxPoint x="2455" y="1145" />
               <mxPoint x="2455" y="1210" />
             </Array>
           </mxGeometry>
