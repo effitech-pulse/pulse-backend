@@ -97,6 +97,7 @@ func (r *Repository) ApplyDevScaffold(ctx context.Context, p domain.DevSeedPlan,
 			return out, err
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if _, err = tx.Exec(ctx, `INSERT INTO app_cohort(version,manifest_sha256)VALUES($1,$2)`, p.DatasetVersion, p.CohortHash); err != nil {
 		return out, err
 	}
@@ -185,6 +186,7 @@ func (r *Repository) ApplyDevScaffold(ctx context.Context, p domain.DevSeedPlan,
 	}
 	out.State, out.Phase = "pending", "domain"
 	out.DatasetID, out.TargetID, out.ScientificStatus = p.DatasetVersion, targetID, "not_assessed"
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 
@@ -221,7 +223,7 @@ func devPristine(ctx context.Context, tx pgx.Tx) error {
 	if e != nil {
 		return e
 	}
-	allowed := map[string]bool{"alembic_version": true, "backend_schema_migration": true, "auth_role": true, "auth_role_permission": true, "auth_rbac_state": true, "file_input_budget": true, "file_job_runtime": true, "notification_activation": true, "work_record_activation": true}
+	allowed := map[string]bool{"alembic_version": true, "backend_schema_migration": true, "auth_role": true, "auth_role_permission": true, "auth_rbac_state": true, "file_input_budget": true, "file_job_runtime": true, "notification_activation": true, "work_record_activation": true, "ua_activation": true}
 	for _, s := range tables {
 		if _, e = tx.Exec(ctx, "LOCK TABLE "+pgx.Identifier{s}.Sanitize()+" IN ACCESS EXCLUSIVE MODE"); e != nil {
 			return e
@@ -238,7 +240,7 @@ func devPristine(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	var pristine bool
-	if e = tx.QueryRow(ctx, `SELECT (SELECT count(*)=1 AND bool_and(budget_key='global' AND retained_bytes=0 AND retained_count=0) FROM file_input_budget) AND (SELECT count(*)=1 AND bool_and(key='execution' AND job_id IS NULL AND fence IS NULL AND lease_until IS NULL) FROM file_job_runtime) AND (SELECT count(*)=1 AND bool_and(revision=1 AND activated_at IS NULL) FROM auth_rbac_state) AND (SELECT count(*)=1 AND bool_and(activated_at IS NULL) FROM notification_activation) AND (SELECT count(*)=1 AND bool_and(mode='off' AND generation=0 AND activation_id IS NULL) FROM work_record_activation) AND (SELECT count(*)=3 AND bool_and(revision=1 AND description='' AND name=CASE builtin_key WHEN 'admin' THEN 'Администратор' WHEN 'technologist' THEN 'Технолог' WHEN 'viewer' THEN 'Наблюдатель' ELSE '' END) FROM auth_role) AND (SELECT count(*)=$1 AND min(version)=1 AND max(version)=$1 FROM backend_schema_migration) AND (SELECT count(*)=1 AND bool_and(version_num='0012_ml_run_drift') FROM alembic_version)`, migrations.CurrentVersion).Scan(&pristine); e != nil || !pristine {
+	if e = tx.QueryRow(ctx, `SELECT (SELECT count(*)=1 AND bool_and(budget_key='global' AND retained_bytes=0 AND retained_count=0) FROM file_input_budget) AND (SELECT count(*)=1 AND bool_and(key='execution' AND job_id IS NULL AND fence IS NULL AND lease_until IS NULL) FROM file_job_runtime) AND (SELECT count(*)=1 AND bool_and(revision=1 AND activated_at IS NULL) FROM auth_rbac_state) AND (SELECT count(*)=1 AND bool_and(activated_at IS NULL) FROM notification_activation) AND (SELECT count(*)=1 AND bool_and(mode='off' AND generation=0 AND activation_id IS NULL) FROM work_record_activation) AND (SELECT count(*)=1 AND bool_and(id AND generation=1 AND NOT(tasks OR self_history OR collection OR manager_usage OR product OR feedback OR policy_approved OR restore_ready) AND policy_version='' AND catalog_version='ua-catalog-v1' AND org_timezone='Europe/Moscow' AND cutoff_at IS NULL AND ledger_watermark=0 AND ledger_digest='') FROM ua_activation) AND (SELECT count(*)=3 AND bool_and(revision=1 AND description='' AND name=CASE builtin_key WHEN 'admin' THEN 'Администратор' WHEN 'technologist' THEN 'Технолог' WHEN 'viewer' THEN 'Наблюдатель' ELSE '' END) FROM auth_role) AND (SELECT array_agg(version ORDER BY version)=$1::integer[] FROM backend_schema_migration) AND (SELECT count(*)=1 AND bool_and(version_num='0012_ml_run_drift') FROM alembic_version)`, migrations.RegisteredVersions()).Scan(&pristine); e != nil || !pristine {
 		return fmt.Errorf("changed migration singleton baseline: %w", e)
 	}
 	for _, key := range []string{"admin", "technologist", "viewer"} {

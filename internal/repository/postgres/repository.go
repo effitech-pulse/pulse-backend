@@ -23,6 +23,8 @@ type db interface {
 }
 
 type Repository struct {
+	uaOperatorProfile     *domain.UAOperatorDBProfile
+	uaCapture             *uaCaptureState
 	pool                  *pgxpool.Pool
 	auditRetentionDays    int
 	legacyResearchUnbound bool
@@ -34,7 +36,7 @@ type Repository struct {
 }
 
 func New(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, auditRetentionDays: 7, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
+	return &Repository{uaCapture: newUACaptureState(), pool: pool, auditRetentionDays: 7, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
 }
 
 func Open(ctx context.Context, c config.Config) (*pgxpool.Pool, error) {

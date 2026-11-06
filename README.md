@@ -91,7 +91,7 @@ make build
 ./bin/api
 ```
 
-Миграции выполняются явно; текущая Go-схема имеет версию27 (эксплуатационные интервалы27 поверх персональных сведений профиля26 поверх dev-only upstream schema25, persisted run admission24 и source tombstone23 поверх dev seed journal22 поверх schema21 места работы с НГДУ/ЦДНГ и schema20 работ поверх schema19 персональных уведомлений поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения27 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
+Миграции выполняются явно; текущая Go-схема имеет версию28 (UA28 и эксплуатационные интервалы27 поверх персональных сведений профиля26 поверх dev-only upstream schema25, persisted run admission24 и source tombstone23 поверх dev seed journal22 поверх schema21 места работы с НГДУ/ЦДНГ и schema20 работ поверх schema19 персональных уведомлений поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения27 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
 
 Проверьте доступность:
 
@@ -220,3 +220,43 @@ real-file enable запрещён startup validation. Synthetic proof не яв�
 без изменения публичного cohort API: [reference-names](docs/dev-reference-names.md).
 
 Ручные эксплуатационные интервалы, отчёты current/period и сверяемый XLSX требуют явной schema27 и отдельных grants: [Эксплуатация](docs/operating-reports.md). Автоматического определения по телеметрии и backfill из работ нет.
+
+## Лимиты приёма UA
+
+Collection остаётся выключенным до отдельного включения gates и утверждения policy.
+`POST /api/v1/ua/intents` принимает только закрытый `ua-catalog-v1`, до 20 событий
+и 16 KiB на запрос. Collection token связан с личной сессией и действует 15 минут.
+Необязательные `X-Pulse-UA-Intent`, `X-Pulse-UA-Token`, `X-Pulse-UA-Action`
+учитываются только явными адаптерами маршрутов; ошибка атрибуции не блокирует
+основное действие.
+
+Лимиты окружения можно только уменьшать: `UA_ACCOUNT_EVENTS_PER_DAY` (2000),
+`UA_APP_EVENTS_PER_DAY` (100000), `UA_ACCOUNT_POSTS_PER_MINUTE` (60),
+`UA_APP_POSTS_PER_MINUTE` (1000). Ноль, отрицательные значения и превышение
+максимума останавливают запуск. Дни и минуты квот считаются по UTC.
+Повтор принятого события не расходует дневную квоту, но проходит лимит POST.
+На один принятый intent сохраняются максимум две delivery identities.
+Отклонённые UUID не резервируются; клиент удаляет отказанный элемент очереди
+и не отправляет его автоматически с новым token. Token до полуночи сохраняет
+отказ по дневной квоте в течение своего TTL; новый token может впервые принять
+ранее отклонённый UUID в новом окне. Время и день принятия всегда серверные.
+
+Ключ collection token/cursor/open token сейчас создаётся на запуск процесса;
+после перезапуска клиент получает новые capabilities. Durable task/result IDs
+сохраняются. Runtime acceptance и эксплуатационная проверка TTL/erase/restore
+выполняются отдельно до включения collection.
+
+Durable UA outcomes, historical eligibility, coverage и source call inventory:
+[UA collection](docs/ua-collection.md). Summary API считает полные UTC days;
+read/export capture failure не превращается в подтверждённый outcome.
+
+Продуктовая UA аналитика: [пороговые daily7/28/90 и явный feedback](docs/ua-product.md).
+Внутренние contributor IDs не выходят в wire; сравнения публикаций разных дней
+не имеют математической privacy гарантии. Product/feedback gates остаются opt-in.
+
+UA retention/erasure/restore и отдельные trusted operator-команды описаны в
+[UA operations](docs/ua-operations.md). Normal production profile/SQL grants,
+readonly ledger mount, Linux `acl` packaging и backup≤35d требуют отдельных
+операторских свидетельств до включения; синтетическая проверка их не подменяет.
+
+UA: [готовность и проверки](docs/ua-runbook.md), [operator protocol](docs/ua-operations.md).

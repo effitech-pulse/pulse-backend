@@ -73,6 +73,7 @@ func (s *Server) registerWorkRecordRoutes(api *gin.RouterGroup) {
 	api.GET("/wells/:well_id/work-records", s.workWrap(s.workTable))
 	api.GET("/work-records/capabilities", s.workWrap(s.workCapabilities))
 	api.GET("/work-records/:work_id", s.workWrap(s.workRead))
+	api.GET("/work-records/:work_id/events/:event_id", s.workWrap(s.workEvent))
 	api.GET("/work-records/:work_id/history", s.workWrap(s.workHistory))
 	api.POST("/work-records/previews", s.workWrap(s.workPrepare))
 	api.GET("/work-records/previews/:preview_id", s.workWrap(s.workPreview))
@@ -240,4 +241,20 @@ func (s *Server) workWorkbook(c *gin.Context, template bool) error {
 	c.Header("Content-Disposition", `attachment; filename="work-history.xlsx"`)
 	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", out.Bytes())
 	return nil
+}
+
+func (s *Server) workEvent(c *gin.Context) error {
+	id, e := passportPathID(c, "work_id")
+	if e != nil {
+		return e
+	}
+	event, e := passportPathID(c, "event_id")
+	if e != nil {
+		return e
+	}
+	if c.Request.URL.RawQuery != "" {
+		return domain.WorkError(domain.Invalid, "invalid_table_query")
+	}
+	v, e := s.WorkRecords.Event(c.Request.Context(), id, event)
+	return respond(c, 200, v, e)
 }

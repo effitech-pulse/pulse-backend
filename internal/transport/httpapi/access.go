@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -199,6 +201,11 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 	}
 
 	relativeAuth := strings.TrimPrefix(path, s.Config.Prefix)
+	// UA never accepts the compatibility authority, regardless of its legacy role.
+	if strings.HasPrefix(relativeAuth, "/ua/") {
+		deny(domain.UAErrorf(domain.Unauthorized, "session_expired"))
+		return
+	}
 	if relativeAuth == "/people" || relativeAuth == "/people/:account_id" || relativeAuth == "/people/organization/tree" || relativeAuth == "/table-exports/:report_key" {
 		c.Next()
 		return
@@ -245,7 +252,7 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 	allowed := false
 	if c.Request.Method == "GET" {
 		switch relative {
-		case "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
+		case "/wells/:well_id/file-check-jobs/:job_id/review/events/:revision", "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
 			allowed = p.Role == "technologist"
 		case "/ml/runs", "/ml/runs/:run_id/snapshot":
 			allowed = s.ML != nil && s.ML.IsCohort()
@@ -322,6 +329,8 @@ func (s *Server) personalAuthorization(c *gin.Context) {
 	}
 	p := s.Access.ViewPrincipal(view)
 	ctx := domain.WithRBACMode(domain.WithPrincipal(c.Request.Context(), p), domain.RBACEnforce)
+	hash := sha256.Sum256([]byte(token))
+	ctx = domain.WithUASessionDigest(ctx, hex.EncodeToString(hash[:]))
 	c.Request = c.Request.WithContext(ctx)
 	c.Set("account_access_view", view)
 	if !known {

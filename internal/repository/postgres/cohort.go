@@ -55,6 +55,7 @@ func (r *Repository) CaptureCohort(ctx context.Context, version string) (domain.
 	}
 	digest := sha256.Sum256(raw)
 	out.ManifestSHA256 = hex.EncodeToString(digest[:])
+	r.uaEligibilityHookTx(ctx, tx)
 	if _, err = execute(ctx, tx, sqlBuilder.Insert("app_cohort").Columns("version", "manifest_sha256").Values(version, out.ManifestSHA256)); err != nil {
 		return out, translate(err)
 	}
@@ -63,6 +64,7 @@ func (r *Repository) CaptureCohort(ctx context.Context, version string) (domain.
 			return out, err
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
 func (r *Repository) CohortMembers(ctx context.Context, version string) (domain.Cohort, []domain.Well, error) {

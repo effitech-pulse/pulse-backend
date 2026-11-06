@@ -25,6 +25,10 @@ import (
 var openAPI = api.Specification
 
 type Server struct {
+	UAUsage      *service.UAUsage
+	UAResults    *service.UAResults
+	UATasks      *service.UATasks
+	UAAccess     *service.UAAccess
 	DailyFlow    *service.DailyFlow
 	TableExports *service.TableExports
 
@@ -64,6 +68,9 @@ func writeJSON(c *gin.Context, status int, value any) error {
 	if err != nil {
 		return fmt.Errorf("encode response: %w", err)
 	}
+	if status >= 200 && status < 300 {
+		uaRecordPrepared(c)
+	}
 	c.Data(status, "application/json", append(raw, '\n'))
 	return nil
 }
@@ -78,6 +85,10 @@ func respond[T any](c *gin.Context, status int, value T, err error) error {
 func writeError(c *gin.Context, err error) {
 	if c.Request != nil && c.Request.URL != nil && operatingPath(c.Request.URL.Path) {
 		writeOperatingError(c, err)
+		return
+	}
+	if private, _ := c.Get("ua_private"); private == true {
+		uaWriteError(c, err)
 		return
 	}
 	if private, _ := c.Get("notification_private"); private == true {

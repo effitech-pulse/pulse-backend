@@ -266,6 +266,12 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 	if e = workHydratePassportReceipt(ctx, tx, &receipt); e != nil {
 		return zero, e
 	}
+	kind := domain.UACommitted
+	if receipt.ChangedCount == 0 {
+		kind = domain.UANoOp
+	}
+	actorKind, sourceActor, _ := uaSourceAttribution(ctx)
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "passport_receipt", SourceKey: fmt.Sprint(receipt.ID), Action: "equipment_passport.commit", Kind: kind, RecordedAt: receipt.RecordedAt, ActorKind: actorKind, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, "equipment_passport.commit")})
 	return receipt, tx.Commit(ctx)
 }
 
@@ -331,7 +337,7 @@ func passportPersistPrepared(ctx context.Context, tx pgx.Tx, a domain.Authorizat
 	for _, well := range wells {
 		targetIDs = append(targetIDs, well.ID)
 	}
-	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_receipt").Columns("id", "owner_id", "request_id", "target_well_ids", "preview_id", "digest", "app_scope", "cohort_version", "source", "recorded_at", "payload").Values(int64(receipt.ID), a.AccountID, key, targetIDs, int64(previewID), digest, policy.AppScope, policy.CohortVersion, string(receipt.Source), receipt.RecordedAt, raw)); e != nil {
+	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_receipt").Columns("id", "owner_id", "request_id", "target_well_ids", "preview_id", "digest", "app_scope", "cohort_version", "source", "recorded_at", "payload", "ua_origin").Values(int64(receipt.ID), a.AccountID, key, targetIDs, int64(previewID), digest, policy.AppScope, policy.CohortVersion, string(receipt.Source), receipt.RecordedAt, raw, uaOriginBytes(ctx, "equipment_passport.commit"))); e != nil {
 		return zero, e
 	}
 	for _, diff := range prepared.Diff {

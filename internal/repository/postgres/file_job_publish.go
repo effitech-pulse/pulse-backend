@@ -81,7 +81,7 @@ func (r *Repository) quarantinePublish(ctx context.Context, row outboxRecord) er
 	}
 	if j.Generation == row.Generation && (j.State == domain.FileJobPendingDispatch || j.State == domain.FileJobQueued) {
 		if state, code := deniedState(j, allowed, now); state != "" {
-			e = terminalJob(ctx, tx, j, state, code, now)
+			e = r.terminalJob(ctx, tx, j, state, code, now)
 		} else {
 			e = quarantineJob(ctx, tx, j, "publish_exhausted", now)
 		}

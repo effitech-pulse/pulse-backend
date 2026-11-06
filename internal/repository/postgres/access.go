@@ -122,6 +122,7 @@ func (r *Repository) CreateAccountAccessView(ctx context.Context, a domain.Accou
 			return domain.AccountAccessView{}, e
 		}
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	out, err := mutate[domain.Account](ctx, tx, sqlBuilder.Insert("auth_user").Columns("login", "name", "password_hash", "role", "scope", "active", "organization_scope").Values(a.Login, a.Name, hash, a.Role, scope, a.Active, rawOrg).Suffix("RETURNING "+accountColumns))
 	if err != nil {
 		return domain.AccountAccessView{}, err
@@ -150,6 +151,7 @@ func (r *Repository) CreateAccountAccessView(ctx context.Context, a domain.Accou
 	if err != nil {
 		return domain.AccountAccessView{}, err
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if err = tx.Commit(ctx); err != nil {
 		return domain.AccountAccessView{}, err
 	}
@@ -248,6 +250,7 @@ func (r *Repository) UpdateAccountAccessView(ctx context.Context, a domain.Accou
 	if e != nil {
 		return domain.AccountAccessView{}, e
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	changes := sq.Eq{"login": a.Login, "name": a.Name, "role": a.Role, "scope": scope, "active": a.Active, "organization_scope": rawOrg}
 	if hash != nil {
 		changes["password_hash"] = *hash
@@ -275,6 +278,7 @@ func (r *Repository) UpdateAccountAccessView(ctx context.Context, a domain.Accou
 	if e != nil {
 		return domain.AccountAccessView{}, e
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if e = tx.Commit(ctx); e != nil {
 		return domain.AccountAccessView{}, e
 	}

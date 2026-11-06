@@ -232,3 +232,29 @@ Startup reconciliation запускается даже при ML autorun OFF: т
 ## Эксплуатация · schema27
 
 OperatingReports использует один чистый domain расчёт для HTTP и отдельного XLSX adapter. PostgreSQL читает полный разрешённый срез в REPEATABLE READ до агрегации; команды READ COMMITTED блокируют well/timeline и атомарно сохраняют intervals/audit/receipt. Повторная проверка current authority/session/source выполняется в новой транзакции после расчёта и encoding, до выдачи. Журнал работ и телеметрия не классифицируют состояние. [Контракт и эксплуатация](operating-reports.md).
+
+## UA collection и eligibility
+
+Optional durable source projection, producer heartbeat и исторические UTC summaries
+описаны в [UA collection](ua-collection.md), включая точный source/hook inventory.
+Source actor metadata атомарна source transaction, optional UA outbox — savepoint;
+read/export gaps остаются явными. Collection default-off до отдельной runtime приёмки.
+
+Продуктовый UA отчёт: [daily family, privacy и explicit feedback](ua-product.md).
+Все7/28/90 считаются одной read-only RR транзакцией; snapshot authority сохраняет
+проверки personal session/epoch/tombstone, но не берёт row locks. Пишущие UA
+операции сохраняют lock-bearing authority. Internal bitsets ограничены всем
+retained90-day+current набором≤100, не текущими активными enrollment.
+Математическая защита сравнений публикаций разных дней не обещается.
+
+UA maintenance: [TTL, erasure, независимый ledger и restore](ua-operations.md).
+Operator — отдельный command-only protected DB/profile path; положительный
+context marker не заменяет проверку SQL authority и актуального audit account.
+Source histories сохраняются; на них стирается только UA origin, включая
+malformed/expired/erased evidence. Для immutable passport receipt разрешено
+только обнуление ua_origin при неизменных остальных колонках, private SQL ACL
+и maintenance context; общий WO27/history guard не ослабляется.
+Runtime UA authority/capture сверяют независимый exact sequence/digest через
+nonblocking TryCurrent: никакого ожидания flock при уже взятых DB locks.
+Restore-open держит исходный ledger flock через финальный bounded DB commit;
+явное открытие выставляет только restore_ready, feature gates остаются выключены.

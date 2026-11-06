@@ -21,12 +21,13 @@ import (
 )
 
 type Application struct {
-	HTTP            *httpapi.Server
-	ML              *service.ML
-	pool            *pgxpool.Pool
-	client          *grpcml.GRPCClient
-	closePassportGC func()
-	closeWorkGC     func()
+	HTTP               *httpapi.Server
+	ML                 *service.ML
+	pool               *pgxpool.Pool
+	client             *grpcml.GRPCClient
+	closePassportGC    func()
+	closeWorkGC        func()
+	closeUAMaintenance func()
 }
 
 func New(ctx context.Context, c config.Config) (*Application, error) {
@@ -124,6 +125,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 	server.Checks = service.NewChecks(store, server.Integrations).WithScope(scope)
 	server.Reviews = service.NewReviews(store).WithCatalog(store).WithScope(scope)
 	server.Presentation = service.NewPresentation(store).WithSource(archive).WithScope(scope)
+	uaStore := store
 	if c.FileCheckMode == "synthetic" {
 		var trusted *postgres.Repository
 		server.FileJobs, _, trusted, err = buildFileJobs(ctx, c, store, scope, client)
@@ -132,7 +134,14 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			pool.Close()
 			return nil, err
 		}
+		uaStore = trusted
 		server.Reviews = service.NewReviews(trusted).WithCatalog(trusted).WithScope(scope)
+	}
+	server.UAAccess, server.UATasks, server.UAResults, server.UAUsage, err = buildUAAccess(ctx, c, uaStore, scope)
+	if err != nil {
+		_ = client.Close()
+		pool.Close()
+		return nil, err
 	}
 	if c.CohortJobMode == "synthetic" {
 		server.CohortJobs, _, err = buildCohortJobs(ctx, c, store)
@@ -175,10 +184,14 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		return nil, err
 	}
 	server.TableExports = service.NewTableExports(service.TableExportDependencies{Catalog: server.Catalog, Access: server.Access, ML: server.ML, Integrations: server.Integrations, Checks: server.Checks, FileJobs: server.FileJobs, Events: server.Events, EquipmentPassports: server.EquipmentPassports, WorkRecords: server.WorkRecords, Parameters: server.Parameters}, spreadsheet.TableExportEncoder{})
-	return &Application{HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
+	closeUA := buildUAMaintenance(ctx, uaStore, server.UAAccess)
+	return &Application{closeUAMaintenance: closeUA, HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
 }
 
 func (a *Application) Close() {
+	if a.closeUAMaintenance != nil {
+		a.closeUAMaintenance()
+	}
 	if a.closeWorkGC != nil {
 		a.closeWorkGC()
 	}

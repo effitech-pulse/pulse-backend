@@ -85,6 +85,18 @@ func TestDevSeedRealDomainAndReadyNoOp(t *testing.T) {
 		t.Fatal(e)
 	}
 
+	for _, change := range []string{"generation=2", "policy_approved=true,policy_version='p1'", "restore_ready=true", "ledger_watermark=1,ledger_digest=repeat('a',64)"} {
+		if _, e = p.Exec(ctx, "UPDATE ua_activation SET "+change); e != nil {
+			t.Fatal(e)
+		}
+		if _, e = r.ApplyDevScaffold(ctx, plan, creds, target); e == nil {
+			t.Fatal("changed UA singleton accepted", change)
+		}
+		if _, e = p.Exec(ctx, `UPDATE ua_activation SET generation=1,policy_approved=false,policy_version='',restore_ready=false,ledger_watermark=0,ledger_digest=''`); e != nil {
+			t.Fatal(e)
+		}
+	}
+
 	cancelled, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 	_, cancelErr := r.ApplyDevScaffold(cancelled, plan, creds, target)
 	cancel()

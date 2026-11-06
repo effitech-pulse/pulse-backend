@@ -52,6 +52,7 @@ func (r *Repository) WithFileJobPolicy(p domain.FileJobPolicy) (*Repository, err
 	}
 	out := *r
 	out.fileJobPolicy = &copy
+	out.uaCapture.filePolicy = &copy
 	return &out, nil
 }
 

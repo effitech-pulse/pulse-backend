@@ -132,6 +132,14 @@ func (s *Server) tableExport(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
+	switch in.ReportKey {
+	case "wells":
+		s.uaRequestOrigin(c, "wells.export")
+	case "alerts":
+		s.uaRequestOrigin(c, "risks.export")
+	case "equipmenthistory":
+		s.uaRequestOrigin(c, "equipment_passport.export")
+	}
 	ctx := c.Request.Context()
 	if s.Access.Enabled() {
 		token, _ := c.Cookie(sessionCookie)
@@ -147,6 +155,7 @@ func (s *Server) tableExport(c *gin.Context) error {
 	}
 	filename := strings.NewReplacer("\r", "", "\n", "", "/", "_", "\\", "_", "\"", "").Replace(file.Filename)
 	c.Header("Content-Disposition", `attachment; filename="table-export.`+string(in.Format)+`"; filename*=UTF-8''`+url.PathEscape(filename))
+	uaRecordPrepared(c)
 	c.Data(http.StatusOK, file.MIME, file.Body)
 	return nil
 }
