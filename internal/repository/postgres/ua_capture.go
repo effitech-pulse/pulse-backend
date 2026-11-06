@@ -17,6 +17,8 @@ import (
 type uaOriginGapKey struct{ Day, Cohort, Policy, AppScope, CohortVersion string }
 type uaOriginGapFlags struct{ Read, Gate bool }
 type uaCaptureState struct {
+	ledgerRequired  bool
+	ledger          domain.UAReadLedgerGuard
 	originGaps      map[uaOriginGapKey]uaOriginGapFlags
 	appScope        string
 	cohortVersion   string
@@ -165,6 +167,9 @@ func (r *Repository) captureUAOutcomeTx(ctx context.Context, tx pgx.Tx, in domai
 		in.SourceIdentity = uaSourceIdentity(in.SourceKind, in.SourceKey, in.Revision, in.Kind)
 	}
 	ok := r.uaOptionalTx(ctx, tx, in.RecordedAt, in.SourceKind == "read", func() error {
+		if e := r.uaLedgerGuardTx(ctx, tx); e != nil {
+			return e
+		}
 		var erasedActor bool
 		if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM ua_subject_erasure WHERE subject_id=$1)`, in.ActorAccountID).Scan(&erasedActor); e != nil {
 			return e

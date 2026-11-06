@@ -30,6 +30,9 @@ func (r *Repository) uaAuthoritySnapshotTx(ctx context.Context, tx pgx.Tx, s dom
 }
 func (r *Repository) uaAuthorityValidatedTx(ctx context.Context, tx pgx.Tx, s domain.UAScope, lock bool) (domain.UAAccessState, error) {
 	var out domain.UAAccessState
+	if e := r.uaLedgerGuardTx(ctx, tx); e != nil {
+		return out, e
+	}
 	p := s.Principal
 	current, ok := domain.CurrentPrincipal(ctx)
 	if !ok || p.CompatibilityAuthority() || current.CompatibilityAuthority() || !domain.RBACEnforced(ctx) || !p.Authenticated || p.Mechanism != "session" || p.AccountID == nil || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID || current.AccountID == nil || *current.AccountID != *p.AccountID || current.Authorization == nil || current.Authorization.Epoch != p.Authorization.Epoch {
@@ -309,6 +312,16 @@ func (r *Repository) ValidateUAConfiguration(ctx context.Context, p domain.UAPol
 	if e := r.pool.QueryRow(ctx, `SELECT tasks OR self_history OR collection OR manager_usage OR product OR feedback,policy_approved,policy_version,catalog_version FROM ua_activation WHERE id`).Scan(&enabled, &approved, &version, &catalog); e != nil {
 		return e
 	}
+	if enabled && r.uaCapture.ledgerRequired {
+		tx, e := r.uaBegin(ctx)
+		if e != nil {
+			return e
+		}
+		defer tx.Rollback(ctx)
+		if e = r.uaLedgerGuardTx(ctx, tx); e != nil {
+			return e
+		}
+	}
 	if enabled && (!p.Approved || !approved || version != p.Version || catalog != domain.UACatalogVersion) {
 		return domain.UAErrorf(domain.Unavailable, "ua_unavailable")
 	}
@@ -331,6 +344,17 @@ func (r *Repository) uaGrantFrame(ctx context.Context, tx pgx.Tx, s domain.UASco
 	if e = lockAccessUsers(ctx, tx, []int64{actor, in.ViewerID, in.SubjectID}); e != nil {
 		return 0, domain.UAGrantPreview{}, e
 	}
+	if e = r.uaOperatorAuthorityTx(ctx, tx); e != nil {
+		return 0, domain.UAGrantPreview{}, e
+	}
+	var reserved bool
+	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM ua_operator_command WHERE request_id=$1::uuid)`, in.RequestID).Scan(&reserved); e != nil {
+		return 0, domain.UAGrantPreview{}, e
+	}
+	if reserved {
+		return 0, domain.UAGrantPreview{}, domain.UAErrorf(domain.Duplicate, "idempotency_conflict")
+	}
+
 	var active bool
 	if e = tx.QueryRow(ctx, `SELECT active FROM auth_user WHERE id=$1`, actor).Scan(&active); e != nil || !active {
 		return 0, domain.UAGrantPreview{}, domain.UAErrorf(domain.Forbidden, "permission_required")
@@ -447,7 +471,7 @@ func (r *Repository) UAApplyGrant(ctx context.Context, s domain.UAScope, in doma
 	if e = bumpAccessGraph(ctx, tx); e != nil {
 		return out, e
 	}
-	e = tx.QueryRow(ctx, `INSERT INTO ua_admin_event(request_id,action,fingerprint,viewer_id,subject_id,permission,revision) VALUES($1::uuid,$2,$3,$4,$5,$6,$7) RETURNING recorded_at`, in.RequestID, action, fingerprint[:], in.ViewerID, in.SubjectID, in.Permission, out.Revision).Scan(&at)
+	e = tx.QueryRow(ctx, `INSERT INTO ua_admin_event(request_id,action,fingerprint,viewer_id,subject_id,permission,revision,operator_id) VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8) RETURNING recorded_at`, in.RequestID, action, fingerprint[:], in.ViewerID, in.SubjectID, in.Permission, out.Revision, actor).Scan(&at)
 	if e != nil {
 		return out, e
 	}

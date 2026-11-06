@@ -218,3 +218,60 @@ CREATE TABLE ua_feedback_close (
  PRIMARY KEY(feedback_id),UNIQUE(actor_id,request_id)
 );
 CREATE INDEX ua_feedback_close_target ON ua_feedback_close(feedback_id,closed_at);
+
+-- UA-only retention metadata: malformed evidence is discarded, never interpreted as user content.
+CREATE FUNCTION ua_origin_forget(raw bytea,cutoff timestamptz,subject bigint) RETURNS boolean LANGUAGE plpgsql STABLE AS $$
+DECLARE origin jsonb; accepted timestamptz; author bigint;
+BEGIN
+ origin:=convert_from(raw,'UTF8')::jsonb;
+ accepted:=(origin->>'accepted_at')::timestamptz;
+ author:=(origin->>'subject_id')::bigint;
+ RETURN accepted IS NULL OR author IS NULL OR author<=0 OR accepted<cutoff OR(subject>0 AND author=subject)OR EXISTS(SELECT 1 FROM ua_subject_erasure WHERE subject_id=author);
+EXCEPTION WHEN others THEN RETURN true;
+END $$;
+
+ALTER TABLE ua_activation ADD COLUMN ledger_digest text NOT NULL DEFAULT '',
+ ADD CHECK((ledger_watermark=0 AND ledger_digest='')OR(ledger_watermark>0 AND ledger_digest ~ '^[0-9a-f]{64}$'));
+ALTER TABLE ua_admin_event ADD COLUMN operator_id bigint;
+CREATE TABLE ua_erasure_work(subject_id bigint PRIMARY KEY,request_id uuid NOT NULL UNIQUE,
+ requested_at timestamptz NOT NULL,fingerprint bytea,ledger_sequence bigint NOT NULL DEFAULT 0,ledger_digest text NOT NULL DEFAULT '',completed_at timestamptz,
+ CHECK((ledger_sequence=0 AND ledger_digest='')OR(ledger_sequence>0 AND ledger_digest ~ '^[0-9a-f]{64}$')));
+CREATE TABLE ua_operator_command(request_id uuid PRIMARY KEY,action text NOT NULL,fingerprint bytea NOT NULL CHECK(octet_length(fingerprint)=32),receipt jsonb,operator_id bigint NOT NULL,recorded_at timestamptz NOT NULL);
+CREATE TABLE ua_restore_checkpoint(id boolean PRIMARY KEY CHECK(id),restore_id uuid NOT NULL,generation bigint NOT NULL,policy_version text NOT NULL,
+ ledger_sequence bigint NOT NULL DEFAULT 0,ledger_digest text NOT NULL DEFAULT '',proof_digest text,prepared_at timestamptz NOT NULL,
+ CHECK((ledger_sequence=0 AND ledger_digest='')OR(ledger_sequence>0 AND ledger_digest ~ '^[0-9a-f]{64}$')));
+
+-- Actual SQL authority, never a caller-set GUC. Deployment grants EXECUTE explicitly to its maintenance role.
+CREATE FUNCTION ua_maintenance_authority() RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
+REVOKE ALL ON FUNCTION ua_maintenance_authority() FROM PUBLIC;
+CREATE FUNCTION ua_receipt_origin_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP='UPDATE' AND TG_TABLE_NAME='equipment_passport_receipt' AND NEW.ua_origin IS NULL
+ AND (to_jsonb(NEW)-'ua_origin')=(to_jsonb(OLD)-'ua_origin')
+ AND has_function_privilege(session_user,'ua_maintenance_authority()','EXECUTE')
+ AND current_setting('pulse.ua_maintenance',true)='on' THEN RETURN NEW;END IF;
+ RAISE EXCEPTION 'equipment passport history is immutable';
+END $$;
+DROP TRIGGER equipment_passport_receipt_immutable ON equipment_passport_receipt;
+CREATE TRIGGER equipment_passport_receipt_immutable BEFORE UPDATE OR DELETE ON equipment_passport_receipt FOR EACH ROW EXECUTE FUNCTION ua_receipt_origin_guard();
+
+-- Tombstones are not deleted by TTL. Restored or explicitly reused numeric account IDs stay fenced.
+CREATE FUNCTION ua_reject_subject_reuse() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN IF EXISTS(SELECT 1 FROM ua_subject_erasure WHERE subject_id=NEW.id)THEN RAISE EXCEPTION 'erased account identity cannot be reused';END IF;RETURN NEW;END $$;
+CREATE TRIGGER ua_reject_subject_reuse BEFORE INSERT ON auth_user FOR EACH ROW EXECUTE FUNCTION ua_reject_subject_reuse();
+CREATE TABLE ua_erasure_task(subject_id bigint NOT NULL,task_id bigint NOT NULL,PRIMARY KEY(subject_id,task_id));
+ALTER TABLE ua_restore_checkpoint ADD COLUMN reconcile_done jsonb;
+CREATE INDEX ua_intent_retention ON ua_intent(accepted_at);
+CREATE INDEX ua_outcome_retention ON ua_outcome(recorded_at);
+CREATE INDEX ua_eligibility_retention ON ua_eligibility_day(day);
+CREATE INDEX ua_capture_retention ON ua_capture_outbox(recorded_at);
+CREATE INDEX ua_capture_origin_retention ON ua_capture_outbox(origin_accepted_at)WHERE origin_accepted_at IS NOT NULL;
+CREATE INDEX ua_feedback_retention ON ua_feedback(recorded_at);
+CREATE INDEX ua_task_retention ON ua_task(terminal_at)WHERE terminal_at IS NOT NULL;
+CREATE FUNCTION ua_task_history_guard()RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_TABLE_NAME='ua_task_event' AND has_function_privilege(session_user,'ua_maintenance_authority()','EXECUTE')AND current_setting('pulse.ua_maintenance',true)='on' THEN
+ IF TG_OP='DELETE' THEN RETURN OLD;END IF;RETURN NEW;END IF;
+ RAISE EXCEPTION 'UA task history is immutable';
+END $$;
+CREATE TRIGGER ua_task_event_immutable BEFORE UPDATE OR DELETE ON ua_task_event FOR EACH ROW EXECUTE FUNCTION ua_task_history_guard();

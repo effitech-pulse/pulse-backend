@@ -104,7 +104,7 @@ func TestUAAccessGrantPreviewApplyAndRevoke(t *testing.T) {
 	if _, e := r.UAPreviewGrant(ctx, scope, in); e == nil {
 		t.Fatal("app actor granted operator capability")
 	}
-	ctx = domain.WithUAOperator(ctx, operator)
+	ctx = uaMaintenanceContext(t, p, r, ctx, operator)
 	preview, e := r.UAPreviewGrant(ctx, scope, in)
 	if e != nil {
 		t.Fatal(e)

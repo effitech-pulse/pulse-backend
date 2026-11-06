@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/effitech-pulse/pulse-backend/internal/adapter/ualedger"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
@@ -39,6 +40,7 @@ func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Reposit
 	if e := policy.Validate(); e != nil {
 		return nil, nil, nil, nil, e
 	}
+	configureUALedgerGuard(store, c.UALedgerPath)
 	if e := store.ValidateUAConfiguration(ctx, policy); e != nil {
 		return nil, nil, nil, nil, e
 	}
@@ -62,4 +64,13 @@ func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Reposit
 	}
 	usage, e := service.NewUAUsage(store, opts)
 	return access, tasks, results, usage, e
+}
+
+func configureUALedgerGuard(store *postgres.Repository, path string) {
+	ledger, e := ualedger.OpenReadOnly(path)
+	if e != nil {
+		store.WithUALedgerGuard(nil)
+		return
+	}
+	store.WithUALedgerGuard(ledger)
 }

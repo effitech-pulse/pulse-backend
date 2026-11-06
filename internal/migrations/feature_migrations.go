@@ -45,7 +45,7 @@ func applyFeatureMigrations(ctx context.Context, tx pgx.Tx, registry []featureMi
 	return nil
 }
 func validateUASchema(ctx context.Context, tx pgx.Tx) error {
-	for _, table := range []string{"ua_activation", "ua_policy_notice", "ua_enrollment", "ua_employee_grant", "ua_admin_event", "ua_task", "ua_task_event", "ua_task_command", "ua_task_result_link", "ua_source_fact", "ua_intent", "ua_intent_delivery", "ua_ingest_day", "ua_ingest_rate", "ua_outcome", "ua_eligibility_day", "ua_coverage_day", "ua_capture_outbox", "ua_feedback", "ua_feedback_close", "ua_subject_erasure", "ua_collector_state"} {
+	for _, table := range []string{"ua_activation", "ua_policy_notice", "ua_enrollment", "ua_employee_grant", "ua_admin_event", "ua_task", "ua_task_event", "ua_task_command", "ua_task_result_link", "ua_source_fact", "ua_intent", "ua_intent_delivery", "ua_ingest_day", "ua_ingest_rate", "ua_outcome", "ua_eligibility_day", "ua_coverage_day", "ua_capture_outbox", "ua_feedback", "ua_feedback_close", "ua_erasure_work", "ua_erasure_task", "ua_operator_command", "ua_restore_checkpoint", "ua_subject_erasure", "ua_collector_state"} {
 		var exists bool
 		if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=$1)`, table).Scan(&exists); e != nil {
 			return e
@@ -67,6 +67,12 @@ func validateUASchema(ctx context.Context, tx pgx.Tx) error {
 		"ua_collector_state":         {"producer_role", "app_scope", "cohort_version", "process_id", "heartbeat_at"},
 		"ua_intent":                  {"session_digest", "authz_epoch", "policy_version", "activation_generation", "app_scope", "cohort_version"},
 		"ua_feedback":                {"app_scope", "cohort_version"},
+		"ua_activation":              {"ledger_digest"},
+		"ua_erasure_work":            {"subject_id", "request_id", "requested_at", "fingerprint", "ledger_sequence", "ledger_digest", "completed_at"},
+		"ua_erasure_task":            {"subject_id", "task_id"},
+		"ua_operator_command":        {"request_id", "action", "fingerprint", "receipt", "operator_id", "recorded_at"},
+		"ua_restore_checkpoint":      {"restore_id", "generation", "policy_version", "ledger_sequence", "ledger_digest", "proof_digest", "prepared_at", "reconcile_done"},
+		"ua_admin_event":             {"operator_id"},
 		"ua_feedback_close":          {"actor_id", "request_id", "feedback_id", "closed_at"},
 		"ua_coverage_day":            {"quota_gap", "degraded", "read_gap", "eligibility_gap"},
 	} {
@@ -103,6 +109,14 @@ func validateUASchema(ctx context.Context, tx pgx.Tx) error {
 		if !valid {
 			return fmt.Errorf("missing UA first-close identity bound")
 		}
+	}
+
+	var maintenanceValid bool
+	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=current_schema() AND p.proname='ua_maintenance_authority' AND NOT EXISTS(SELECT 1 FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner)))a WHERE a.grantee=0 AND a.privilege_type='EXECUTE'))AND EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=current_schema()AND p.proname='ua_origin_forget')AND EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid='equipment_passport_receipt'::regclass AND t.tgname='equipment_passport_receipt_immutable'AND t.tgenabled='O'AND p.proname='ua_receipt_origin_guard')AND EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid='ua_task_event'::regclass AND t.tgname='ua_task_event_immutable'AND t.tgenabled='O'AND p.proname='ua_task_history_guard')AND EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid='auth_user'::regclass AND t.tgname='ua_reject_subject_reuse'AND t.tgenabled='O')`).Scan(&maintenanceValid); e != nil {
+		return e
+	}
+	if !maintenanceValid {
+		return fmt.Errorf("incomplete UA maintenance authority/origin lineage")
 	}
 	var valid bool
 	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='ua_activation' AND column_name='restore_ready') AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname=current_schema() AND indexname='ua_employee_grant_viewer') AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname=current_schema() AND indexname='ua_task_result_live') AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='ua_employee_grant'::regclass AND contype='c')`).Scan(&valid); e != nil {

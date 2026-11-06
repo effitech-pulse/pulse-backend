@@ -23,6 +23,7 @@ type db interface {
 }
 
 type Repository struct {
+	uaOperatorProfile     *domain.UAOperatorDBProfile
 	uaCapture             *uaCaptureState
 	pool                  *pgxpool.Pool
 	auditRetentionDays    int

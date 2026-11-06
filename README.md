@@ -250,3 +250,8 @@ read/export capture failure не превращается в подтвержд�
 Продуктовая UA аналитика: [пороговые daily7/28/90 и явный feedback](docs/ua-product.md).
 Внутренние contributor IDs не выходят в wire; сравнения публикаций разных дней
 не имеют математической privacy гарантии. Product/feedback gates остаются opt-in.
+
+UA retention/erasure/restore и отдельные trusted operator-команды описаны в
+[UA operations](docs/ua-operations.md). Normal production profile/SQL grants,
+readonly ledger mount, Linux `acl` packaging и backup≤35d требуют отдельных
+операторских свидетельств до включения; синтетическая проверка их не подменяет.

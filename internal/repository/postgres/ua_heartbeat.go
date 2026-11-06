@@ -47,6 +47,9 @@ func (r *Repository) uaCollectorTick(ctx context.Context, eligibility bool) (err
 		return e
 	}
 	defer tx.Rollback(ctx)
+	if e = r.uaLedgerGuardTx(ctx, tx); e != nil {
+		return e
+	}
 	if _, e = tx.Exec(ctx, `SET LOCAL jit=off`); e != nil {
 		return e
 	}

@@ -117,3 +117,21 @@ func TestUAFeedbackMigrationRejectsIncompleteReceiptLineage(t *testing.T) {
 		})
 	}
 }
+
+func TestUAMigrationRejectsMaintenanceAuthorityDrift(t *testing.T) {
+	for _, ddl := range []string{"GRANT EXECUTE ON FUNCTION ua_maintenance_authority()TO PUBLIC", "DROP TABLE ua_erasure_work", "ALTER TABLE ua_activation DROP COLUMN ledger_digest CASCADE", "ALTER TABLE equipment_passport_receipt DISABLE TRIGGER equipment_passport_receipt_immutable"} {
+		t.Run(ddl, func(t *testing.T) {
+			p := rbacMigrationDB(t)
+			ctx := context.Background()
+			if e := Apply(ctx, p); e != nil {
+				t.Fatal(e)
+			}
+			if _, e := p.Exec(ctx, ddl); e != nil {
+				t.Fatal(e)
+			}
+			if e := Apply(ctx, p); e == nil {
+				t.Fatal("unsafe maintenance lineage accepted")
+			}
+		})
+	}
+}

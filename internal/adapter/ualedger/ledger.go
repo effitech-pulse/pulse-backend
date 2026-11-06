@@ -25,6 +25,7 @@ import (
 // Ledger открывает отдельный файловый дескриптор для каждой операции. Файл и его
 // родительский каталог управляются оператором и не должны заменяться извне.
 type Ledger struct {
+	readOnly  bool
 	path      string
 	identity  os.FileInfo
 	mu        sync.Mutex
@@ -46,6 +47,25 @@ func Open(path string) (*Ledger, error) {
 		return nil, err
 	}
 	l := &Ledger{path: path, identity: info, syncFile: (*os.File).Sync, writeFile: (*os.File).Write}
+	_, err = l.Current(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// OpenReadOnly reads the same independent ledger through a readonly deployment mount.
+func OpenReadOnly(path string) (*Ledger, error) {
+	f, err := openLedgerFile(path, false, true)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	l := &Ledger{path: path, readOnly: true, identity: info, syncFile: (*os.File).Sync, writeFile: (*os.File).Write}
 	_, err = l.Current(context.Background())
 	if err != nil {
 		return nil, err
@@ -79,8 +99,12 @@ func Create(path string) (*Ledger, error) {
 	return Open(path)
 }
 
-func openFile(path string, create bool) (*os.File, error) {
+func openFile(path string, create bool) (*os.File, error) { return openLedgerFile(path, create, false) }
+func openLedgerFile(path string, create, readOnly bool) (*os.File, error) {
 	flags := syscall.O_RDWR | syscall.O_NOFOLLOW | syscall.O_NONBLOCK | syscall.O_CLOEXEC
+	if readOnly {
+		flags = syscall.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_NONBLOCK | syscall.O_CLOEXEC
+	}
 	if create {
 		flags |= syscall.O_CREAT | syscall.O_EXCL
 	}
@@ -252,7 +276,7 @@ func scan(ctx context.Context, f *os.File) ([]record, error) {
 // remains valid after reopen, where fsync is required before any success. Partial
 // writes remain invalid; durable poison cannot be guaranteed on failing storage.
 func (l *Ledger) withFile(ctx context.Context, fn func(*os.File, []record) error) error {
-	f, err := openFile(l.path, false)
+	f, err := openLedgerFile(l.path, false, l.readOnly)
 	if err != nil {
 		return err
 	}
@@ -263,6 +287,10 @@ func (l *Ledger) withFile(ctx context.Context, fn func(*os.File, []record) error
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.withLockedFile(ctx, f, fn)
+}
+
+func (l *Ledger) withLockedFile(ctx context.Context, f *os.File, fn func(*os.File, []record) error) error {
 	if l.failed {
 		return errors.New("deletion ledger disabled after storage failure")
 	}
@@ -328,6 +356,9 @@ func (l *Ledger) ReadSince(ctx context.Context, w domain.UALedgerWatermark) ([]d
 
 func (l *Ledger) Append(ctx context.Context, e domain.UADeletionEntry) (domain.UALedgerWatermark, error) {
 	var result domain.UALedgerWatermark
+	if l.readOnly {
+		return result, errors.New("readonly deletion ledger")
+	}
 	entry, err := canonicalEntry(e)
 	if err != nil {
 		return result, err
@@ -382,4 +413,44 @@ func (l *Ledger) Append(ctx context.Context, e domain.UADeletionEntry) (domain.U
 		return nil
 	})
 	return result, err
+}
+
+// WithCurrent validates the exact durable tip and holds its existing flock through commit.
+// The callback must not re-enter the ledger or wait for a lock acquired before this call.
+func (l *Ledger) WithCurrent(ctx context.Context, expected domain.UALedgerWatermark, commit func(context.Context) error) error {
+	if commit == nil {
+		return errors.New("missing ledger commit callback")
+	}
+	return l.withFile(ctx, func(_ *os.File, records []record) error {
+		if tip(records) != expected {
+			return errors.New("deletion ledger tip changed")
+		}
+		if e := ctx.Err(); e != nil {
+			return e
+		}
+		return commit(ctx)
+	})
+}
+
+// TryCurrent never waits for the process mutex or OS flock, so callers may hold DB locks.
+func (l *Ledger) TryCurrent(ctx context.Context) (domain.UALedgerWatermark, error) {
+	var out domain.UALedgerWatermark
+	if !l.mu.TryLock() {
+		return out, errors.New("deletion ledger busy")
+	}
+	defer l.mu.Unlock()
+	if e := ctx.Err(); e != nil {
+		return out, e
+	}
+	f, e := openLedgerFile(l.path, false, l.readOnly)
+	if e != nil {
+		return out, e
+	}
+	defer f.Close()
+	if e = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+		return out, errors.New("deletion ledger busy")
+	}
+	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	e = l.withLockedFile(ctx, f, func(_ *os.File, records []record) error { out = tip(records); return nil })
+	return out, e
 }

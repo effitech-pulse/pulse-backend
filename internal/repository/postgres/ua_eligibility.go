@@ -24,6 +24,9 @@ type uaEnrollment struct {
 
 func (r *Repository) uaClock() time.Time { return r.uaCapture.clock().UTC() }
 func (r *Repository) uaEligibilitySnapshotTx(ctx context.Context, tx pgx.Tx, at time.Time) (err error) {
+	if e := r.uaLedgerGuardTx(ctx, tx); e != nil {
+		return e
+	}
 	frame, e := r.uaEligibilityFrameTx(ctx, tx)
 	if e != nil {
 		return e

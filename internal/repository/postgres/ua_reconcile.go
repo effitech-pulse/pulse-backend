@@ -37,6 +37,9 @@ func (r *Repository) ReconcileUASources(ctx context.Context, limit int) (out dom
 	if _, e = tx.Exec(ctx, `SET LOCAL jit=off`); e != nil {
 		return out, e
 	}
+	if e = r.uaLedgerGuardTx(ctx, tx); e != nil {
+		return out, e
+	}
 	now := r.uaClock()
 	cutoff := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -90)
 	var enabled bool

@@ -90,6 +90,7 @@ func RunFileJobWorker(ctx context.Context, c config.Config) error {
 		}()
 	}
 	// This producer owns a separate process degraded flag; it never owns the API eligibility leader.
+	configureUALedgerGuard(trusted, c.UALedgerPath)
 	trusted.WithUAProducer(c.AppScope, c.CohortVersion, "file_worker").WithUASources(c.AuthMode == "local" && mode == domain.RBACEnforce, domain.UASourceCapabilities{Wells: true, Telemetry: true, Risks: true, PeriodChecks: true, FileChecks: true, EquipmentPassport: true, Tasks: true})
 	if c.AuthMode == "local" && mode == domain.RBACEnforce {
 		heartbeat, stop := context.WithTimeout(run, 5*time.Second)

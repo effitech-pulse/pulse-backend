@@ -574,3 +574,87 @@ func TestCorruptTailCannotBeSkipped(t *testing.T) {
 		t.Fatal("corrupt tail skipped by latest prefix")
 	}
 }
+
+func TestUALedgerWithCurrentPinsTipThroughCommit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger")
+	l, e := Create(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	other, e := Open(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := context.Background()
+	entry := domain.UADeletionEntry{SubjectID: 1, RequestID: "00000000-0000-4000-8000-000000000001", RequestedAt: time.Now()}
+	w, e := l.Append(ctx, entry)
+	if e != nil {
+		t.Fatal(e)
+	}
+	inside := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- l.WithCurrent(ctx, w, func(context.Context) error { close(inside); <-release; return nil })
+	}()
+	<-inside
+	appendCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	entry.RequestID = "00000000-0000-4000-8000-000000000002"
+	if _, e = other.Append(appendCtx, entry); !errors.Is(e, context.DeadlineExceeded) {
+		t.Fatal("append escaped pinned ledger", e)
+	}
+	close(release)
+	if e = <-done; e != nil {
+		t.Fatal(e)
+	}
+	if _, e = other.Append(ctx, entry); e != nil {
+		t.Fatal(e)
+	}
+	called := false
+	if e = l.WithCurrent(ctx, w, func(context.Context) error { called = true; return nil }); e == nil || called {
+		t.Fatal("stale tip committed")
+	}
+}
+
+func TestUALedgerTryCurrentNeverWaitsAndReadonly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger")
+	l, e := Create(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	read, e := OpenReadOnly(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- l.WithCurrent(context.Background(), domain.UALedgerWatermark{}, func(context.Context) error { close(entered); <-release; return nil })
+	}()
+	<-entered
+	for _, candidate := range []*Ledger{l, read} {
+		// No deadline can cause this result; the mutex/flock attempt itself must reject.
+		complete := make(chan error, 1)
+		go func(c *Ledger) { _, e := c.TryCurrent(context.Background()); complete <- e }(candidate)
+		select {
+		case e := <-complete:
+			if e == nil {
+				t.Fatal("busy ledger accepted")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("TryCurrent waited")
+		}
+	}
+	close(release)
+	if e = <-done; e != nil {
+		t.Fatal(e)
+	}
+	if _, e = read.TryCurrent(context.Background()); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = read.Append(context.Background(), domain.UADeletionEntry{SubjectID: 1, RequestID: "00000000-0000-4000-8000-000000000001", RequestedAt: time.Now()}); e == nil {
+		t.Fatal("readonly writer")
+	}
+}

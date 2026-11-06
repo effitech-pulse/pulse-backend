@@ -210,3 +210,27 @@ recipe/golden и rollback](daily-flow.md). Миграции/seed и новые g
 выдачу; capture читает однократную persisted activation независимо от UI.
 Требуются local sessions и готовая schema19 даже при UI-off; startup только
 проверяет готовность. [Контракт и ограничения](notifications.md).
+
+## UA: независимый ledger и operator profile
+
+`UA_POLICY_PATH` — файл утверждённой организацией policy; `UA_LEDGER_PATH` —
+независимый deletion ledger, доступный API/file worker через readonly mount вне
+application backups. Пустой/недоступный/повреждённый/устаревший ledger оставляет
+UA недоступным503. При всех выключенных gates основной API может стартовать;
+включённые UA gates требуют валидной policy и свежего ledger уже при startup.
+Основные business writes сохраняют fail-soft UA capture и явные gaps.
+
+`UA_OPERATOR_PROFILE_PATH` используется только `ua-admin`/`ua-maintenance`,
+default `/etc/pulse/ua-operator.json`. Это отдельный root-owned0600 protected
+профиль, без fallback к `DATABASE_URL` и без caller-selected audit account.
+CLI проверяет фактическую maintenance SQL-role/DB/schema, отдельную от app-role,
+право private `ua_maintenance_authority()` и действующие `access.manage_global`
+права активного mapped audit account. Production UID/configuration/test-clock
+bypass flags отсутствуют. [Operator protocol](ua-operations.md).
+
+ACL inspector — фиксированный `/bin/ls` на macOS или `/usr/bin/getfacl` на Linux;
+отсутствие inspector запрещает operator-команду. Linux runtime image должен
+содержать пакет `acl` с этим путём; его наличие и positive normal CLI proof
+проверяются отдельно при упаковке/развёртывании. Синтетические тесты с injected
+fixture trust этого deployment prerequisite не подтверждают. Дневной sweep
+вызывается внешним scheduler с защищённым профилем; API не получает operator secret.

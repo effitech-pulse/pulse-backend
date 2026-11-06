@@ -2,6 +2,8 @@ GO ?= go
 INTEGRATION_TIMEOUT ?= 40m
 .PHONY: build run migrate test integration vet fmt check test-db-up test-db-down
 build:
+	$(GO) build -trimpath -o bin/ua-admin ./cmd/ua-admin
+	$(GO) build -trimpath -o bin/ua-maintenance ./cmd/ua-maintenance
 	$(GO) build -trimpath -o bin/devseed ./cmd/devseed
 	$(GO) build -trimpath -o bin/work-records-activate ./cmd/work-records-activate
 	$(GO) build -trimpath -o bin/notifications-activate ./cmd/notifications-activate

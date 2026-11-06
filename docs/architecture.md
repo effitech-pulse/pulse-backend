@@ -242,3 +242,15 @@ read/export gaps остаются явными. Collection default-off до от
 операции сохраняют lock-bearing authority. Internal bitsets ограничены всем
 retained90-day+current набором≤100, не текущими активными enrollment.
 Математическая защита сравнений публикаций разных дней не обещается.
+
+UA maintenance: [TTL, erasure, независимый ledger и restore](ua-operations.md).
+Operator — отдельный command-only protected DB/profile path; положительный
+context marker не заменяет проверку SQL authority и актуального audit account.
+Source histories сохраняются; на них стирается только UA origin, включая
+malformed/expired/erased evidence. Для immutable passport receipt разрешено
+только обнуление ua_origin при неизменных остальных колонках, private SQL ACL
+и maintenance context; общий WO27/history guard не ослабляется.
+Runtime UA authority/capture сверяют независимый exact sequence/digest через
+nonblocking TryCurrent: никакого ожидания flock при уже взятых DB locks.
+Restore-open держит исходный ledger flock через финальный bounded DB commit;
+явное открытие выставляет только restore_ready, feature gates остаются выключены.
