@@ -120,3 +120,23 @@ func TestGinKeepsValidationStatusAndPublicOpenAPI(t *testing.T) {
 		t.Fatalf("unsupported method: %d", response.Code)
 	}
 }
+
+func TestGenericAuditExcludesPrivateUANamespace(t *testing.T) {
+	store := &recordingStore{}
+	server := &Server{Config: config.Config{Prefix: "/custom/v2"}, Catalog: service.NewCatalog(store)}
+	router := gin.New()
+	router.Use(server.auditMiddleware())
+	router.POST("/custom/v2/*path", func(c *gin.Context) { c.Status(http.StatusConflict) })
+	for _, path := range []string{"/custom/v2/ua/tasks/9007199254740997/commands", "/custom/v2/ua/intents", "/custom/v2/ua/feedback", "/custom/v2/ua"} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, nil))
+		if response.Code != http.StatusConflict || len(store.entries) != 0 {
+			t.Fatal("private UA mutation/probe leaked generic audit", path, store.entries)
+		}
+	}
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/custom/v2/ua-neighbor", nil))
+	if len(store.entries) != 1 || store.entries[0].path != "/custom/v2/ua-neighbor" {
+		t.Fatal("ordinary audit disabled", store.entries)
+	}
+}

@@ -56,3 +56,42 @@ func TestUAOperatorPendingExclusionBeforeLedgerFailure(t *testing.T) {
 		t.Fatal("durability failure acknowledged", receipt, e)
 	}
 }
+
+type uaAtomicReconcileStore struct {
+	UAOperatorStore
+	sweeps int
+}
+
+func (*uaAtomicReconcileStore) ReadUALedgerCheckpoint(context.Context) (domain.UALedgerWatermark, error) {
+	return domain.UALedgerWatermark{}, nil
+}
+func (*uaAtomicReconcileStore) ValidateUARestore(context.Context, domain.UARestoreInput) (domain.UARestoreProgress, error) {
+	return domain.UARestoreProgress{}, nil
+}
+func (*uaAtomicReconcileStore) ReconcileUARestore(context.Context, domain.UARestoreInput, time.Time) (domain.UARestoreProgress, error) {
+	return domain.UARestoreProgress{}, nil
+}
+func (s *uaAtomicReconcileStore) SweepUA(context.Context, time.Time, int) (domain.UASweepProgress, error) {
+	s.sweeps++
+	return domain.UASweepProgress{}, nil
+}
+
+type uaEmptyReconcileLedger struct{ domain.UADeletionLedgerGuard }
+
+func (*uaEmptyReconcileLedger) Current(context.Context) (domain.UALedgerWatermark, error) {
+	return domain.UALedgerWatermark{}, nil
+}
+func (*uaEmptyReconcileLedger) ReadSince(context.Context, domain.UALedgerWatermark) ([]domain.UADeletionEntry, error) {
+	return nil, nil
+}
+func TestUARestoreReconcileDelegatesOneAtomicBatch(t *testing.T) {
+	store := &uaAtomicReconcileStore{}
+	operator, e := NewUAOperator(store, &uaEmptyReconcileLedger{}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, e = operator.RestoreReconcile(context.Background(), domain.UARestoreInput{UAOperatorExpected: domain.UAOperatorExpected{RequestID: "6e201904-7599-4b1c-a9a1-000000000002", ExpectedPolicy: "p1", ExpectedGeneration: 1}, RestoreID: "6e201904-7599-4b1c-a9a1-000000000001"})
+	if e != nil || store.sweeps != 0 {
+		t.Fatal("cleanup escaped atomic receipt transaction", store.sweeps, e)
+	}
+}

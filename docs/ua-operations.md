@@ -267,7 +267,9 @@ tip и текущей generation входит в отдельную deployment-�
    Он проверяет ledger после закрытия короткой authority-транзакции, сохраняет уже
    известный БД sequence/digest как обязательный префикс и отказывает при его
    откате или несовместимости. Затем применяет deletion entries, выполняет **один**
-   cleanup batch до 1000 строк и сохраняет progress `Remaining`/`Applied`.
+   cleanup batch до 1000 строк и сохраняет progress `Remaining`/`Applied`
+   одной транзакцией с immutable request receipt. Ошибка записи receipt откатывает
+   этот cleanup batch; concurrent exact UUID получает тот же progress.
 
 ```sh
 ./bin/ua-admin restore-reconcile \

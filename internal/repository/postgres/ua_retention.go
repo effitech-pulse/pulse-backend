@@ -49,6 +49,21 @@ func (r *Repository) SweepUA(ctx context.Context, now time.Time, batchSize int) 
 	if e = r.uaOperatorAuthorityTx(ctx, tx); e != nil {
 		return out, e
 	}
+	out, e = uaSweepTx(ctx, tx, now, batchSize)
+	if e != nil {
+		return out, e
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return out, e
+	}
+	r.uaPruneExpiredGaps(now)
+	return out, nil
+}
+
+// uaSweepTx shares the bounded maintenance batch with restore receipt atomicity.
+// Its caller validates current operator authority and owns commit/rollback.
+func uaSweepTx(ctx context.Context, tx pgx.Tx, now time.Time, batchSize int) (out domain.UASweepProgress, err error) {
+	var e error
 	if _, e = tx.Exec(ctx, `SET LOCAL pulse.ua_maintenance=on`); e != nil {
 		return out, e
 	}
@@ -110,9 +125,11 @@ func (r *Repository) SweepUA(ctx context.Context, now time.Time, batchSize int) 
 	if e = tx.QueryRow(ctx, `SELECT count(*)FROM ua_erasure_work WHERE ledger_sequence=0`).Scan(&out.PendingLedger); e != nil {
 		return out, e
 	}
-	if e = tx.Commit(ctx); e != nil {
-		return out, e
-	}
+	return out, nil
+}
+
+func (r *Repository) uaPruneExpiredGaps(now time.Time) {
+	cutoff := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -90)
 	// Prune only expired process-local gap state; retained conservative flags are never healed.
 	r.uaCapture.mu.Lock()
 	defer r.uaCapture.mu.Unlock()
@@ -132,7 +149,6 @@ func (r *Repository) SweepUA(ctx context.Context, now time.Time, batchSize int) 
 			delete(r.uaCapture.originGaps, k)
 		}
 	}
-	return out, nil
 }
 
 // CountUAMaintenance is an operator-only dry-run; it never returns user content.

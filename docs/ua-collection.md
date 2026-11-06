@@ -22,6 +22,16 @@ accepted time/cohort/app/version/policy. Credentials, session digest и source c
 | `file_jobs.go:AcceptFileJob` | job ID + waiting phase | waiting |
 | `file_job_transitions.go:terminalJob` | job ID + terminal phase | committed/error/cancelled от исходного actor, не worker |
 
+Доказанный конфликт ревизии в task command, PatchWell/Archive/Restore и shared
+CommitReview записывает optional error/conflict только после current source/action
+проверок и с валидным accepted origin. Identity задаётся subject+intent+action,
+поэтому повтор с тем же или новым command UUID не создаёт второй error.
+Это UA-owned terminal_error projection/outbox, не открываемый business receipt.
+Предварительный case_review INSERT откатывается до записи error; исходный409
+и отсутствие source/event/receipt изменений сохраняются. Generic HTTP status,
+parse errors, timeout и неопределённый commit не преобразуются в такой outcome.
+Обычные capture guards/TTL/erasure и fail-soft coverage gaps сохраняются.
+
 Retry immutable receipt не создаёт второй outcome. Отдельный WorkRecord не имеет
 feature/action в закрытом каталоге восьми функций; derived work события passport
 не удваивают passport outcome. Source ACL и owner-only receipt ACL сохраняются.

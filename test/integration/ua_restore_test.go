@@ -315,3 +315,105 @@ func TestUARestoreRefusesKnownLedgerRewind(t *testing.T) {
 		t.Fatal("known independent evidence lost", known, e)
 	}
 }
+
+// Both requests pass the service preflight before either enters its atomic batch.
+type uaRestoreBatchBarrier struct {
+	service.UAOperatorStore
+	arrived chan struct{}
+	release <-chan struct{}
+}
+
+func (s *uaRestoreBatchBarrier) ValidateUARestore(ctx context.Context, in domain.UARestoreInput) (domain.UARestoreProgress, error) {
+	out, e := s.UAOperatorStore.ValidateUARestore(ctx, in)
+	if e != nil || out.Replay {
+		return out, e
+	}
+	s.arrived <- struct{}{}
+	select {
+	case <-s.release:
+		return out, nil
+	case <-ctx.Done():
+		return out, ctx.Err()
+	}
+}
+func TestUARestoreReconcileBatchReceiptAtomicAndConcurrent(t *testing.T) {
+	p, r, ctx, _, today := uaProductFixture(t)
+	now := today.Add(12 * time.Hour)
+	opctx := uaMaintenanceContext(t, p, r, ctx, 2)
+	ledger, e := ualedger.Create(filepath.Join(t.TempDir(), "ledger"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	operator, e := service.NewUAOperator(r, ledger, func() time.Time { return now })
+	if e != nil {
+		t.Fatal(e)
+	}
+	prepared, e := operator.RestorePrepare(opctx, domain.UARestorePrepareInput{UAOperatorExpected: domain.UAOperatorExpected{RequestID: uaReq(76001), ExpectedPolicy: "p1", ExpectedGeneration: 1}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	in := domain.UARestoreInput{UAOperatorExpected: domain.UAOperatorExpected{RequestID: uaReq(76002), ExpectedPolicy: "p1", ExpectedGeneration: prepared.Generation}, RestoreID: prepared.RestoreID}
+	if _, e = p.Exec(ctx, `INSERT INTO ua_outcome(source_identity,action,feature,kind,recorded_at,recorded_day)SELECT 'atomic-'||i,'wells.export','wells','unknown',$1,$1::timestamptz::date FROM generate_series(1,2501)i`, today.AddDate(0, 0, -91)); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, `CREATE FUNCTION ua_test_receipt_fail()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'synthetic receipt failure';END$$;CREATE TRIGGER ua_test_receipt_fail BEFORE INSERT ON ua_operator_command FOR EACH ROW WHEN(NEW.action='restore_reconcile')EXECUTE FUNCTION ua_test_receipt_fail()`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = operator.RestoreReconcile(opctx, in); e == nil {
+		t.Fatal("receipt failure acknowledged")
+	}
+	count := func() int64 {
+		t.Helper()
+		var n int64
+		if e := p.QueryRow(ctx, `SELECT count(*)FROM ua_outcome WHERE source_identity LIKE 'atomic-%'`).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	if n := count(); n != 2501 {
+		t.Fatalf("failed receipt committed cleanup: remaining%d want2501", n)
+	}
+	if _, e = p.Exec(ctx, `DROP TRIGGER ua_test_receipt_fail ON ua_operator_command;DROP FUNCTION ua_test_receipt_fail()`); e != nil {
+		t.Fatal(e)
+	}
+	release := make(chan struct{})
+	barrier := &uaRestoreBatchBarrier{UAOperatorStore: r, arrived: make(chan struct{}, 2), release: release}
+	concurrent, e := service.NewUAOperator(barrier, ledger, func() time.Time { return now })
+	if e != nil {
+		t.Fatal(e)
+	}
+	type result struct {
+		out domain.UARestoreProgress
+		err error
+	}
+	results := make(chan result, 2)
+	for i := 0; i < 2; i++ {
+		go func() { out, err := concurrent.RestoreReconcile(opctx, in); results <- result{out, err} }()
+	}
+	for i := 0; i < 2; i++ {
+		select {
+		case <-barrier.arrived:
+		case <-time.After(5 * time.Second):
+			close(release)
+			t.Fatal("concurrent callers did not both reach validated barrier")
+		}
+	}
+	close(release)
+	first, second := <-results, <-results
+	if first.err != nil || second.err != nil {
+		t.Fatal("concurrent same UUID", first.err, second.err)
+	}
+	first.out.Replay = false
+	second.out.Replay = false
+	if first.out != second.out || first.out.Remaining != 1501 || count() != 1501 {
+		t.Fatal("same UUID consumed another batch or changed receipt", first.out, second.out)
+	}
+	var receipts int
+	if e = p.QueryRow(ctx, `SELECT count(*)FROM ua_operator_command WHERE request_id=$1::uuid`, in.RequestID).Scan(&receipts); e != nil || receipts != 1 {
+		t.Fatal("atomic receipt count", receipts, e)
+	}
+	replay, e := operator.RestoreReconcile(opctx, in)
+	if e != nil || replay.Remaining != 1501 || count() != 1501 {
+		t.Fatal("retry consumed another batch", replay, e)
+	}
+}

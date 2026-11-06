@@ -424,12 +424,15 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 	if replay {
 		return domain.UATaskCommandResult{Receipt: receipt, Task: t, Replay: true}, tx.Commit(ctx)
 	}
-	if t.Revision != in.ExpectedRevision {
-		return out, domain.UAErrorf(domain.Duplicate, "revision_conflict")
-	}
 	authority, e := r.uaTaskActions(ctx, tx, s, v.Authorization, t)
 	if e != nil {
 		return out, e
+	}
+	if t.Revision != in.ExpectedRevision {
+		if uaTaskConflictActionAllowed(t, authority, in.Action) {
+			r.uaCommitKnownConflictTx(ctx, tx, domain.UAActionID("ua_tasks."+in.Action))
+		}
+		return out, domain.UAErrorf(domain.Duplicate, "revision_conflict")
 	}
 	var org *domain.OrganizationScope
 	if in.Action == "reassign" {

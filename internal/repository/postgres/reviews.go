@@ -141,6 +141,13 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 			return domain.Review{}, err
 		}
 	}
+	// Roll back the provisional case_review INSERT before committing error analytics.
+	terminalOrigin := uaOutcomeOrigin(ctx, uaReviewAction(target.Kind)) != nil
+	if terminalOrigin {
+		if _, err = tx.Exec(ctx, `SAVEPOINT ua_review_prework`); err != nil {
+			return domain.Review{}, err
+		}
+	}
 	initial, err := json.Marshal(target.Initial)
 	if err != nil {
 		return domain.Review{}, err
@@ -169,6 +176,16 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		return r.Review(ctx, target, 0)
 	}
 	if before.Revision != in.Revision {
+		if terminalOrigin {
+			if _, err = tx.Exec(ctx, `ROLLBACK TO SAVEPOINT ua_review_prework`); err != nil {
+				return domain.Review{}, err
+			}
+			if _, err = tx.Exec(ctx, `RELEASE SAVEPOINT ua_review_prework`); err != nil {
+				return domain.Review{}, err
+			}
+			r.uaCommitKnownConflictTx(ctx, tx, uaReviewAction(target.Kind))
+		}
+
 		return domain.Review{}, domain.NewError(domain.Duplicate, "Результат уже изменён другим пользователем. Обновите форму, сохранив свой комментарий.")
 	}
 	now := time.Now().UTC()

@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/ualedger"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
@@ -189,13 +190,18 @@ func TestUAAcceptancePersonasDroppedResponseAndGateIsolation(t *testing.T) {
 	}
 	server := httptest.NewServer(app.Handler())
 	defer server.Close()
-	call := func(method, path string, body []byte, cookie *http.Cookie, want int) []byte {
+	call := func(method, path string, body []byte, cookie *http.Cookie, want int, headers ...map[string]string) []byte {
 		t.Helper()
 		req, e := http.NewRequestWithContext(ctx, method, server.URL+"/api/v1"+path, bytes.NewReader(body))
 		if e != nil {
 			t.Fatal(e)
 		}
 		req.Header.Set("Content-Type", "application/json")
+		for _, values := range headers {
+			for key, value := range values {
+				req.Header.Set(key, value)
+			}
+		}
 		if cookie != nil {
 			req.AddCookie(cookie)
 		}
@@ -279,6 +285,67 @@ func TestUAAcceptancePersonasDroppedResponseAndGateIsolation(t *testing.T) {
 	var commands int
 	if e = pool.QueryRow(ctx, `SELECT count(*)FROM ua_task_command WHERE request_id=$1::uuid`, uaReq(890001)).Scan(&commands); e != nil || commands != 1 {
 		t.Fatal("dropped response duplicated command", commands, e)
+	}
+
+	// A genuinely admitted start followed by a definitive stale revision is one
+	// error on the original use, even with a new command request UUID.
+	capRaw := call("GET", "/ua/capabilities", nil, a, 200)
+	var captureCaps domain.UACapabilities
+	if e = json.Unmarshal(capRaw, &captureCaps); e != nil || captureCaps.Collection.Token == nil {
+		t.Fatal("stale command collection token", e)
+	}
+	admittedEvent := domain.UAIntentEvent{IntentID: uaReq(890005), EventID: uaReq(890006), ActionID: "ua_tasks.start", Stage: domain.UAUse}
+	batchRaw, _ := json.Marshal(uaBatch(*captureCaps.Collection.Token, admittedEvent))
+	admittedRaw := call("POST", "/ua/intents", batchRaw, a, 200)
+	var admission domain.UAIngestResult
+	if e = json.Unmarshal(admittedRaw, &admission); e != nil || len(admission.Accepted) != 1 {
+		t.Fatal("stale command intent not accepted", string(admittedRaw), e)
+	}
+	for _, requestID := range []string{uaReq(890007), uaReq(890007), uaReq(890008)} {
+		staleBody := []byte(fmt.Sprintf(`{"request_id":%q,"expected_revision":"1","action":"start"}`, requestID))
+		call("POST", personal+"/commands", staleBody, a, 409, map[string]string{"X-Pulse-UA-Intent": admittedEvent.IntentID, "X-Pulse-UA-Token": *captureCaps.Collection.Token})
+	}
+	// Source commits use wall time; let the synthetic collector reach their real next_attempt_at.
+	now = time.Now().UTC().Truncate(time.Microsecond)
+	if _, e = app.store.ReconcileUASources(ctx, 100); e != nil {
+		t.Fatal(e)
+	}
+	var uses, terminal int
+	if e = pool.QueryRow(ctx, `SELECT (SELECT count(*)FROM ua_intent WHERE intent_id=$1::uuid AND stage='use'),(SELECT count(*)FROM ua_outcome WHERE intent_id=$1::uuid AND kind='error'AND code='conflict')`, admittedEvent.IntentID).Scan(&uses, &terminal); e != nil || uses != 1 || terminal != 1 {
+		var aliases, outbox, facts int
+		_ = pool.QueryRow(ctx, `SELECT (SELECT count(*)FROM ua_intent_delivery WHERE intent_id=$1::uuid),(SELECT count(*)FROM ua_capture_outbox WHERE intent_id=$1::uuid),(SELECT count(*)FROM ua_source_fact WHERE source_kind='terminal_error')`, admittedEvent.IntentID).Scan(&aliases, &outbox, &facts)
+		t.Fatal("actual409 must produce exactlyone error/use", uses, terminal, e, "aliases/outbox/facts", aliases, outbox, facts)
+
+	}
+	// Generic audit-only readers have no UA employee grant or task permission.
+	var privateAudit int
+	if e = pool.QueryRow(ctx, `SELECT count(*)FROM action_log WHERE path ~ '(^|/)ua(/|$)'`).Scan(&privateAudit); e != nil || privateAudit != 0 {
+		t.Fatal("private UA command reached generic audit", privateAudit, e)
+	}
+	auditorID := rbacReadUser(t, pool, "ua-audit-only", `{"kind":"organization","ngdu_id":null,"department_id":null}`, "audit.read")
+	hash, e := bcrypt.GenerateFromPassword([]byte("synthetic-audit-password"), 12)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = pool.Exec(ctx, `UPDATE auth_user SET password_hash=$1,scope='{"funds":["operational","presentation"]}' WHERE id=$2`, string(hash), auditorID); e != nil {
+		t.Fatal(e)
+	}
+	auditCookie := login(uaBrowserAccount{Login: "ua-audit-only", Password: "synthetic-audit-password"})
+	legacyPath := "/api/v1" + personal + "/commands"
+	if _, e = pool.Exec(ctx, `INSERT INTO action_log(actor,method,path,status_code)VALUES('user:private-legacy','POST',$1,409),('normal-audit-marker','PATCH','/api/v1/wells/ordinary-audit-marker',200)`, legacyPath); e != nil {
+		t.Fatal(e)
+	}
+	tablePath := "/audit?table_query=" + url.QueryEscape(`{"version":1,"filters":[],"sort":[]}`)
+	for _, path := range []string{"/audit", tablePath} {
+		audit := call("GET", path, nil, auditCookie, 200)
+		if bytes.Contains(audit, []byte(legacyPath)) || bytes.Contains(audit, []byte("user:private-legacy")) || !bytes.Contains(audit, []byte("normal-audit-marker")) {
+			t.Fatal("audit-only read leaked UA or hid normal log", path, string(audit))
+		}
+	}
+	app.http.TableExports = service.NewTableExports(service.TableExportDependencies{Catalog: app.http.Catalog, Access: app.http.Access}, spreadsheet.TableExportEncoder{})
+	export := call("POST", "/table-exports/audit", []byte(`{"format":"csv","schema_version":1,"view":"default","context":{},"table_query":{"version":1,"filters":[],"sort":[]},"columns":["actor","path","status_code"]}`), auditCookie, 200)
+	if bytes.Contains(export, []byte(legacyPath)) || bytes.Contains(export, []byte("user:private-legacy")) || !bytes.Contains(export, []byte("normal-audit-marker")) {
+		t.Fatal("audit-only export leaked UA or hid normal log", string(export))
 	}
 	if _, e = pool.Exec(ctx, `UPDATE ua_activation SET collection=false`); e != nil {
 		t.Fatal(e)

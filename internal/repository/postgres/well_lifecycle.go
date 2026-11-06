@@ -84,6 +84,11 @@ func (r *Repository) setWellArchive(ctx context.Context, id int64, revision *int
 		return before, err
 	}
 	if revision != nil && *revision != before.Revision {
+		action := domain.UAActionID("well_card.restore")
+		if archived {
+			action = "well_card.archive"
+		}
+		r.uaCommitKnownConflictTx(ctx, tx, action)
 		return before, domain.NewError(domain.Duplicate, "Карточка уже изменена. Обновите её перед сохранением")
 	}
 	if (before.ArchivedAt != nil) == archived {

@@ -159,18 +159,26 @@ func (r *Repository) ValidateUARestore(ctx context.Context, in domain.UARestoreI
 	if e != nil {
 		return out, e
 	}
-	var done []byte
-	if e = tx.QueryRow(ctx, `SELECT reconcile_done FROM ua_restore_checkpoint WHERE id`).Scan(&done); e != nil {
-		return out, e
+	if terminal, done, err := uaRestoreTerminalTx(ctx, tx, in.ExpectedLedger); err != nil {
+		return out, err
+	} else if done {
+		return terminal, nil
 	}
-	if len(done) > 0 {
-		var terminal domain.UARestoreProgress
-		if json.Unmarshal(done, &terminal) == nil && terminal.Applied == in.ExpectedLedger {
-			terminal.Replay = true
-			return terminal, nil
-		}
-	}
+
 	return out, nil
+}
+
+func uaRestoreTerminalTx(ctx context.Context, tx pgx.Tx, expected domain.UALedgerWatermark) (domain.UARestoreProgress, bool, error) {
+	var raw []byte
+	if e := tx.QueryRow(ctx, `SELECT reconcile_done FROM ua_restore_checkpoint WHERE id`).Scan(&raw); e != nil {
+		return domain.UARestoreProgress{}, false, e
+	}
+	var terminal domain.UARestoreProgress
+	if len(raw) > 0 && json.Unmarshal(raw, &terminal) == nil && terminal.Applied == expected {
+		terminal.Replay = true
+		return terminal, true, nil
+	}
+	return terminal, false, nil
 }
 
 func (r *Repository) ReconcileUARestore(ctx context.Context, in domain.UARestoreInput, now time.Time) (out domain.UARestoreProgress, err error) {
@@ -185,12 +193,25 @@ func (r *Repository) ReconcileUARestore(ctx context.Context, in domain.UARestore
 	if e = r.uaOperatorAuthorityTx(ctx, tx); e != nil {
 		return out, e
 	}
+	// Serialize before replay without rejecting an exact receipt's older generation.
+	if _, e = tx.Exec(ctx, `SELECT id FROM ua_activation WHERE id FOR UPDATE`); e != nil {
+		return out, e
+	}
 	replay, e := uaOperatorReplayTx(ctx, tx, "restore_reconcile", in, &out)
 	if e != nil || replay {
 		return out, e
 	}
 	out.UARestoreReceipt, e = uaRestoreFrameTx(ctx, tx, in)
 	if e != nil {
+		return out, e
+	}
+	// Another explicitly requested batch may have completed while this request waited.
+	if terminal, done, err := uaRestoreTerminalTx(ctx, tx, in.ExpectedLedger); err != nil {
+		return out, err
+	} else if done {
+		return terminal, nil
+	}
+	if _, e = uaSweepTx(ctx, tx, now, 1000); e != nil {
 		return out, e
 	}
 	if _, e = tx.Exec(ctx, `UPDATE ua_restore_checkpoint SET ledger_sequence=$1,ledger_digest=$2,proof_digest=NULL,reconcile_done=CASE WHEN ledger_sequence=$1 AND ledger_digest=$2 THEN reconcile_done ELSE NULL END WHERE id`, in.ExpectedLedger.Sequence, in.ExpectedLedger.Digest); e != nil {
@@ -209,7 +230,11 @@ func (r *Repository) ReconcileUARestore(ctx context.Context, in domain.UARestore
 	if e = uaOperatorSaveTx(ctx, tx, "restore_reconcile", in, out, now); e != nil {
 		return out, e
 	}
-	return out, tx.Commit(ctx)
+	if e = tx.Commit(ctx); e != nil {
+		return out, e
+	}
+	r.uaPruneExpiredGaps(now)
+	return out, nil
 }
 func uaRemainingTTLTx(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
 	var remaining int64

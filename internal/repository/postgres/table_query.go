@@ -279,7 +279,7 @@ func tableRows[T any](ctx context.Context, db db, q sq.SelectBuilder, dataset st
 func (r *Repository) AuditTable(ctx context.Context, req domain.TableRequest) (domain.TableRows[domain.AuditEntry], error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return authorizedTableRows[domain.AuditEntry](ctx, r, "audit.read", nil, sqlBuilder.Select("id,ts,actor,method,path,status_code").From("action_log"), "audit", req)
+	return authorizedTableRows[domain.AuditEntry](ctx, r, "audit.read", nil, publicAuditQuery(), "audit", req)
 }
 func (r *Repository) CollectionLogsTable(ctx context.Context, req domain.TableRequest) (domain.TableRows[domain.TableCollectionLog], error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

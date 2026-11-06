@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"regexp"
 
 	sq "github.com/Masterminds/squirrel"
 
@@ -250,13 +251,26 @@ func (r *Repository) runEventsForWells(ctx context.Context, dag, run string, ids
 	return list[domain.RunEvent](ctx, r.pool, q)
 }
 
+// Matches the reserved UA segment independently of a deployment's API prefix.
+// Historical generic rows remain durable but are excluded from ordinary audit readers.
+const uaPrivateAuditPathPattern = `(^|/)ua(/|$)`
+
+var uaPrivateAuditPath = regexp.MustCompile(uaPrivateAuditPathPattern)
+
+func publicAuditQuery() sq.SelectBuilder {
+	return sqlBuilder.Select("id,ts,actor,method,path,status_code").From("action_log").Where("path !~ ?", uaPrivateAuditPathPattern)
+}
+
 func (r *Repository) Audit(ctx context.Context, count int) ([]domain.AuditEntry, error) {
-	query := sqlBuilder.Select("id,ts,actor,method,path,status_code").From("action_log").
+	query := publicAuditQuery().
 		OrderBy("ts DESC", "id DESC").Limit(uint64(count))
 	return list[domain.AuditEntry](ctx, r.pool, query)
 }
 
 func (r *Repository) RecordAudit(ctx context.Context, actor, method, path string, status int) error {
+	if uaPrivateAuditPath.MatchString(path) {
+		return nil
+	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err

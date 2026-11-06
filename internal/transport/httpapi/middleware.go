@@ -20,6 +20,11 @@ import (
 func (s *Server) auditMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
+		path := strings.TrimPrefix(c.Request.URL.Path, s.Config.Prefix)
+		// UA has private domain history; generic audit.read must not reveal it.
+		if path == "/ua" || strings.HasPrefix(path, "/ua/") {
+			return
+		}
 		if !strings.HasPrefix(c.Request.URL.Path, s.Config.Prefix+"/") {
 			return
 		}

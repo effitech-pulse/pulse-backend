@@ -80,6 +80,7 @@ func (r *Repository) PatchWell(ctx context.Context, id int64, p domain.WellPatch
 		return domain.Well{}, domain.NewError(domain.Missing, "Скважина не найдена")
 	}
 	if p.Revision.Present && old.Revision != p.Revision.Value {
+		r.uaCommitKnownConflictTx(ctx, tx, "well_card.save_metadata")
 		return old, domain.NewError(domain.Duplicate, "Карточка уже изменена. Обновите её перед сохранением")
 	}
 	if old.ArchivedAt != nil {

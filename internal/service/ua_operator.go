@@ -19,7 +19,6 @@ type UAOperatorStore interface {
 	ReconcileUARestore(context.Context, domain.UARestoreInput, time.Time) (domain.UARestoreProgress, error)
 	VerifyUARestore(context.Context, domain.UARestoreInput, time.Time) (domain.UARestoreProof, error)
 	OpenUARestore(context.Context, domain.UARestoreOpenInput, time.Time) (domain.UARestoreReceipt, error)
-	SweepUA(context.Context, time.Time, int) (domain.UASweepProgress, error)
 }
 type UAOperator struct {
 	store  UAOperatorStore
@@ -138,10 +137,7 @@ func (s *UAOperator) RestoreReconcile(ctx context.Context, in domain.UARestoreIn
 			return domain.UARestoreProgress{}, e
 		}
 	}
-	// One bounded batch per command invocation; repeat safely until Remaining=0.
-	if _, e = s.store.SweepUA(ctx, s.now().UTC(), 1000); e != nil {
-		return domain.UARestoreProgress{}, e
-	}
+	// The store commits one bounded cleanup batch with its immutable progress receipt.
 	return s.store.ReconcileUARestore(ctx, in, s.now().UTC())
 }
 func (s *UAOperator) Verify(ctx context.Context, in domain.UARestoreInput) (out domain.UARestoreProof, err error) {
