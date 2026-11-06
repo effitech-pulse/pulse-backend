@@ -55,6 +55,20 @@ func (r *Repository) readOperatingSnapshot(ctx context.Context, p domain.Operati
 	if p.AppScope == "cohort" {
 		query = query.Where(sq.Expr("w.id IN (?)", sqlBuilder.Select("well_id").From("app_cohort_member").Where(sq.Eq{"version": p.CohortVersion})))
 	}
+	// Archive is a well-selection predicate, applied before fetching/capping inputs.
+	for _, filter := range q.Query.Filters {
+		if filter.Field == "archived" && len(filter.Values) == 1 {
+			var archived bool
+			if e := json.Unmarshal(filter.Values[0], &archived); e != nil {
+				return out, domain.OperatingError(domain.Invalid, "validation_error")
+			}
+			if archived {
+				query = query.Where(sq.NotEq{"w.archived_at": nil})
+			} else {
+				query = query.Where(sq.Eq{"w.archived_at": nil})
+			}
+		}
+	}
 	if !q.Selection.IncludeArchived {
 		query = query.Where(sq.Eq{"w.archived_at": nil})
 	}

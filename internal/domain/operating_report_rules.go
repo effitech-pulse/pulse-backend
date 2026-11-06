@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
@@ -111,25 +112,45 @@ func NormalizeOperatingQuery(q OperatingQuery, now time.Time) (OperatingQuery, e
 	if q.Query.Version == 0 {
 		q.Query.Version = 1
 	}
-	if q.Query.Version != 1 || len(q.Query.Filters) > 1 || len(q.Query.Sort) > 3 {
+	if q.Query.Version != 1 || len(q.Query.Filters) > 2 || len(q.Query.Sort) > 3 {
 		return bad()
 	}
-	if q.Query.Filters == nil {
-		q.Query.Filters = []TableFilter{}
-	}
+	filters := []TableFilter{}
+	seenFilters := map[string]bool{}
 	for _, f := range q.Query.Filters {
-		if f.Field != "state" || f.Op != "in" || len(f.Values) == 0 || f.Value != nil || len(f.From) > 0 || len(f.To) > 0 {
+		if (f.Field != "state" && f.Field != "archived") || seenFilters[f.Field] || f.Op != "in" || len(f.Values) == 0 || f.Value != nil || len(f.From) > 0 || len(f.To) > 0 {
 			return bad()
 		}
-		seen := map[OperatingState]bool{}
-		for _, raw := range f.Values {
-			var state OperatingState
-			if json.Unmarshal(raw, &state) != nil || !operatingValidState(state) || seen[state] {
-				return bad()
+		seenFilters[f.Field] = true
+		if f.Field == "archived" {
+			seen := map[bool]bool{}
+			for _, raw := range f.Values {
+				value := string(bytes.TrimSpace(raw))
+				if value != "true" && value != "false" {
+					return bad()
+				}
+				v := value == "true"
+				if seen[v] {
+					return bad()
+				}
+				seen[v] = true
 			}
-			seen[state] = true
+			if len(seen) == 2 {
+				continue
+			}
+		} else {
+			seen := map[OperatingState]bool{}
+			for _, raw := range f.Values {
+				var state OperatingState
+				if json.Unmarshal(raw, &state) != nil || !operatingValidState(state) || seen[state] {
+					return bad()
+				}
+				seen[state] = true
+			}
 		}
+		filters = append(filters, f)
 	}
+	q.Query.Filters = filters
 	if len(q.Query.Sort) == 0 {
 		q.Query.Sort = []TableSort{{Field: "ngdu_name", Direction: "asc"}, {Field: "department_name", Direction: "asc"}, {Field: "well_id", Direction: "asc"}}
 	}
@@ -345,6 +366,9 @@ func CalculateOperatingReport(q OperatingQuery, input OperatingSnapshot) (Operat
 		row.StateBasis = operatingBasis(basis, input.CanReadWork)
 		include := true
 		for _, f := range q.Query.Filters {
+			if f.Field != "state" {
+				continue
+			}
 			include = false
 			for _, raw := range f.Values {
 				var s OperatingState

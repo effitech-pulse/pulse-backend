@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 )
@@ -107,5 +108,53 @@ func TestOperatingMaxUnknownPercentDoesNotOverflow(t *testing.T) {
 	r, e := CalculateOperatingReport(q, snapshot)
 	if e != nil || *r.Totals.Period.Percent["unknown"] != "100.00" || *r.Totals.Period.CoveragePercent != "0.00" {
 		t.Fatal("all-unknown overflow", e)
+	}
+}
+
+func TestOperatingArchiveFilterNormalization(t *testing.T) {
+	now := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, filters string
+		want          int
+		valid         bool
+	}{
+		{"yes", `[{"field":"archived","op":"in","values":[true]}]`, 1, true},
+		{"no and state", `[{"field":"state","op":"in","values":["unknown"]},{"field":"archived","op":"in","values":[false]}]`, 2, true},
+		{"all", `[{"field":"archived","op":"in","values":[true,false]}]`, 0, true},
+		{"null", `[{"field":"archived","op":"in","values":[null]}]`, 0, false},
+		{"string", `[{"field":"archived","op":"in","values":["true"]}]`, 0, false},
+		{"number", `[{"field":"archived","op":"in","values":[1]}]`, 0, false},
+		{"empty", `[{"field":"archived","op":"in","values":[]}]`, 0, false},
+		{"duplicate value", `[{"field":"archived","op":"in","values":[true,true]}]`, 0, false},
+		{"duplicate filter", `[{"field":"archived","op":"in","values":[true,false]},{"field":"archived","op":"in","values":[true]}]`, 0, false},
+		{"duplicate state", `[{"field":"state","op":"in","values":["idle"]},{"field":"state","op":"in","values":["unknown"]}]`, 0, false},
+		{"op", `[{"field":"archived","op":"eq","values":[true]}]`, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := OperatingQuery{Mode: "current"}
+			if e := json.Unmarshal([]byte(tc.filters), &q.Query.Filters); e != nil {
+				t.Fatal(e)
+			}
+			normalized, e := NormalizeOperatingQuery(q, now)
+			if !tc.valid {
+				if e == nil {
+					t.Fatal("invalid archive filter accepted")
+				}
+				return
+			}
+			if e != nil || len(normalized.Query.Filters) != tc.want {
+				t.Fatalf("normalization %+v %v", normalized, e)
+			}
+			again, e := NormalizeOperatingQuery(normalized, now)
+			if e != nil || len(again.Query.Filters) != tc.want {
+				t.Fatal("normalized query not reusable", e)
+			}
+			if tc.name == "no and state" {
+				report, e := CalculateOperatingReport(normalized, OperatingSnapshot{Wells: []OperatingWell{{WellID: 1}}})
+				if e != nil || report.Totals.WellCount != 1 {
+					t.Fatalf("boolean filter misread as state: %+v %v", report, e)
+				}
+			}
+		})
 	}
 }

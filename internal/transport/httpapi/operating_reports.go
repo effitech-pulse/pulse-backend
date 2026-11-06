@@ -193,13 +193,19 @@ func decodeOperatingBody(c *gin.Context, v any, required []string) error {
 	if operatingExactJSONKeys(raw, reflect.TypeOf(v)) != nil {
 		return domain.OperatingError(domain.Invalid, "invalid_json")
 	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return domain.OperatingError(domain.Invalid, "invalid_json")
+	}
+	if value, ok := fields["page_number"]; ok {
+		var page int
+		if json.Unmarshal(value, &page) != nil || page < 1 || fields["cursor"] != nil {
+			return domain.OperatingError(domain.Invalid, "validation_error")
+		}
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if e = decoder.Decode(v); e != nil {
-		return domain.OperatingError(domain.Invalid, "invalid_json")
-	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil {
 		return domain.OperatingError(domain.Invalid, "invalid_json")
 	}
 	for _, key := range required {
@@ -255,7 +261,7 @@ func (s *Server) operatingExport(c *gin.Context) error {
 	}
 	fields, _ := c.Get("operating_body_keys")
 	keys := fields.(map[string]json.RawMessage)
-	if keys["page_size"] != nil || keys["cursor"] != nil {
+	if keys["page_size"] != nil || keys["cursor"] != nil || keys["page_number"] != nil {
 		return domain.OperatingError(domain.Invalid, "validation_error")
 	}
 	var b bytes.Buffer

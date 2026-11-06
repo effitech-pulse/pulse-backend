@@ -122,7 +122,10 @@ func (s *OperatingReports) fullReport(ctx context.Context, req domain.OperatingR
 	if e != nil {
 		return zero, e
 	}
-	if req.Cursor != "" && req.ExpectedViewID == "" {
+	if req.PageNumber != nil && (*req.PageNumber < 1 || req.Cursor != "") {
+		return zero, domain.OperatingError(domain.Invalid, "validation_error")
+	}
+	if (req.Cursor != "" || req.PageNumber != nil && *req.PageNumber > 1) && req.ExpectedViewID == "" {
 		return zero, domain.OperatingError(domain.Invalid, "cursor_restart_required")
 	}
 	source, e := s.source(ctx)
@@ -197,6 +200,24 @@ func (s *OperatingReports) Report(ctx context.Context, req domain.OperatingRepor
 	if e != nil {
 		return r, e
 	}
+	if req.PageNumber != nil {
+		size := req.PageSize
+		if size == 0 {
+			size = 50
+		}
+		if size < 1 || size > 200 {
+			return domain.OperatingReport{}, domain.OperatingError(domain.Invalid, "validation_error")
+		}
+		pages := max(1, (len(r.Items)+size-1)/size)
+		if *req.PageNumber > pages {
+			return domain.OperatingReport{}, domain.OperatingError(domain.Invalid, "validation_error")
+		}
+		// Bounds are checked before multiplication; page metadata is absent from the view hash.
+		if *req.PageNumber > 1 {
+			raw, _ := json.Marshal(operatingCursor{r.ViewID, (*req.PageNumber - 1) * size, size})
+			req.Cursor = base64.RawURLEncoding.EncodeToString(raw)
+		}
+	}
 	r.Items, r.NextCursor, e = operatingPage(r.Items, r.ViewID, req.PageSize, req.Cursor)
 	if e != nil {
 		return domain.OperatingReport{}, e
@@ -212,7 +233,7 @@ func (s *OperatingReports) Export(ctx context.Context, req domain.OperatingExpor
 	if e := operatingServiceAuthority(ctx, "operating_reports.export"); e != nil {
 		return e
 	}
-	if req.ExpectedViewID == "" || req.Cursor != "" || req.PageSize != 0 {
+	if req.ExpectedViewID == "" || req.Cursor != "" || req.PageSize != 0 || req.PageNumber != nil {
 		return domain.OperatingError(domain.Invalid, "validation_error")
 	}
 	r, e := s.fullReport(ctx, req)

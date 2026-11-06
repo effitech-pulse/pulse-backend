@@ -25680,7 +25680,7 @@
         "required": [
           "mode"
         ],
-        "description": "Frozen normalized query. current: as_of only, absent first request freezes now. period: from+to only, absent pair freezes Moscow month start→now. All bounds≤now; period≤366days. Only state/in filter; sort well_id/well_number/ngdu_name/department_name/state."
+        "description": "Frozen normalized query. current: as_of only, absent first request freezes now. period: from+to only, absent pair freezes Moscow month start→now. All bounds≤now; period≤366days. Only state/in (unique state strings) and archived/in (nonempty unique JSON booleans) filters, at most one of each; archived [true,false] normalizes to no archive filter. Archive predicate applies before caps/totals; combined with selection.include_archived using AND. Sort well_id/well_number/ngdu_name/department_name/state only."
       },
       "OperatingReportRequest": {
         "type": "object",
@@ -25714,6 +25714,11 @@
           "query": {
             "$ref": "#/components/schemas/TableQuery"
           },
+          "page_number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional direct page. Explicit null/non-integer/zero/negative rejected422. Any cursor presence (including empty/null) is incompatible. Page>1 requires expected_view_id; bound checked after full report and expected-view validation. Empty result permits page1 only. Request metadata outside normalized_query/view hash."
+          },
           "page_size": {
             "type": "integer",
             "minimum": 1,
@@ -25730,7 +25735,11 @@
         },
         "required": [
           "mode"
-        ]
+        ],
+        "not": {
+          "required": ["page_number", "cursor"]
+        },
+        "description": "Legacy cursor flow remains valid when page_number is omitted. Repeat frozen normalized_query and expected_view_id for direct page>1; one full report read per jump. Bounds errors422 validation_error; missing expected view422 cursor_restart_required; changed view409 report_changed."
       },
       "OperatingExportRequest": {
         "type": "object",
@@ -25768,6 +25777,7 @@
             "type": "string"
           }
         },
+        "description": "Full filtered frozen report only; any presence of page_number, cursor or page_size is rejected422, including null and page_number1.",
         "required": [
           "mode",
           "expected_view_id"

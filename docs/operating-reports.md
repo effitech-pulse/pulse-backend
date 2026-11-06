@@ -36,7 +36,7 @@ compat не подходят. Без work_records.read поле work_ref отс�
 включает будущее. Timezone только Europe/Moscow. Лимиты:10000 выбранных скважин,
 200000 релевантных записей,200 строк страницы,64KiB JSON и30с на операцию. При
 превышении нет частичных итогов. Неизвестные и повторяющиеся JSON keys запрещены.
-Все IDs/revisions/counts/microseconds — decimal strings; page_size — число.
+Все IDs/revisions/counts/microseconds — decimal strings; page_size и page_number — JSON integers.
 
 Права, технические фонды, APP_SCOPE/cohort и org/ID/search/archive selection
 применяются до cap и агрегации. Затем вычисляется состояние, state filter, полные
@@ -60,11 +60,38 @@ Unknown входит в знаменатель. Периодные часы сч
 State count за период описывает левый предел конца, current — точный as_of.
 Пустой фонд даёт нули и null процентов; весь unknown —0% покрытия.
 
+Фильтр `query.filters` принимает не более одного `state/in` и одного
+`archived/in`. Значения архива — уникальные настоящие JSON booleans: `[true]`
+выбирает архив, `[false]` — действующие, `[true,false]` нормализуется в отсутствие
+фильтра. Пустой список, null, строки, числа, дубликаты значений/фильтров и другие
+операторы дают422. Предикат архива применяется ко всей разрешённой выборке до cap,
+итогов, групп, страниц и Excel; state filter затем применяется к вычисленному
+состоянию. Сортировка по archived не поддерживается.
+
+`selection.include_archived` сохраняет прежний смысл и сочетается с новым фильтром
+через AND: false вместе с `[true]` даёт пустую выборку. Для выбора Нет/Да/Все
+клиент передаёт include_archived=true и соответственно `[false]`/`[true]`/без
+фильтра. Active=false по-прежнему не исключает скважину.
+
 Для продолжения страницы повторяются normalized_query, expected_view_id и cursor.
-Для Excel pagination запрещена. Изменение данных/прав/состава требует refresh;
-409 report_changed не возвращает новый файл. XLSX содержит «Сводка» и «Скважины»,
-полный набор отфильтрованных строк и готовые серверные значения. IDs и внешний
-текст literal; формул и внешних ссылок нет. Перед выдачей буфера повторно
+Вместо cursor можно передать `page_number`: положительный JSON integer, page_size
+по умолчанию50, допустимо1…200. Для страницы>1 обязателен expected_view_id;
+без него422 cursor_restart_required. Любая совместная presence page_number и
+cursor, включая пустой/null cursor, запрещена422 validation_error. Null,
+нецелое, строка, ноль и отрицательный page_number также дают422. После полного
+расчёта и сверки expected_view_id проверяется граница страницы: максимум
+max(1,ceil(filtered_count/page_size)), для пустого фонда допустима только1.
+Выход за границу даёт422 validation_error; несовпадение view по-прежнему даёт
+409 report_changed. Сервер сам использует существующий opaque cursor: один read
+на прямой jump, без обхода промежуточных страниц. page_number не входит в
+normalized_query или view hash; next_cursor сохраняет прежний контракт.
+
+Refresh и смена размера страницы начинают страницу1/new view без прежних
+expected_view_id/cursor. Для Excel любая presence page_number, cursor и page_size
+запрещена, включая null и page_number1. Изменение данных/прав/состава требует
+refresh;409 report_changed не возвращает новый файл. XLSX содержит «Сводка» и
+«Скважины», полный набор отфильтрованных строк и готовые серверные значения. IDs и
+внешний текст literal; формул и внешних ссылок нет. Перед выдачей буфера повторно
 проверяются текущий сеанс, права и source/timeline guard.
 
 Команды сериализуются READ COMMITTED по well/timeline. expected_timeline_revision

@@ -46,6 +46,7 @@ type OperatingQuery struct {
 }
 type OperatingReportRequest struct {
 	OperatingQuery
+	PageNumber     *int   `json:"page_number,omitempty"`
 	PageSize       int    `json:"page_size,omitempty"`
 	Cursor         string `json:"cursor,omitempty"`
 	ExpectedViewID string `json:"expected_view_id,omitempty"`

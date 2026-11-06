@@ -76,3 +76,32 @@ func TestOperatingUnavailableObjectsShareNotFound(t *testing.T) {
 		previous = w.Body.String()
 	}
 }
+
+func TestOperatingPageNumberWirePresenceAndType(t *testing.T) {
+	for _, extra := range []string{`"page_number":null`, `"page_number":0`, `"page_number":-1`, `"page_number":1.5`, `"page_number":1.0`, `"page_number":"1"`, `"page_number":true`, `"page_number":1,"cursor":""`, `"page_number":1,"cursor":null`, `"page_number":1,"cursor":"opaque"`, `"page_number":9223372036854775808`} {
+		t.Run(extra, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest("POST", "/", strings.NewReader(`{"mode":"current",`+extra+`}`))
+			c.Request.Header.Set("Content-Type", "application/json")
+			var req domain.OperatingReportRequest
+			e := decodeOperatingBody(c, &req, []string{"mode"})
+			if e == nil {
+				t.Fatal("invalid page metadata accepted")
+			}
+			writeOperatingError(c, e)
+			if w.Code != 422 || !strings.Contains(w.Body.String(), `"code":"validation_error"`) {
+				t.Fatalf("wrong wire error %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+	for _, body := range []string{`{"mode":"current","page_number":1}`, `{"mode":"current","cursor":""}`} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/", strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		var req domain.OperatingReportRequest
+		if e := decodeOperatingBody(c, &req, []string{"mode"}); e != nil {
+			t.Fatalf("valid body %s: %v", body, e)
+		}
+	}
+}
