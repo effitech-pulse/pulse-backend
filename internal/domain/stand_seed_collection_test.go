@@ -96,3 +96,87 @@ func TestStandSeedSourcePreparation(t *testing.T) {
 		t.Fatal("consumed source accepted")
 	}
 }
+
+func TestStandSeedRetentionSevenDaysAndTwelveHourPause(t *testing.T) {
+	t0 := time.Date(2026, 10, 1, 15, 45, 0, 0, time.UTC)
+	epoch := t0.Add(-90 * 24 * time.Hour)
+	if StandSeedRetentionEligible(t0.Add(-24*time.Hour), epoch, t0.Add(time.Hour)) {
+		t.Fatal("original45minute hour removed as minute")
+	}
+	if !StandSeedRetentionEligible(t0.Add(-24*time.Hour+15*time.Minute), epoch, t0.Add(time.Hour)) {
+		t.Fatal("UTC00 incorrectly preserved instead of epoch hour")
+	}
+	if StandSeedRetentionEligible(t0.Add(-24*time.Hour+time.Minute), epoch, t0.Add(time.Minute)) {
+		t.Fatal("exact24hour boundary removed")
+	}
+	initial := []time.Time{}
+	for at := epoch; at.Before(t0.Add(-24 * time.Hour)); at = at.Add(time.Hour) {
+		initial = append(initial, at)
+	}
+	for at := t0.Add(-24 * time.Hour); at.Before(t0); at = at.Add(time.Minute) {
+		initial = append(initial, at)
+	}
+	retained := append([]time.Time(nil), initial...)
+	previous := t0
+	for day := 0; day <= 7; day++ {
+		now := t0.Add(time.Duration(day) * 24 * time.Hour)
+		for at := previous; at.Before(now); at = at.Add(time.Minute) {
+			retained = append(retained, at)
+		}
+		kept := retained[:0]
+		for _, at := range retained {
+			if !StandSeedRetentionEligible(at, epoch, now) {
+				kept = append(kept, at)
+			}
+		}
+		retained = kept
+		if len(retained) != 3576 || !retained[0].Equal(epoch.Add(time.Duration(day)*24*time.Hour)) {
+			t.Fatal("seven day rolling point identity/cardinality", day, len(retained), retained[0])
+		}
+		previous = now
+	}
+	held := append([]time.Time(nil), initial...)
+	end := t0.Add(12 * time.Hour)
+	for at := t0; at.Before(end); at = at.Add(time.Minute) {
+		held = append(held, at)
+	}
+	unique := map[time.Time]bool{}
+	for _, at := range held {
+		if unique[at] {
+			t.Fatal("duplicate timestamp in full-pause cardinality", at)
+		}
+		unique[at] = true
+	}
+	// Selective hold [now-36h,now-24h) overlaps12 already retained epoch-hour
+	// slots, so720 protected minutes contribute708 additional unique points.
+	startHold, endHold := end.Add(-36*time.Hour), end.Add(-24*time.Hour)
+	selective, heldCount, retainedHours := 0, 0, 0
+	for _, at := range held {
+		inHold := !at.Before(startHold) && at.Before(endHold)
+		eligible := StandSeedRetentionEligible(at, epoch, end)
+		if inHold {
+			heldCount++
+			if !eligible {
+				retainedHours++
+			}
+		}
+		if inHold || !eligible {
+			selective++
+		}
+	}
+	if selective != 4284 || heldCount != 720 || retainedHours != 12 {
+		t.Fatal("selective hold overlap/dedup", selective, heldCount, retainedHours)
+	}
+	if len(held) != 4296 {
+		t.Fatal("12hour transient forecast changed", len(held))
+	}
+	after := 0
+	for _, at := range held {
+		if !StandSeedRetentionEligible(at, epoch, end) {
+			after++
+		}
+	}
+	if after != 3576 {
+		t.Fatal("hold release cannot catch up", after)
+	}
+}

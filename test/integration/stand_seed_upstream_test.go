@@ -18,6 +18,9 @@ import (
 )
 
 func standUpstreamFixture(t *testing.T, preserve ...bool) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
+	return standUpstreamFixtureAt(t, time.Time{}, preserve...)
+}
+func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -71,6 +74,9 @@ func standUpstreamFixture(t *testing.T, preserve ...bool) (*pgxpool.Pool, *postg
 	var config domain.StandSeedConfig
 	if e = json.Unmarshal(raw, &config); e != nil {
 		t.Fatal(e)
+	}
+	if !overrideT0.IsZero() {
+		config.T0 = overrideT0
 	}
 	plan, e := service.PlanStandSeed(config)
 	if e != nil {
@@ -244,6 +250,40 @@ func TestStandSeedUpstreamRoleBoundaries(t *testing.T) {
 	if e := r.PublishStandSeedUpstream(ctx, b.TargetID, reader, writer, b); e != nil {
 		t.Fatal("role replay", e)
 	}
+	// Dedicated identities must reject pre-existing grants outside the contract.
+	for _, extra := range []struct{ name, grant, revoke string }{
+		{"writer_hold_read", "GRANT SELECT ON stand_seed_ingress.input_hold TO " + pgx.Identifier{writer}.Sanitize(), "REVOKE SELECT ON stand_seed_ingress.input_hold FROM " + pgx.Identifier{writer}.Sanitize()},
+		{"reader_write_view", "GRANT UPDATE ON stand_seed_dataset.registry TO " + pgx.Identifier{reader}.Sanitize(), "REVOKE UPDATE ON stand_seed_dataset.registry FROM " + pgx.Identifier{reader}.Sanitize()},
+	} {
+		t.Run(extra.name, func(t *testing.T) {
+			if _, e := p.Exec(ctx, extra.grant); e != nil {
+				t.Fatal(e)
+			}
+			defer p.Exec(ctx, extra.revoke)
+			if e := r.PublishStandSeedUpstream(ctx, b.TargetID, reader, writer, b); e == nil {
+				t.Error("broader role privilege accepted")
+			}
+		})
+	}
+	extraSchema := pgx.Identifier{"stand_extra_" + strings.ReplaceAll(uuid.NewString(), "-", "")}.Sanitize()
+	if _, e := p.Exec(ctx, "CREATE SCHEMA "+extraSchema+";CREATE TABLE "+extraSchema+".foreign_data(id integer)"); e != nil {
+		t.Fatal(e)
+	}
+	defer p.Exec(ctx, "DROP SCHEMA "+extraSchema+" CASCADE")
+	for _, extra := range []struct{ name, grant, revoke string }{
+		{"foreign_schema_create", "GRANT CREATE ON SCHEMA " + extraSchema + " TO " + pgx.Identifier{writer}.Sanitize(), "REVOKE CREATE ON SCHEMA " + extraSchema + " FROM " + pgx.Identifier{writer}.Sanitize()},
+		{"foreign_table_read", "GRANT SELECT ON " + extraSchema + ".foreign_data TO " + pgx.Identifier{reader}.Sanitize(), "REVOKE SELECT ON " + extraSchema + ".foreign_data FROM " + pgx.Identifier{reader}.Sanitize()},
+	} {
+		t.Run(extra.name, func(t *testing.T) {
+			if _, e := p.Exec(ctx, extra.grant); e != nil {
+				t.Fatal(e)
+			}
+			defer p.Exec(ctx, extra.revoke)
+			if e := r.PublishStandSeedUpstream(ctx, b.TargetID, reader, writer, b); e == nil {
+				t.Error("foreign role privilege accepted")
+			}
+		})
+	}
 	values := map[string]*float64{}
 	v := 0.
 	for _, k := range domain.StandSeedChannels() {
@@ -305,5 +345,19 @@ func TestStandSeedUpstreamRoleBoundaries(t *testing.T) {
 	var count int
 	if e = tx.QueryRow(ctx, `SELECT count(*) FROM stand_seed_dataset.telemetry`).Scan(&count); e != nil || count != 1 {
 		t.Fatal("reader view", count, e)
+	}
+}
+
+func TestStandSeedUpstreamReapplyRequiresCompleteRetentionDDL(t *testing.T) {
+	p, _, _ := standUpstreamFixture(t)
+	ctx := legacyResearchFixtureContext()
+	if e := migrations.Apply(ctx, p); e != nil {
+		t.Fatal("complete30 reapply", e)
+	}
+	if _, e := p.Exec(ctx, `DROP INDEX stand_seed_ingress.stand_seed_active_hold`); e != nil {
+		t.Fatal(e)
+	}
+	if e := migrations.Apply(ctx, p); e == nil {
+		t.Fatal("partial30 marker accepted without retention index")
 	}
 }

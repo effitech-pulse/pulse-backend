@@ -120,7 +120,7 @@ BEGIN
   committed_until timestamptz NOT NULL,last_tick_at timestamptz,
   status text NOT NULL DEFAULT 'paused' CHECK(status IN ('paused','running','error')),
   error_code text,
-  UNIQUE(target_id,recipe_hash),CHECK(epoch=seed_cutoff-interval '90 days'),
+  UNIQUE(target_id,recipe_hash),CHECK(epoch=seed_cutoff-interval '2160 hours'),
   CHECK(date_trunc('minute',seed_cutoff)=seed_cutoff)
  );
  CREATE TABLE stand_seed_ingress.live_measurement (
@@ -142,10 +142,21 @@ BEGIN
   PRIMARY KEY(target_id,hold_id),FOREIGN KEY(target_id,well_id) REFERENCES stand_seed_ingress.member(target_id,well_id),
   CHECK(start_at<end_at),CHECK(released_at IS NULL OR capture_sha256 IS NOT NULL)
  );
+ CREATE INDEX stand_seed_active_hold ON stand_seed_ingress.input_hold(target_id,well_id,start_at,end_at) WHERE released_at IS NULL;
+ CREATE FUNCTION stand_seed_ingress.guard_input_hold() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
+ BEGIN
+  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'immutable stand input hold';END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('stand-seed:'||NEW.target_id::text,0));
+  IF TG_OP='INSERT' AND (NEW.capture_sha256 IS NOT NULL OR NEW.released_at IS NOT NULL) THEN RAISE EXCEPTION 'active hold must precede capture';END IF;
+  IF TG_OP='UPDATE' AND (NEW.capture_sha256 IS DISTINCT FROM OLD.capture_sha256 OR NEW.released_at IS DISTINCT FROM OLD.released_at) THEN RAISE EXCEPTION 'immutable capture receipt adapter required before hold release';END IF;
+  IF TG_OP='UPDATE' AND ((NEW.target_id,NEW.hold_id,NEW.well_id,NEW.start_at,NEW.end_at) IS DISTINCT FROM (OLD.target_id,OLD.hold_id,OLD.well_id,OLD.start_at,OLD.end_at) OR (OLD.capture_sha256 IS NOT NULL AND NEW.capture_sha256 IS DISTINCT FROM OLD.capture_sha256) OR (OLD.released_at IS NOT NULL AND NEW IS DISTINCT FROM OLD)) THEN RAISE EXCEPTION 'immutable stand input hold identity';END IF;
+  RETURN NEW;
+ END $guard$;
+ CREATE TRIGGER stand_seed_hold_guard BEFORE INSERT OR UPDATE OR DELETE ON stand_seed_ingress.input_hold FOR EACH ROW EXECUTE FUNCTION stand_seed_ingress.guard_input_hold();
  ALTER TABLE stand_seed_ingress.live_state ENABLE ROW LEVEL SECURITY;
  ALTER TABLE stand_seed_ingress.live_measurement ENABLE ROW LEVEL SECURITY;
  REVOKE ALL ON ALL TABLES IN SCHEMA stand_seed_ingress FROM PUBLIC;
- CREATE FUNCTION stand_seed_ingress.guard_state() RETURNS trigger LANGUAGE plpgsql AS $guard$
+ CREATE FUNCTION stand_seed_ingress.guard_state() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
  DECLARE next_slot timestamptz;
  BEGIN
   IF TG_OP='INSERT' THEN
@@ -154,18 +165,18 @@ BEGIN
   END IF;
   IF (NEW.target_id,NEW.recipe_hash,NEW.cohort_hash,NEW.plan_hash,NEW.epoch,NEW.seed_cutoff) IS DISTINCT FROM (OLD.target_id,OLD.recipe_hash,OLD.cohort_hash,OLD.plan_hash,OLD.epoch,OLD.seed_cutoff) THEN RAISE EXCEPTION 'immutable stand state identity'; END IF;
   IF OLD.committed_until=OLD.epoch-interval '1 microsecond' THEN next_slot:=OLD.epoch;
-  ELSIF OLD.committed_until<OLD.seed_cutoff-interval '1 day' THEN next_slot:=OLD.committed_until+interval '1 hour';
+  ELSIF OLD.committed_until<OLD.seed_cutoff-interval '24 hours' THEN next_slot:=OLD.committed_until+interval '1 hour';
   ELSE next_slot:=OLD.committed_until+interval '1 minute';END IF;
   IF NEW.committed_until<>OLD.committed_until AND (NEW.committed_until<>next_slot OR NEW.committed_until>date_trunc('minute',clock_timestamp())) THEN RAISE EXCEPTION 'invalid stand watermark transition';END IF;
   IF NEW.last_tick_at>clock_timestamp() THEN RAISE EXCEPTION 'future stand tick'; END IF;
   RETURN NEW;
  END $guard$;
  CREATE TRIGGER stand_seed_state_guard BEFORE INSERT OR UPDATE ON stand_seed_ingress.live_state FOR EACH ROW EXECUTE FUNCTION stand_seed_ingress.guard_state();
- CREATE FUNCTION stand_seed_ingress.guard_measurement() RETURNS trigger LANGUAGE plpgsql AS $guard$
+ CREATE FUNCTION stand_seed_ingress.guard_measurement() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
  DECLARE s stand_seed_ingress.live_state; v record; expected text[]:=ARRAY['F_out','Ia','Ib','Ic','Ped_load','CosF','R_izol','Motor_winding_temperature','Pump_intake_pressure_kgs','Annulus_pressure','Vibration_X','Vibration_Y','Vibration_Z','I_disbalance','U_disbalance','DHS_state','Pump_discharge_pressure','Pump_intake_temperature','Pump_discharge_flow'];
  BEGIN
   SELECT * INTO STRICT s FROM stand_seed_ingress.live_state WHERE target_id=NEW.target_id AND recipe_hash=NEW.recipe_hash;
-  IF NEW.measured_at<s.epoch OR NEW.measured_at>date_trunc('minute',clock_timestamp()) OR date_trunc('minute',NEW.measured_at)<>NEW.measured_at OR (NEW.measured_at<s.seed_cutoff-interval '1 day' AND mod(extract(epoch FROM NEW.measured_at-s.epoch)::numeric,3600)<>0) THEN RAISE EXCEPTION 'invalid stand measurement time'; END IF;
+  IF NEW.measured_at<s.epoch OR NEW.measured_at>date_trunc('minute',clock_timestamp()) OR date_trunc('minute',NEW.measured_at)<>NEW.measured_at OR (NEW.measured_at<s.seed_cutoff-interval '24 hours' AND mod(extract(epoch FROM NEW.measured_at-s.epoch)::numeric,3600)<>0) THEN RAISE EXCEPTION 'invalid stand measurement time'; END IF;
   IF jsonb_typeof(NEW.values)<>'object' OR (SELECT count(*) FROM jsonb_object_keys(NEW.values))<>19 OR NOT NEW.values ?& expected THEN RAISE EXCEPTION 'exact19 values required';END IF;
   FOR v IN SELECT * FROM jsonb_each(NEW.values) LOOP
    IF jsonb_typeof(v.value) NOT IN ('null','number') OR (jsonb_typeof(v.value)='number' AND ((v.value::text)::float8 IN ('Infinity'::float8,'-Infinity'::float8,'NaN'::float8))) THEN RAISE EXCEPTION 'finite numeric stand value required'; END IF;

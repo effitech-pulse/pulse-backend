@@ -217,3 +217,22 @@ type StandSeedCollectionProgress struct {
 	HistoryReady   bool       `json:"history_ready"`
 	CollectionMode string     `json:"collection_mode"`
 }
+
+type StandSeedRetentionPolicy struct {
+	TargetID     string `json:"target_id"`
+	RecipeSHA256 string `json:"recipe_sha256"`
+	Policy       string `json:"policy"`
+}
+
+// StandSeedRetentionEligible preserves original epoch-aligned hour points, never averages.
+func StandSeedRetentionEligible(at, epoch, serverNow time.Time) bool {
+	now := serverNow.UTC().Truncate(time.Minute)
+	if at.Before(epoch) || at.After(now) || !at.Equal(at.Truncate(time.Minute)) {
+		return false
+	}
+	hourly := (at.Unix()-epoch.Unix())%3600 == 0
+	if hourly {
+		return at.Before(now.Add(-90 * 24 * time.Hour))
+	}
+	return at.Before(now.Add(-24 * time.Hour))
+}

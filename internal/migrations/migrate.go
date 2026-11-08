@@ -393,5 +393,14 @@ func validateStandSeedSchema(ctx context.Context, tx pgx.Tx) error {
 	if !valid {
 		return fmt.Errorf("invalid stand seed upstream lineage")
 	}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=to_regclass('telemetry_stand_seed_owned') AND indisvalid AND indisready)
+ AND (current_schema()<>'dev_stand' OR (
+ (SELECT count(*)=2 FROM pg_index WHERE indexrelid IN(to_regclass('stand_seed_ingress.stand_seed_measurement_time'),to_regclass('stand_seed_ingress.stand_seed_active_hold')) AND indisvalid AND indisready)
+ AND (SELECT count(*)=3 FROM pg_trigger WHERE NOT tgisinternal AND tgenabled='O' AND (tgrelid,tgname) IN ((to_regclass('stand_seed_ingress.live_state'),'stand_seed_state_guard'),(to_regclass('stand_seed_ingress.live_measurement'),'stand_seed_measurement_guard'),(to_regclass('stand_seed_ingress.input_hold'),'stand_seed_hold_guard')))))`).Scan(&valid); err != nil {
+		return err
+	}
+	if !valid {
+		return fmt.Errorf("incomplete stand seed ownership/retention indexes or guards")
+	}
 	return nil
 }

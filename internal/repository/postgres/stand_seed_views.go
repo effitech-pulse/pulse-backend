@@ -45,9 +45,25 @@ func publishStandViewsTx(ctx context.Context, tx pgx.Tx, b domain.StandSeedBindi
 			continue
 		}
 		var safe bool
-		e := tx.QueryRow(ctx, `SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolbypassrls AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid) AND NOT EXISTS(SELECT 1 FROM pg_namespace n WHERE n.nspname IN ('public','dev_stand','stand_seed_dataset','stand_seed_ingress') AND has_schema_privilege(pg_roles.oid,n.oid,'CREATE')) AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dev_stand' AND c.relkind IN ('r','p','v','m') AND (has_table_privilege(pg_roles.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(pg_roles.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) FROM pg_roles WHERE rolname=$1`, role).Scan(&safe)
+		e := tx.QueryRow(ctx, `SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolbypassrls AND NOT has_database_privilege(pg_roles.oid,current_database(),'CREATE') AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid) AND NOT EXISTS(SELECT 1 FROM pg_namespace n WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema' AND has_schema_privilege(pg_roles.oid,n.oid,'CREATE')) AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema','stand_seed_dataset','stand_seed_ingress') AND c.relkind IN ('r','p','v','m') AND (has_table_privilege(pg_roles.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(pg_roles.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) FROM pg_roles WHERE rolname=$1`, role).Scan(&safe)
 		if e != nil || !safe {
 			return fmt.Errorf("dedicated nonprivileged stand roles required")
+		}
+	}
+	// A dedicated role cannot inherit unrelated sequence access or broad view grants.
+	for _, role := range []string{reader, writer} {
+		if role == "" {
+			continue
+		}
+		var safe bool
+		e := tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema' AND CASE WHEN c.relkind='S' THEN has_sequence_privilege($1,c.oid,'USAGE,SELECT,UPDATE') ELSE false END)
+ AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stand_seed_dataset' AND c.relkind='v' AND (has_table_privilege($1,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege($1,c.oid,'INSERT,UPDATE,REFERENCES')))
+ AND ($1<>$2 OR NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p','v','m') AND ((n.nspname='stand_seed_ingress' AND c.relname NOT IN ('live_state','live_measurement')) OR (n.nspname='stand_seed_dataset' AND c.relname NOT IN ('registry','live_binding'))) AND (has_table_privilege($1,c.oid,'SELECT') OR has_any_column_privilege($1,c.oid,'SELECT'))))`, role, writer).Scan(&safe)
+		if e != nil {
+			return fmt.Errorf("check dedicated stand privileges: %w", e)
+		}
+		if !safe {
+			return fmt.Errorf("dedicated stand role has unrelated privileges")
 		}
 	}
 	if reader != "" {

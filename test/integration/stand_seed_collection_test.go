@@ -286,6 +286,16 @@ func TestStandSeedCollectionRollbackAfterFirst512AndCurrentAuthority(t *testing.
 func TestStandSeedCollectionHTTPConnectorAndExplicitHandoff(t *testing.T) {
 	p, r, b := standUpstreamFixture(t)
 	ctx := legacyResearchFixtureContext()
+	t.Cleanup(func() {
+		var profile int
+		var opTotal, opIndexes, upTotal, upIndexes int64
+		e := p.QueryRow(ctx, `SELECT (SELECT (config->>'profile_version')::integer FROM telemetry_source WHERE id=$1),pg_total_relation_size('telemetry_measurement'),pg_indexes_size('telemetry_measurement'),pg_total_relation_size('stand_seed_ingress.live_measurement'),pg_indexes_size('stand_seed_ingress.live_measurement')`, b.SourceID).Scan(&profile, &opTotal, &opIndexes, &upTotal, &upIndexes)
+		if e != nil {
+			t.Error("functional fixture readback", e)
+			return
+		}
+		t.Logf("functional fixture source_profile=%d expected=%d operational_total=%d indexes=%d upstream_total=%d indexes=%d", profile, b.SourceProfileVersion, opTotal, opIndexes, upTotal, upIndexes)
+	})
 	if e := r.PublishStandSeedUpstream(ctx, b.TargetID, "", "", b); e != nil {
 		t.Fatal(e)
 	}
