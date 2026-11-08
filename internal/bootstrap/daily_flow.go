@@ -4,13 +4,15 @@ import (
 	"context"
 	"time"
 
+	"fmt"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/dailyflow"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
-func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catalog, scope service.FundScope, now time.Time) (*service.DailyFlow, error) {
+func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catalog, scope service.FundScope, now time.Time, standStores ...standDailyStore) (*service.DailyFlow, error) {
 	if err := config.ValidateDailyFlow(c); err != nil {
 		return nil, err
 	}
@@ -19,6 +21,27 @@ func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catal
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if c.DailyFlowMode == "stand_synthetic" {
+		if len(standStores) != 1 || standStores[0] == nil {
+			return nil, fmt.Errorf("stand daily receipt reader required")
+		}
+		retained, e := dailyflow.NewDev(now)
+		if e != nil {
+			return nil, e
+		}
+		profile, e := standStores[0].StandSeedDailyFlowProfile(ctx, c.StandSeedTargetID, c.StandSeedRecipeSHA256, retained.Profile())
+		if e != nil {
+			return nil, e
+		}
+		provider, e := service.NewStandDailyFlowProvider(profile, c.StandSeedTargetID, c.StandSeedRecipeSHA256, standStores[0], retained)
+		if e != nil {
+			return nil, e
+		}
+		if e = service.ValidateDailyFlowCohort(ctx, scope, profile); e != nil {
+			return nil, e
+		}
+		return service.NewDailyFlow(catalog, scope, provider, spreadsheet.DailyFlowWriter{}, c.DailyFlowMode), nil
+	}
 	var p *dailyflow.Provider
 	var err error
 	if c.DailyFlowMode == "dev_synthetic" {
@@ -33,4 +56,9 @@ func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catal
 		return nil, err
 	}
 	return service.NewDailyFlow(catalog, scope, p, spreadsheet.DailyFlowWriter{}, c.DailyFlowMode), nil
+}
+
+type standDailyStore interface {
+	service.StandSeedDailyReader
+	StandSeedDailyFlowProfile(context.Context, string, string, domain.DailyFlowProfile) (domain.DailyFlowProfile, error)
 }

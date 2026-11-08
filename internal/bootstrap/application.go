@@ -97,7 +97,7 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			Dashboards: dashboards,
 		},
 	}
-	server.DailyFlow, err = buildDailyFlow(ctx, c, server.Catalog, scope, time.Now())
+	server.DailyFlow, err = buildDailyFlow(ctx, c, server.Catalog, scope, time.Now(), store)
 	if err != nil {
 		_ = client.Close()
 		pool.Close()

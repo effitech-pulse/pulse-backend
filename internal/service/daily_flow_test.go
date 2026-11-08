@@ -257,3 +257,37 @@ func TestDailyFlowScopeDependencyError(t *testing.T) {
 		t.Fatalf("cohort must be controlled503: %v", e)
 	}
 }
+
+func TestStandDailyReadPreservesRetainedViewAndAggregateGuard(t *testing.T) {
+	s, original, _ := dailySetup(t)
+	base, e := s.Read(internalFixtureContext(), 1001, domain.DailyFlowQuery{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	aggregate := original.Profile()
+	aggregate.StartDate = "2026-08-10"
+	aggregate.EndDate = "2026-11-07"
+	aggregate.RecipeVersion = "stand-physical-v1"
+	aggregate.DatasetVersion = "stand-seed-daily-v1"
+	s.provider = &StandDailyFlowProvider{profile: aggregate, owned: map[int64]bool{}, retained: original}
+	s.mode = "stand_synthetic"
+	view, e := s.Read(internalFixtureContext(), 1001, domain.DailyFlowQuery{})
+	if e != nil || view.View.ViewID != base.View.ViewID || view.View.EndDate != "2026-10-24" || view.View.Source.ExpectedDefinition != "synthetic_reference" {
+		t.Fatal("retained source changed", e, view)
+	}
+	if _, e = s.Read(internalFixtureContext(), 1001, domain.DailyFlowQuery{StartDate: "2026-11-07", EndDate: "2026-11-07"}); e == nil {
+		t.Fatal("old source range expanded")
+	}
+	provider := s.provider.(*StandDailyFlowProvider)
+	provider.profile.CohortManifestSHA256 = "wrong"
+	if _, e = s.Read(internalFixtureContext(), 1001, domain.DailyFlowQuery{}); e == nil {
+		t.Fatal("retained source bypassed aggregate binding")
+	}
+}
+func TestStandDailyPhysicalSourceDefinition(t *testing.T) {
+	profile := domain.DailyFlowProfile{DatasetVersion: "stand-seed-daily-v1", RecipeVersion: "stand-physical-v1", StartDate: "2026-11-07", EndDate: "2026-11-07"}
+	view, e := dailyView(context.Background(), 1, "2026-11-07", "2026-11-07", profile, "stand_synthetic", []domain.DailyFlowSourceRow{{Date: "2026-11-07", RecordState: "present", ActualHundredths: ptr(int64(0))}})
+	if e != nil || view.Source.Kind != "stand_synthetic" || view.Source.ExpectedDefinition != "stand_physical_nominal_without_degradation_v1" || view.Rows[0].Actual == nil || *view.Rows[0].Actual != 0 || view.Rows[0].Expected != nil {
+		t.Fatal(view, e)
+	}
+}

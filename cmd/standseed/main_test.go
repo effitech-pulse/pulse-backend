@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/effitech-pulse/pulse-backend/internal/bootstrap"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
@@ -353,5 +354,84 @@ func TestStandSeedPeopleHierarchy(t *testing.T) {
 		if a.JobTitle == "" || !strings.ContainsAny(a.JobTitle, "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯабвгдежзиклмнопрстуфхцчшщэюя") {
 			t.Fatal("missing Russian job title")
 		}
+	}
+}
+
+type wiringOperator struct {
+	lock        domain.StandSeedLock
+	mode, phase string
+	closed      bool
+	deny        bool
+}
+
+func (o *wiringOperator) ObserveStandSeed(context.Context) (domain.StandSeedLock, error) {
+	return o.lock, nil
+}
+func (o *wiringOperator) ExecuteStandSeedPhase(_ context.Context, mode, phase string, p domain.StandSeedPlan) (domain.StandSeedReport, error) {
+	o.mode, o.phase = mode, phase
+	if o.deny {
+		return domain.StandSeedReport{}, domain.NewError(domain.Forbidden, "revoked_current_authority")
+	}
+	return domain.StandSeedReport{Fingerprint: p.Fingerprint, Mode: mode, Phase: phase, Status: "phase_completed", Completed: true}, nil
+}
+func (o *wiringOperator) Close() { o.closed = true }
+func TestStandSeedWiredCLIPhasesAndResume(t *testing.T) {
+	var c domain.StandSeedConfig
+	if e := decodeFile("../../configs/stand-seed-v1.json", &c); e != nil {
+		t.Fatal(e)
+	}
+	p, e := service.PlanStandSeed(c)
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw, _ := json.Marshal(c)
+	hash := sha256.Sum256(raw)
+	h := strings.Repeat("c", 64)
+	lock := domain.StandSeedLock{SchemaVersion: 1, TargetID: "265a3ee6-f68d-41b8-92f7-beac12dba324", DatabaseIdentity: "isolated/db", Schema: "dev_stand", SchemaVersionDB: 30, RuntimeSHA256: h, SourceSHA256: h, ConfigSHA256: hex.EncodeToString(hash[:]), CapabilitiesSHA256: h, ModelSHA256: h, CohortSHA256: h, SourceProfilesSHA256: h}
+	dir, e := filepath.EvalSymlinks(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Chmod(dir, 0700); e != nil {
+		t.Fatal(e)
+	}
+	lockFile := filepath.Join(dir, "lock.json")
+	raw, _ = json.Marshal(lock)
+	if e = os.WriteFile(lockFile, raw, 0600); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("STAND_SEED_DATABASE_URL", "postgres://owned-dsn/isolated")
+	t.Setenv("DATABASE_URL", "postgres://forbidden-fallback/live")
+	for _, mode := range []string{"apply", "resume", "verify"} {
+		for _, phase := range []string{"catalog", "people", "domain", "tasks"} {
+			o := &wiringOperator{lock: lock}
+			open := func(_ context.Context, actual domain.StandSeedPlan, options bootstrap.StandSeedOperatorOptions) (standOperator, error) {
+				if actual.Fingerprint != p.Fingerprint || options.DatabaseURL != "postgres://owned-dsn/isolated" || options.TargetID != lock.TargetID || options.CredentialsOut != filepath.Join(dir, "new81-credentials.json") {
+					t.Fatal("incorrect explicit wiring")
+				}
+				return o, nil
+			}
+			var output bytes.Buffer
+			e = runWithOperator([]string{mode, "--apply", "--phase", phase, "--config", "../../configs/stand-seed-v1.json", "--lock", lockFile, "--state-dir", dir}, &output, open)
+			if e != nil || o.mode != mode || o.phase != phase || !o.closed || !strings.Contains(output.String(), "phase_completed") {
+				t.Fatal(mode, phase, e, output.String())
+			}
+		}
+	}
+	revoked := &wiringOperator{lock: lock, deny: true}
+	var output bytes.Buffer
+	e = runWithOperator([]string{"resume", "--apply", "--phase", "people", "--config", "../../configs/stand-seed-v1.json", "--lock", lockFile, "--state-dir", dir}, &output, func(context.Context, domain.StandSeedPlan, bootstrap.StandSeedOperatorOptions) (standOperator, error) {
+		return revoked, nil
+	})
+	if e == nil || output.Len() != 0 || !revoked.closed {
+		t.Fatal("revoked authority emitted completion", e, output.String())
+	}
+	observed := &wiringOperator{lock: lock}
+	output.Reset()
+	e = runWithOperator([]string{"preflight", "--observe", "--target-id", lock.TargetID, "--config", "../../configs/stand-seed-v1.json", "--runtime-evidence", filepath.Join(dir, "evidence.json")}, &output, func(context.Context, domain.StandSeedPlan, bootstrap.StandSeedOperatorOptions) (standOperator, error) {
+		return observed, nil
+	})
+	if e != nil || observed.mode != "" || !strings.Contains(output.String(), lock.DatabaseIdentity) {
+		t.Fatal("observation mutated phase", e)
 	}
 }

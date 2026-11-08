@@ -94,7 +94,7 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if s.mode == "off" || s.mode == "" {
 		return domain.DailyFlowResult{Enabled: false}, nil
 	}
-	if (s.mode != "synthetic" && s.mode != "dev_synthetic") || s.provider == nil {
+	if (s.mode != "synthetic" && s.mode != "dev_synthetic" && s.mode != "stand_synthetic") || s.provider == nil {
 		return fail(dailyUnavailable())
 	}
 	profile := s.provider.Profile()
@@ -116,6 +116,14 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	}
 	if err = ValidateDailyFlowCohort(ctx, s.scope, profile); err != nil {
 		return fail(err)
+	}
+	if presentation, ok := s.provider.(interface {
+		PresentationProfile(int64) (domain.DailyFlowProfile, error)
+	}); ok {
+		profile, err = presentation.PresentationProfile(id)
+		if err != nil {
+			return fail(dailyUnavailable())
+		}
 	}
 	start, end, err := dailyInterval(q, profile)
 	if err != nil {
@@ -170,6 +178,12 @@ func dailyNumber(v *int64) *float64 {
 }
 func dailyView(ctx context.Context, id int64, start, end string, p domain.DailyFlowProfile, scenario string, input []domain.DailyFlowSourceRow) (domain.DailyFlowView, error) {
 	view := domain.DailyFlowView{Enabled: true, SchemaVersion: "daily-flow-v1", WellID: strconv.FormatInt(id, 10), StartDate: start, EndDate: end, CalendarTimezone: "Europe/Moscow", Quantity: "liquid_rate", Unit: "m3/day", DatasetVersion: p.DatasetVersion, Source: domain.DailyFlowSource{Kind: "test_generated", Synthetic: true, Label: "Тестовые данные", ExpectedDefinition: "synthetic_reference", ScenarioCode: scenario, RecipeVersion: p.RecipeVersion, ManifestSHA256: p.ManifestSHA256, DatasetSHA256: p.DatasetSHA256}, Available: domain.DailyFlowRange{StartDate: p.StartDate, EndDate: p.EndDate}, Rows: []domain.DailyFlowRow{}}
+	if p.RecipeVersion == "stand-physical-v1" {
+		view.Source.Kind = "stand_synthetic"
+		view.Source.Label = "Синтетический физический сценарий стенда"
+		view.Source.ExpectedDefinition = "stand_physical_nominal_without_degradation_v1"
+	}
+
 	if len(input) > 90 {
 		return view, dailyUnavailable()
 	}

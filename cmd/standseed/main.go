@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/bootstrap"
+	appconfig "github.com/effitech-pulse/pulse-backend/internal/config"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
@@ -40,7 +41,7 @@ func decodeFile(path string, dst any) error {
 	return nil
 }
 
-// validateCredentialsPath не создаёт файл. Публикация случайных паролей принадлежит people phase.
+// validateCredentialsPath не создаёт файл. Private81 публикуются только после write admission.
 func validateCredentialsPath(path string) error {
 	if !filepath.IsAbs(path) {
 		return fmt.Errorf("absolute credentials-out required")
@@ -67,7 +68,20 @@ func validateCredentialsPath(path string) error {
 	}
 	return nil
 }
+
+type standOperator interface {
+	service.StandSeedRuntimePort
+	service.StandSeedPhasePort
+	Close()
+}
+type standOperatorFactory func(context.Context, domain.StandSeedPlan, bootstrap.StandSeedOperatorOptions) (standOperator, error)
+
 func run(args []string, w io.Writer) error {
+	return runWithOperator(args, w, func(ctx context.Context, p domain.StandSeedPlan, o bootstrap.StandSeedOperatorOptions) (standOperator, error) {
+		return bootstrap.OpenStandSeedOperator(ctx, p, o)
+	})
+}
+func runWithOperator(args []string, w io.Writer, open standOperatorFactory) error {
 	if len(args) == 0 {
 		return fmt.Errorf("command required: plan, preflight, apply, resume, verify, collect, model, retention")
 	}
@@ -84,8 +98,17 @@ func run(args []string, w io.Writer) error {
 	stateDir := flags.String("state-dir", "", "private operator state directory")
 	phase := flags.String("phase", "", "catalog, people, upstream, domain, tasks")
 	apply := flags.Bool("apply", false, "explicitly authorize writes")
-	credentialsOut := flags.String("credentials-out", "", "private credential path for people phase")
+	credentialsOut := flags.String("credentials-out", "", "private credential path reused for newly owned81")
 	cycles := flags.Int("max-cycles", 0, "bounded collection cycles")
+	observe := flags.Bool("observe", false, "read fresh external evidence and actual DB identity without writes")
+	targetID := flags.String("target-id", "", "canonical isolated target UUID for observation")
+	runtimeEvidence := flags.String("runtime-evidence", "", "independent fresh private0600 evidence JSON")
+	operatorCredentials := flags.String("operator-credentials", "", "existing actual operator private0600 credentials")
+	recipeDirectory := flags.String("recipe-directory", "", "immutable Data domain export directory")
+	recipeManifestSHA := flags.String("recipe-manifest-sha256", "", "exact manifest.json SHA256")
+	uaOperatorProfile := flags.String("ua-operator-profile", "", "protected existing UA maintenance profile")
+	uaPolicy := flags.String("ua-policy", os.Getenv("UA_POLICY_PATH"), "existing approved UA policy JSON")
+	uaLedger := flags.String("ua-ledger", os.Getenv("UA_LEDGER_PATH"), "existing UA ledger path; no implicit activation")
 	deadline := flags.Duration("deadline", 0, "bounded operator duration")
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 {
 		return fmt.Errorf("invalid standseed flags")
@@ -116,12 +139,24 @@ func run(args []string, w io.Writer) error {
 			return fmt.Errorf("state-dir must be existing private0700 directory")
 		}
 	}
-	if *lockPath == "" {
+	if *observe && (mode != "preflight" || *apply) {
+		return fmt.Errorf("--observe is read-only preflight only")
+	}
+	if *lockPath == "" && !*observe {
 		return fmt.Errorf("approved --lock required")
 	}
 	var lock domain.StandSeedLock
-	if err = decodeFile(*lockPath, &lock); err != nil {
-		return err
+	if !*observe {
+		if err = decodeFile(*lockPath, &lock); err != nil {
+			return err
+		}
+		if *targetID != "" && *targetID != lock.TargetID {
+			return fmt.Errorf("target-id/lock mismatch")
+		}
+		*targetID = lock.TargetID
+	}
+	if *targetID == "" {
+		return fmt.Errorf("explicit target-id required for observation")
 	}
 	// No DATABASE_URL fallback and no adapter connection before explicit operator intent.
 	if *apply && os.Getenv("STAND_SEED_DATABASE_URL") == "" {
@@ -133,7 +168,39 @@ func run(args []string, w io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
-	runner := bootstrap.NewStandSeed(nil, nil).WithLock(lock)
+	if mode == "verify" && !*apply {
+		return fmt.Errorf("phase verification requires --apply for own temporary authenticated sessions")
+	}
+	if *apply && *stateDir == "" {
+		return fmt.Errorf("existing private --state-dir required")
+	}
+	if *runtimeEvidence == "" {
+		*runtimeEvidence = filepath.Join(*stateDir, "runtime-evidence.json")
+	}
+	if *operatorCredentials == "" {
+		*operatorCredentials = filepath.Join(*stateDir, "operator.json")
+	}
+	if *credentialsOut == "" {
+		*credentialsOut = filepath.Join(*stateDir, "new81-credentials.json")
+	}
+	if *apply {
+		if err = validateCredentialsPath(*credentialsOut); err != nil {
+			return err
+		}
+	}
+	operator, err := open(ctx, p, bootstrap.StandSeedOperatorOptions{DatabaseURL: os.Getenv("STAND_SEED_DATABASE_URL"), TargetID: *targetID, RuntimeEvidencePath: *runtimeEvidence, OperatorCredentialsPath: *operatorCredentials, CredentialsOut: *credentialsOut, RecipeDirectory: *recipeDirectory, RecipeManifestSHA256: *recipeManifestSHA, UAOperatorProfile: *uaOperatorProfile, Application: appconfig.Config{UAPolicyPath: *uaPolicy, UALedgerPath: *uaLedger, FileCheckMode: os.Getenv("FILE_CHECK_MODE")}})
+	if err != nil {
+		return err
+	}
+	defer operator.Close()
+	if *observe {
+		actual, err := operator.ObserveStandSeed(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(w).Encode(actual)
+	}
+	runner := bootstrap.NewStandSeed(operator, operator).WithLock(lock)
 	result, err := runner.RunStandSeed(ctx, mode, *phase, p)
 	if err != nil {
 		return err

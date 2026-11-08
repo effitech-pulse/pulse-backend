@@ -244,3 +244,19 @@ func TestStandSeedDomainExistingPhasesPartitionSchedule(t *testing.T) {
 		t.Fatal("unowned phase accepted")
 	}
 }
+
+func TestStandDailyPresentationRetainedRange(t *testing.T) {
+	old := &standDailyFixture{profile: domain.DailyFlowProfile{DatasetVersion: "old", StartDate: "2026-07-27", EndDate: "2026-10-24"}}
+	p := &StandDailyFlowProvider{profile: domain.DailyFlowProfile{DatasetVersion: "new", StartDate: "2026-08-10", EndDate: "2026-11-07", Members: []domain.DailyFlowMember{{WellID: 1}, {WellID: 2}}}, owned: map[int64]bool{2: true}, retained: old}
+	a, e := p.PresentationProfile(1)
+	if e != nil || a.EndDate != "2026-10-24" {
+		t.Fatal(a, e)
+	}
+	b, e := p.PresentationProfile(2)
+	if e != nil || b.EndDate != "2026-11-07" {
+		t.Fatal(b, e)
+	}
+	if _, e = p.PresentationProfile(3); e == nil {
+		t.Fatal("unknown member presentation accepted")
+	}
+}

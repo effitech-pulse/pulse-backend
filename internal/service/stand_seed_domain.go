@@ -348,3 +348,17 @@ func (p *StandDailyFlowProvider) Read(ctx context.Context, well int64, start, en
 	}
 	return out, nil
 }
+
+// PresentationProfile keeps the retained source's original dates/definition.
+// The caller must validate the aggregate Profile binding before selecting it.
+func (s *StandDailyFlowProvider) PresentationProfile(id int64) (domain.DailyFlowProfile, error) {
+	for _, member := range s.profile.Members {
+		if member.WellID == id {
+			if s.owned[id] {
+				return s.Profile(), nil
+			}
+			return s.retained.Profile(), nil
+		}
+	}
+	return domain.DailyFlowProfile{}, fmt.Errorf("well outside captured stand daily membership")
+}

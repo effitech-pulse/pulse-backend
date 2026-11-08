@@ -22,6 +22,8 @@ type Config struct {
 	UAAppEventsPerDay       int
 	UAAccountPostsPerMinute int
 	UAAppPostsPerMinute     int
+	StandSeedTargetID       string
+	StandSeedRecipeSHA256   string
 	DailyFlowMode           string
 	DevDatasetTargetID      string
 	AuditRetentionDays      int
@@ -98,6 +100,8 @@ func Load() (Config, error) {
 		UAPolicyPath:                 env("UA_POLICY_PATH", ""),
 		UALedgerPath:                 env("UA_LEDGER_PATH", ""),
 		DailyFlowMode:                env("DAILY_FLOW_MODE", "off"),
+		StandSeedTargetID:            env("STAND_SEED_TARGET_ID", ""),
+		StandSeedRecipeSHA256:        env("STAND_SEED_RECIPE_SHA256", ""),
 		DevDatasetTargetID:           env("DEV_DATASET_TARGET_ID", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),
 		CollectionJobManifest:        env("COLLECTION_JOB_MANIFEST", ""),
@@ -293,6 +297,12 @@ func validateCollectionJobConfig(c Config) error {
 // ValidateDailyFlow разрешает только фиксированный тестовый профиль.
 func ValidateDailyFlow(c Config) error {
 	if c.DailyFlowMode == "" || c.DailyFlowMode == "off" {
+		return nil
+	}
+	if c.DailyFlowMode == "stand_synthetic" {
+		if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "stand-fleet-v1" || !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).MatchString(c.StandSeedTargetID) || c.StandSeedTargetID == "00000000-0000-0000-0000-000000000000" || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(c.StandSeedRecipeSHA256) {
+			return fmt.Errorf("stand_synthetic requires exact local cohort stand-fleet-v1 target/recipe identity")
+		}
 		return nil
 	}
 	if c.DailyFlowMode == "dev_synthetic" {

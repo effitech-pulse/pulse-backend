@@ -14,3 +14,17 @@ func TestDailyFlowConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestStandDailyFlowConfig(t *testing.T) {
+	c := Config{DailyFlowMode: "stand_synthetic", AuthMode: "local", AppScope: "cohort", CohortVersion: "stand-fleet-v1", StandSeedTargetID: "09bfe3aa-4bc9-49dc-beb3-c919d5df05b8", StandSeedRecipeSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	if e := ValidateDailyFlow(c); e != nil {
+		t.Fatal(e)
+	}
+	for _, change := range []func(*Config){func(c *Config) { c.AuthMode = "legacy" }, func(c *Config) { c.AppScope = "research" }, func(c *Config) { c.CohortVersion = "dev100-v1" }, func(c *Config) { c.StandSeedTargetID = "" }, func(c *Config) { c.StandSeedRecipeSHA256 = "" }} {
+		invalid := c
+		change(&invalid)
+		if e := ValidateDailyFlow(invalid); e == nil {
+			t.Fatal("invalid stand daily accepted", invalid)
+		}
+	}
+}
