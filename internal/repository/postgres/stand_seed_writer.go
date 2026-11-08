@@ -14,6 +14,12 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
+// The six-GiB limit covers the complete logical upstream copy, including its ACK ledger.
+func standUpstreamBudgetFits(payload, ack, reserve int64) bool {
+	const capBytes = int64(6 * (1 << 30))
+	return payload >= 0 && ack >= 0 && reserve >= 0 && payload <= capBytes && ack <= capBytes-payload && reserve <= capBytes-payload-ack
+}
+
 type standTelemetryRow struct {
 	WellID int64               `json:"well_id"`
 	At     time.Time           `json:"measured_at"`
@@ -133,6 +139,16 @@ func insertStandTelemetryRows(ctx context.Context, tx pgx.Tx, w domain.Telemetry
 		}
 		return rows[i].At.Before(rows[j].At)
 	})
+	var payloadBytes, ackBytes int64
+	if e := tx.QueryRow(ctx, `SELECT pg_total_relation_size('stand_seed_ingress.live_measurement'::regclass),pg_total_relation_size('stand_seed_ingress.measurement_ack'::regclass)`).Scan(&payloadBytes, &ackBytes); e != nil {
+		return 0, 0, e
+	}
+	// The no-stat prototype allocates under180B/ACK;512B/key plus4MiB is conservative.
+	// Post-write actual allocation is checked again; rollback never counts as reclaimed space.
+	if !standUpstreamBudgetFits(payloadBytes, ackBytes, int64(len(rows))*512+4*1024*1024) {
+		return 0, 0, fmt.Errorf("stand upstream capacity exceeded")
+	}
+
 	inserted := 0
 	for start := 0; start < len(rows); start += 512 {
 		chunk := rows[start:min(start+512, len(rows))]
@@ -141,7 +157,7 @@ func insertStandTelemetryRows(ctx context.Context, tx pgx.Tx, w domain.Telemetry
 			return 0, 0, e
 		}
 		// Lock exact upstream keys before equality/ack; monotonic state needs no competing lock.
-		upstream, e := tx.Query(ctx, `SELECT u.well_id,u.measured_at,u.values=p.values AND u.quality='' AND u.content_sha256=p.sha256 AND (u.acknowledged_content_sha256 IS NULL OR u.acknowledged_content_sha256=p.sha256) FROM stand_seed_ingress.live_measurement u JOIN jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,values jsonb,sha256 text) ON p.well_id=u.well_id AND p.measured_at=u.measured_at WHERE u.target_id=$1 AND u.recipe_hash=$2 ORDER BY u.well_id,u.measured_at FOR UPDATE OF u`, b.TargetID, b.RecipeSHA256, raw)
+		upstream, e := tx.Query(ctx, `SELECT u.well_id,u.measured_at,u.values=p.values AND u.quality='' AND u.content_sha256=p.sha256 FROM stand_seed_ingress.live_measurement u JOIN jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,values jsonb,sha256 text) ON p.well_id=u.well_id AND p.measured_at=u.measured_at WHERE u.target_id=$1 AND u.recipe_hash=$2 ORDER BY u.well_id,u.measured_at FOR UPDATE OF u`, b.TargetID, b.RecipeSHA256, raw)
 		if e != nil {
 			return 0, 0, e
 		}
@@ -188,13 +204,12 @@ func insertStandTelemetryRows(ctx context.Context, tx pgx.Tx, w domain.Telemetry
 		if matches != len(chunk) {
 			return 0, 0, standSeedConflict()
 		}
-		// Already acknowledged keys retain their physical tuple as well as their receipt.
-		// Every exact upstream row is still locked above; update only pending ACKs.
-		if _, e = tx.Exec(ctx, `UPDATE stand_seed_ingress.live_measurement u SET acknowledged_at=clock_timestamp(),acknowledged_content_sha256=p.sha256 FROM jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.well_id=p.well_id AND u.measured_at=p.measured_at AND u.content_sha256=p.sha256 AND u.acknowledged_at IS NULL AND u.acknowledged_content_sha256 IS NULL`, b.TargetID, b.RecipeSHA256, raw); e != nil {
+		// The narrow immutable ledger records first acceptance without rewriting payload.
+		if _, e = tx.Exec(ctx, `INSERT INTO stand_seed_ingress.measurement_ack(target_id,well_id,measured_at,acknowledged_content_sha256) SELECT $1,p.well_id,p.measured_at,decode(p.sha256,'hex') FROM jsonb_to_recordset($2::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) ON CONFLICT DO NOTHING`, b.TargetID, raw); e != nil {
 			return 0, 0, e
 		}
-		// A duplicate needs no UPDATE, but every new or existing receipt must be exact.
-		if e = tx.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.live_measurement u JOIN jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) ON u.well_id=p.well_id AND u.measured_at=p.measured_at WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.content_sha256=p.sha256 AND u.acknowledged_at IS NOT NULL AND u.acknowledged_content_sha256=p.sha256`, b.TargetID, b.RecipeSHA256, raw).Scan(&matches); e != nil {
+		// ON CONFLICT is not proof: every locked key must have its exact original ACK.
+		if e = tx.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.measurement_ack a JOIN jsonb_to_recordset($2::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) ON a.well_id=p.well_id AND a.measured_at=p.measured_at WHERE a.target_id=$1 AND a.acknowledged_content_sha256=decode(p.sha256,'hex')`, b.TargetID, raw).Scan(&matches); e != nil {
 			return 0, 0, e
 		}
 		if matches != len(chunk) {
@@ -202,10 +217,10 @@ func insertStandTelemetryRows(ctx context.Context, tx pgx.Tx, w domain.Telemetry
 		}
 	}
 	var withinCap bool
-	if e := tx.QueryRow(ctx, `SELECT (SELECT count(*)<=6000000 FROM telemetry_measurement WHERE stand_seed_target_id=$1) AND pg_total_relation_size('telemetry_measurement'::regclass)<=6442450944`, b.TargetID).Scan(&withinCap); e != nil {
+	if e := tx.QueryRow(ctx, `SELECT (SELECT count(*)<=6000000 FROM telemetry_measurement WHERE stand_seed_target_id=$1) AND (SELECT count(*)<=6000000 FROM stand_seed_ingress.live_measurement WHERE target_id=$1) AND pg_total_relation_size('telemetry_measurement'::regclass)<=6442450944,pg_total_relation_size('stand_seed_ingress.live_measurement'::regclass),pg_total_relation_size('stand_seed_ingress.measurement_ack'::regclass)`, b.TargetID).Scan(&withinCap, &payloadBytes, &ackBytes); e != nil {
 		return 0, 0, e
 	}
-	if !withinCap {
+	if !withinCap || !standUpstreamBudgetFits(payloadBytes, ackBytes, 0) {
 		return 0, 0, fmt.Errorf("stand operational capacity exceeded")
 	}
 	return inserted, len(w.Points) - inserted, nil

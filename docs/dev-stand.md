@@ -284,3 +284,47 @@ refs/config digest, даже если он не активен. Дополнит
 -p 'test_*.py'`, `bash -n deployments/dev/dev.sh deployments/dev/init-db.sh
  deployments/dev/prepare-live-role.sh`. Actual producer→HTTP→Connector, checksum,
 ресурсы, restore и работа deployed model подтверждаются отдельно перед freeze.
+
+## Stand seed: revised30 storage compatibility
+
+Новый `stand-seed-v1` путь использует layout `stand-storage-ack-v2`: неизменяемая
+`stand_seed_ingress.live_measurement` хранит прежние19 каналов, а первый ACK
+создаётся в отдельной `measurement_ack` с raw32 SHA256, PK по target/well/time и
+FK cascade к payload. Operational insert, exact content/ownership proof, ACK,
+collection log, cursor и lease остаются одной транзакцией. Повторная страница
+не обновляет ни payload, ни существующий ACK. Удержанный input не удаляется;
+release hold остаётся закрыт до отдельного immutable-capture adapter.
+
+Это уточнение ещё не применённой к dev migration30 поверх29. Fresh upgrade и
+повторное применение проверяют PK/FK/hash CHECK/RLS/enabled ACK guard и отсутствие
+старых inline ACK columns. Старая изолированная30 с inline ACK несовместима:
+миграция останавливается, автоматического conversion/backfill нет. Архивные
+fixtures и их binary/receipts сохраняются отдельно. Предыдущий stand ACK writer
+несовместим с новой layout; обычные legacy/dev100 пути не переключаются ею.
+
+Producer получает только fixed-target `stand_seed_dataset.producer_budget`
+(target, recipe, logical measurement count, суммарные bytes payload+ACK). Reader
+сохраняет прежние4 views, без доступа к budget и ingress ledger. Проверка binding
+и registry материализуется в ограниченных внутренних CTE, чтобы fresh/no-stats
+чтение не повторяло её для каждого измерения; HTTP/values/identity не меняются.
+
+6GiB upstream cap относится к **сумме payload+ledger** со всеми indexes/TOAST/aux;
+6,000,000 logical keys считаются один раз. Operational copy имеет свой прежний cap.
+Остаются90d/hour +24h/minute,4,296,000 transient keys/copy,1.35 margin и13GiB резервов
+плюс actual backup. Forecast отдельно проверяет projected размер каждой копии и
+combined host free. Первый ACK больше не удваивает широкую payload row, но это
+не обещание вместимости: перед apply нужен fresh native producer→HTTP→Connector,
+first-ACK/replay и реальный disk/resource proof на согласованных source SHA.
+
+Test/operator receipt schema2 содержит payload, ACK и их суммарный upstream,
+флаги доступности counts/sizes и table-update/vacuum statistics со свойственным им
+lag. Full readback использует один REPEATABLE READ READ ONLY snapshot и общий5s
+context; страницы proof≤512 с PK lookups. Неуспешный proof не сериализует неизвестные
+counts как нули и не заменяет прошлую failed receipt.
+
+Перед возвратом предыдущего release остановите только own stand producer,
+collection и retention, верните прежние config/image/cohort/BI pointers. Revised30
+можно оставить после проверки generic compatibility; старый stand ACK binary не
+запускается на ней. Restore — в новый own target из проверенного backup. Не удаляйте
+новые payload/ACK/объекты автоматически после частичного seed; явное разрешение
+runtime apply и принятый capacity gate остаются обязательными.

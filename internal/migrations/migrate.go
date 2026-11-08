@@ -402,5 +402,20 @@ func validateStandSeedSchema(ctx context.Context, tx pgx.Tx) error {
 	if !valid {
 		return fmt.Errorf("incomplete stand seed ownership/retention indexes or guards")
 	}
+	if err = tx.QueryRow(ctx, `SELECT current_schema()<>'dev_stand' OR (
+ to_regclass('stand_seed_ingress.measurement_ack') IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='stand_seed_ingress' AND table_name='live_measurement' AND column_name IN ('acknowledged_at','acknowledged_content_sha256'))
+ AND (SELECT count(*)=5 FROM information_schema.columns WHERE table_schema='stand_seed_ingress' AND table_name='measurement_ack' AND is_nullable='NO' AND ((column_name='target_id' AND data_type='uuid') OR (column_name='well_id' AND data_type='bigint') OR (column_name IN ('measured_at','acknowledged_at') AND data_type='timestamp with time zone') OR (column_name='acknowledged_content_sha256' AND data_type='bytea')))
+ AND EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('stand_seed_ingress.measurement_ack') AND relrowsecurity)
+ AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('stand_seed_ingress.measurement_ack') AND contype='p' AND convalidated AND pg_get_constraintdef(oid)='PRIMARY KEY (target_id, well_id, measured_at)')
+ AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('stand_seed_ingress.measurement_ack') AND contype='f' AND convalidated AND confrelid=to_regclass('stand_seed_ingress.live_measurement') AND confdeltype='c' AND pg_get_constraintdef(oid)='FOREIGN KEY (target_id, well_id, measured_at) REFERENCES stand_seed_ingress.live_measurement(target_id, well_id, measured_at) ON DELETE CASCADE')
+ AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('stand_seed_ingress.measurement_ack') AND contype='c' AND convalidated AND pg_get_constraintdef(oid)='CHECK ((octet_length(acknowledged_content_sha256) = 32))')
+ AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('stand_seed_ingress.measurement_ack') AND tgname='stand_seed_ack_guard' AND tgenabled='O' AND tgtype=31 AND tgfoid=to_regprocedure('stand_seed_ingress.guard_ack()')))`).Scan(&valid); err != nil {
+		return err
+	}
+	if !valid {
+		return fmt.Errorf("incompatible stand seed storage layout: compact ACK ledger required")
+	}
+
 	return nil
 }

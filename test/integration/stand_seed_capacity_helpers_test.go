@@ -227,3 +227,10 @@ func TestStandSeedNativeCapacityFailureDoesNotHideUnaccountedProgress(t *testing
 		t.Fatal("unaccounted cursor jump hidden")
 	}
 }
+
+func TestStandSeedCapacityForecastChecksEachLogicalCopy(t *testing.T) {
+	f, e := capacityForecast(30000, 30000, 30000000, 60000000, 1000, 2000, 100000000000)
+	if e != nil || f.Fits || f.CopiesWithinCap || f.UpstreamProjectedBytes != 8592000000 || f.OperationalProjectedBytes != 4296000000 {
+		t.Fatal("independent6GiBcopy cap ignored", f, e)
+	}
+}

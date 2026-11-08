@@ -85,6 +85,9 @@ func capacityPerformance(pages []capacityPage, newRows int64, seconds float64) [
 }
 
 type capacityDiskForecast struct {
+	OperationalProjectedBytes  int64   `json:"operational_projected_bytes"`
+	UpstreamProjectedBytes     int64   `json:"upstream_projected_bytes"`
+	CopiesWithinCap            bool    `json:"copies_within_6gib_cap"`
 	TransientKeysPerCopy       int64   `json:"transient_keys_per_copy"`
 	OperationalBytesPerRow     float64 `json:"operational_bytes_per_row"`
 	UpstreamPostACKBytesPerRow float64 `json:"upstream_post_ack_bytes_per_row"`
@@ -108,7 +111,10 @@ func capacityForecast(opRows, upRows, opDelta, upDelta, fixed, backup, free int6
 		return f, fmt.Errorf("forecast overflow")
 	}
 	f.RequiredBytes = int64(scaled) + backup + reserve
-	f.Fits = free >= f.RequiredBytes
+	f.OperationalProjectedBytes = int64(math.Ceil(f.OperationalBytesPerRow * 4296000))
+	f.UpstreamProjectedBytes = int64(math.Ceil(f.UpstreamPostACKBytesPerRow * 4296000))
+	f.CopiesWithinCap = f.OperationalProjectedBytes <= 6*(1<<30) && f.UpstreamProjectedBytes <= 6*(1<<30)
+	f.Fits = free >= f.RequiredBytes && f.CopiesWithinCap
 	return f, nil
 }
 

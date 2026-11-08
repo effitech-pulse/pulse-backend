@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash"
@@ -177,6 +178,25 @@ type capacityReceipt struct {
 	ExternalEvidencePending   []string                         `json:"external_evidence_pending"`
 }
 
+// Schema2 omits unavailable proof-derived metrics after a failed readback.
+func (r capacityReceipt) MarshalJSON() ([]byte, error) {
+	type plain capacityReceipt
+	raw, e := json.Marshal(plain(r))
+	if e != nil {
+		return nil, e
+	}
+	var fields map[string]json.RawMessage
+	if e = json.Unmarshal(raw, &fields); e != nil {
+		return nil, e
+	}
+	if !r.After.CountsAvailable {
+		for _, k := range []string{"new_accepted_rows", "collection_unique_per_second", "persisted_progress_accounted", "forecast"} {
+			delete(fields, k)
+		}
+	}
+	return json.Marshal(fields)
+}
+
 // Explicit native operator: the only HTTP responder is the root-owned Python Data server.
 // No fixture generation/reset, direct telemetry INSERT, cursor adjustment or source mutation occurs here.
 func TestStandSeedNativeCapacityCollect(t *testing.T) {
@@ -197,7 +217,7 @@ func TestStandSeedNativeCapacityCollect(t *testing.T) {
 	}
 	var baseline capacityBaseline
 	baselineSHA, e := capacityReadPrivate(filepath.Join(dir, "baseline.json"), &baseline)
-	if e != nil || !capacitySHA.MatchString(os.Getenv("STAND_SEED_CAPACITY_BASELINE_SHA256")) || baselineSHA != os.Getenv("STAND_SEED_CAPACITY_BASELINE_SHA256") || baseline.BindingSHA256 != bindingSHA || baseline.TargetID != h.Binding.TargetID || baseline.BackendSHA != os.Getenv("STAND_SEED_CAPACITY_BACKEND_SHA") {
+	if e != nil || !capacitySHA.MatchString(os.Getenv("STAND_SEED_CAPACITY_BASELINE_SHA256")) || baselineSHA != os.Getenv("STAND_SEED_CAPACITY_BASELINE_SHA256") || h.StorageLayout != capacityStorageLayout || baseline.StorageLayout != capacityStorageLayout || baseline.BindingSHA256 != bindingSHA || baseline.TargetID != h.Binding.TargetID || baseline.BackendSHA != os.Getenv("STAND_SEED_CAPACITY_BACKEND_SHA") {
 		t.Fatal("private fresh capacity baseline mismatch")
 	}
 	output := os.Getenv("STAND_SEED_CAPACITY_RECEIPT_FILE")
@@ -222,7 +242,7 @@ func TestStandSeedNativeCapacityCollect(t *testing.T) {
 }
 func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline capacityBaseline, free, backup int64) (out capacityReceipt, err error) {
 	b := h.Binding
-	out = capacityReceipt{SchemaVersion: 1, Status: "failed", BackendSHA: baseline.BackendSHA, BindingSHA256: baseline.BindingSHA256, Mode: mode, SourceID: b.SourceID, TargetID: b.TargetID, RecipeSHA256: b.RecipeSHA256, Baseline: baseline, ExternalEvidencePending: []string{"reader_and_producer_0.5cpu_256mib_runtime_constraints", "reader_and_producer_peak_rss_exit_oom_evidence", "producer_physical_kernel_elapsed_and_overall_net_rate", "fresh_free_and_backup_measurement_provenance", "Task6_immutable_capture_hold_release"}}
+	out = capacityReceipt{SchemaVersion: 2, Status: "failed", BackendSHA: baseline.BackendSHA, BindingSHA256: baseline.BindingSHA256, Mode: mode, SourceID: b.SourceID, TargetID: b.TargetID, RecipeSHA256: b.RecipeSHA256, Baseline: baseline, ExternalEvidencePending: []string{"reader_and_producer_0.5cpu_256mib_runtime_constraints", "reader_and_producer_peak_rss_exit_oom_evidence", "producer_physical_kernel_elapsed_and_overall_net_rate", "fresh_free_and_backup_measurement_provenance", "Task6_immutable_capture_hold_release"}}
 	phase := "open_exact_capacity_db"
 	defer func() {
 		if err != nil {
@@ -257,7 +277,7 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 	}
 	// Do not call Apply: this operator never repairs or creates an already populated fixture.
 	var complete bool
-	if e = p.QueryRow(ctx, `SELECT (SELECT count(*)=3 FROM pg_index WHERE indexrelid IN(to_regclass('telemetry_stand_seed_owned'),to_regclass('stand_seed_ingress.stand_seed_measurement_time'),to_regclass('stand_seed_ingress.stand_seed_active_hold')) AND indisvalid AND indisready) AND (SELECT count(*)=3 FROM pg_trigger WHERE NOT tgisinternal AND tgenabled='O' AND (tgrelid,tgname) IN ((to_regclass('stand_seed_ingress.live_state'),'stand_seed_state_guard'),(to_regclass('stand_seed_ingress.live_measurement'),'stand_seed_measurement_guard'),(to_regclass('stand_seed_ingress.input_hold'),'stand_seed_hold_guard')))`).Scan(&complete); e != nil || !complete {
+	if e = p.QueryRow(ctx, `SELECT (SELECT count(*)=4 FROM pg_index WHERE indexrelid IN(to_regclass('stand_seed_ingress.measurement_ack_pkey'),to_regclass('telemetry_stand_seed_owned'),to_regclass('stand_seed_ingress.stand_seed_measurement_time'),to_regclass('stand_seed_ingress.stand_seed_active_hold')) AND indisvalid AND indisready) AND (SELECT count(*)=4 FROM pg_trigger WHERE NOT tgisinternal AND tgenabled='O' AND (tgrelid,tgname) IN ((to_regclass('stand_seed_ingress.live_state'),'stand_seed_state_guard'),(to_regclass('stand_seed_ingress.live_measurement'),'stand_seed_measurement_guard'),(to_regclass('stand_seed_ingress.input_hold'),'stand_seed_hold_guard'),(to_regclass('stand_seed_ingress.measurement_ack'),'stand_seed_ack_guard'))) AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='stand_seed_ingress' AND table_name='live_measurement' AND column_name='acknowledged_at')`).Scan(&complete); e != nil || !complete {
 		return out, fmt.Errorf("complete ownership/retention indexes and guard required")
 	}
 	r := postgres.New(p)
@@ -270,7 +290,7 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 		return out, e
 	}
 	out.Before = before
-	if before.SourceProfile != b.SourceProfileVersion || before.SourceConfigSHA256 != b.SourceConfigSHA256 || before.ProvenRows != before.OperationalRows || before.AcknowledgedRows != before.ProvenRows || baseline.Snapshot.UpstreamRows != 0 || baseline.Snapshot.OperationalRows != 0 || baseline.Snapshot.AcknowledgedRows != 0 {
+	if before.SourceProfile != b.SourceProfileVersion || before.SourceConfigSHA256 != b.SourceConfigSHA256 || before.ProvenRows != before.OperationalRows || before.AcknowledgedRows != before.ProvenRows || before.LedgerRows != before.AcknowledgedRows || baseline.Snapshot.UpstreamRows != 0 || baseline.Snapshot.OperationalRows != 0 || baseline.Snapshot.AcknowledgedRows != 0 {
 		return out, fmt.Errorf("exact fresh binding baseline required")
 	}
 	var disabled bool
@@ -307,6 +327,13 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 		out.Pages = append(out.Pages, *page)
 		out.OverlapDuplicates += int64(page.Duplicates)
 	}
+	fetch, commit := []float64{}, []float64{}
+	for _, page := range out.Pages {
+		fetch = append(fetch, page.FetchMS)
+		commit = append(commit, page.CommitMS)
+	}
+	out.FetchP95MS = capacityP95(fetch)
+	out.CommitP95MS = capacityP95(commit)
 	proofCtx, cancelProof := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelProof()
 	after, readErr := capacitySnapshotRead(proofCtx, p, b)
@@ -320,13 +347,7 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 	if out.CollectionSeconds > 0 {
 		out.CollectionUniquePerSecond = float64(out.NewAcceptedRows) / out.CollectionSeconds
 	}
-	fetch, commit := []float64{}, []float64{}
-	for _, page := range out.Pages {
-		fetch = append(fetch, page.FetchMS)
-		commit = append(commit, page.CommitMS)
-	}
-	out.FetchP95MS = capacityP95(fetch)
-	out.CommitP95MS = capacityP95(commit)
+
 	if e != nil {
 		if !out.ProgressAccounted {
 			out.Violations = append(out.Violations, "failure_unaccounted_progress")
@@ -334,7 +355,7 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 		return out, e
 	}
 	phase = "persisted_count_hash_cursor_proof"
-	if after.SourceProfile != b.SourceProfileVersion || after.SourceConfigSHA256 != b.SourceConfigSHA256 || after.ProvenRows != after.OperationalRows || after.AcknowledgedRows != after.ProvenRows || before.Cursor == nil || after.Cursor == nil || after.Cursor.Before(*before.Cursor) || after.UpstreamRows > 6000000 || after.OperationalRows > 6000000 || after.Upstream.Total > 6*(1<<30) || after.Operational.Total > 6*(1<<30) {
+	if after.SourceProfile != b.SourceProfileVersion || after.SourceConfigSHA256 != b.SourceConfigSHA256 || after.ProvenRows != after.OperationalRows || after.AcknowledgedRows != after.ProvenRows || after.LedgerRows != after.AcknowledgedRows || before.Cursor == nil || after.Cursor == nil || after.Cursor.Before(*before.Cursor) || after.UpstreamRows > 6000000 || after.OperationalRows > 6000000 || after.Upstream.Total > 6*(1<<30) || after.Operational.Total > 6*(1<<30) {
 		return out, fmt.Errorf("persisted ownership/ack/source/cursor proof failed")
 	}
 	var accepted int64
@@ -363,6 +384,13 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 	out.Forecast, e = capacityForecast(after.OperationalRows, after.UpstreamRows, after.Operational.Total-baseline.Snapshot.Operational.Total, after.Upstream.Total-baseline.Snapshot.Upstream.Total, after.OtherTablesTotal+baseline.Snapshot.Operational.Total+baseline.Snapshot.Upstream.Total, backup, free)
 	if e != nil {
 		return out, e
+	}
+	out.Forecast.OperationalProjectedBytes += baseline.Snapshot.Operational.Total
+	out.Forecast.UpstreamProjectedBytes += baseline.Snapshot.Upstream.Total
+	out.Forecast.CopiesWithinCap = out.Forecast.OperationalProjectedBytes <= 6*(1<<30) && out.Forecast.UpstreamProjectedBytes <= 6*(1<<30)
+	out.Forecast.Fits = out.Forecast.Fits && out.Forecast.CopiesWithinCap
+	if !out.Forecast.CopiesWithinCap {
+		out.Violations = append(out.Violations, "projected_copy_cap")
 	}
 	if !out.Forecast.Fits {
 		out.Violations = append(out.Violations, "disk_forecast")

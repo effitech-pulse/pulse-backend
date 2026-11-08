@@ -132,7 +132,13 @@ func standRetentionHash(b domain.StandSeedBinding, well int64, at time.Time, p s
 func standRetentionPointTx(ctx context.Context, tx pgx.Tx, b domain.StandSeedBinding, well int64, at time.Time, upstream bool) (p standRetentionPoint, err error) {
 	var raw []byte
 	if upstream {
-		err = tx.QueryRow(ctx, `SELECT values,quality,content_sha256,acknowledged_at,acknowledged_content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4 FOR UPDATE`, b.TargetID, b.RecipeSHA256, well, at).Scan(&raw, &p.quality, &p.hash, &p.ack, &p.ackHash)
+		err = tx.QueryRow(ctx, `SELECT values,quality,content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4 FOR UPDATE`, b.TargetID, b.RecipeSHA256, well, at).Scan(&raw, &p.quality, &p.hash)
+		if err == nil {
+			ackErr := tx.QueryRow(ctx, `SELECT acknowledged_at,encode(acknowledged_content_sha256,'hex') FROM stand_seed_ingress.measurement_ack WHERE target_id=$1 AND well_id=$2 AND measured_at=$3 FOR SHARE`, b.TargetID, well, at).Scan(&p.ack, &p.ackHash)
+			if ackErr != nil && ackErr != pgx.ErrNoRows {
+				return p, ackErr
+			}
+		}
 	} else {
 		var hash *string
 		var provenance []byte
@@ -269,7 +275,7 @@ func (r *Repository) RetainStandSeed(ctx context.Context, target string, limit i
 			out.OperationalDeleted++
 		}
 		if up.exists {
-			tag, e := tx.Exec(ctx, `DELETE FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4 AND content_sha256=$5 AND acknowledged_content_sha256=$5`, target, b.RecipeSHA256, k.well, k.at, up.hash)
+			tag, e := tx.Exec(ctx, `DELETE FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4 AND content_sha256=$5 AND EXISTS(SELECT 1 FROM stand_seed_ingress.measurement_ack a WHERE a.target_id=live_measurement.target_id AND a.well_id=live_measurement.well_id AND a.measured_at=live_measurement.measured_at AND a.acknowledged_content_sha256=decode($5,'hex'))`, target, b.RecipeSHA256, k.well, k.at, up.hash)
 			if e != nil {
 				return out, e
 			}

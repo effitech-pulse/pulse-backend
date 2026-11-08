@@ -102,14 +102,13 @@ func retentionPointFixture(t *testing.T, p *pgxpool.Pool, b domain.StandSeedBind
 	}
 	raw, _ := json.Marshal(v)
 	if upKind != "" {
-		var ack *time.Time
-		var ackHash *string
-		if upKind == "acked" {
-			ack = ptr(time.Now().UTC())
-			ackHash = &h
-		}
-		if _, e = p.Exec(ctx, `INSERT INTO stand_seed_ingress.live_measurement(target_id,recipe_hash,well_id,measured_at,values,content_sha256,acknowledged_at,acknowledged_content_sha256)VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, b.TargetID, b.RecipeSHA256, well, at, raw, h, ack, ackHash); e != nil {
+		if _, e = p.Exec(ctx, `INSERT INTO stand_seed_ingress.live_measurement(target_id,recipe_hash,well_id,measured_at,values,content_sha256)VALUES($1,$2,$3,$4,$5,$6)`, b.TargetID, b.RecipeSHA256, well, at, raw, h); e != nil {
 			t.Fatal(e)
+		}
+		if upKind == "acked" {
+			if _, e = p.Exec(ctx, `INSERT INTO stand_seed_ingress.measurement_ack(target_id,well_id,measured_at,acknowledged_content_sha256)VALUES($1,$2,$3,decode($4,'hex'))`, b.TargetID, well, at, h); e != nil {
+				t.Fatal(e)
+			}
 		}
 	}
 	if opKind != "" {

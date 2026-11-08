@@ -14,13 +14,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 )
 
 // standSeedDSNAllowed fences both exporters before any pool or query. Only TLS mode
 // and connection timeout may be supplied in the URI query; endpoint, credentials,
 // service-file and runtime overrides must not survive into exported role locators.
 func standSeedDSNAllowed(raw, expectedDB string) bool {
-	if expectedDB != "/pulse_standseed_data_test" && expectedDB != "/pulse_standseed_capacity_test" {
+	if expectedDB != "/pulse_standseed_storage_data_test" && expectedDB != "/pulse_standseed_data_test" && expectedDB != "/pulse_standseed_capacity_test" {
 		return false
 	}
 	if os.Getenv("PGSERVICE") != "" || os.Getenv("PGSERVICEFILE") != "" {
@@ -115,10 +116,11 @@ func exportStandSeedHandoff(t *testing.T, dirEnv, expectedDB string) (*pgxpool.P
 	}
 	// Explicit DSNs are private; the binding/member map has no credentials.
 	raw, e := json.MarshalIndent(struct {
-		Binding    domain.StandSeedBinding `json:"binding"`
-		ReaderRole string                  `json:"reader_role"`
-		WriterRole string                  `json:"writer_role"`
-	}{b, names[0], names[1]}, "", "  ")
+		StorageLayout string                  `json:"storage_layout"`
+		Binding       domain.StandSeedBinding `json:"binding"`
+		ReaderRole    string                  `json:"reader_role"`
+		WriterRole    string                  `json:"writer_role"`
+	}{capacityStorageLayout, b, names[0], names[1]}, "", "  ")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -138,4 +140,39 @@ func exportStandSeedHandoff(t *testing.T, dirEnv, expectedDB string) (*pgxpool.P
 		}
 	}
 	return p, b
+}
+
+// Fresh revised-layout handoff never touches the preserved original Data fixture.
+func TestStandSeedStorageDataHandoff(t *testing.T) {
+	exportStandSeedHandoff(t, "STAND_SEED_STORAGE_HANDOFF_DIR", "/pulse_standseed_storage_data_test")
+}
+
+// Reapply only the exact revised-layout private fixture; no migration, reset or role replacement.
+func TestStandSeedStorageDataRepublish(t *testing.T) {
+	if os.Getenv("STAND_SEED_STORAGE_REPUBLISH") != "1" {
+		t.Skip("explicit storage fixture republish disabled")
+	}
+	raw := os.Getenv("TEST_DATABASE_URL")
+	if !standSeedDSNAllowed(raw, "/pulse_standseed_storage_data_test") {
+		t.Fatal("exact fresh storage test database required")
+	}
+	var h capacityHandoff
+	digest, e := capacityReadPrivate(filepath.Join(os.Getenv("STAND_SEED_STORAGE_HANDOFF_DIR"), "binding.json"), &h)
+	if e != nil || digest != os.Getenv("STAND_SEED_TEST_BINDING_SHA256") || h.StorageLayout != capacityStorageLayout {
+		t.Fatal("private storage fixture identity required")
+	}
+	ctx := legacyResearchFixtureContext()
+	cfg, e := pgxpool.ParseConfig(raw)
+	if e != nil {
+		t.Fatal("fixture config")
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = "dev_stand"
+	p, e := pgxpool.NewWithConfig(ctx, cfg)
+	if e != nil {
+		t.Fatal("fixture pool")
+	}
+	defer p.Close()
+	if e = postgres.New(p).PublishStandSeedUpstream(ctx, h.Binding.TargetID, h.ReaderRole, h.WriterRole, h.Binding); e != nil {
+		t.Fatal("fixture exact republish", e)
+	}
 }

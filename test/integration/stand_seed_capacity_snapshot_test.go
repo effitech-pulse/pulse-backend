@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -20,10 +21,13 @@ import (
 var capacityGitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 var capacitySHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+const capacityStorageLayout = "stand-storage-ack-v2"
+
 type capacityHandoff struct {
-	Binding    domain.StandSeedBinding `json:"binding"`
-	ReaderRole string                  `json:"reader_role"`
-	WriterRole string                  `json:"writer_role"`
+	StorageLayout string                  `json:"storage_layout"`
+	Binding       domain.StandSeedBinding `json:"binding"`
+	ReaderRole    string                  `json:"reader_role"`
+	WriterRole    string                  `json:"writer_role"`
 }
 type capacityRelation struct {
 	Heap      int64 `json:"heap_bytes"`
@@ -32,35 +36,99 @@ type capacityRelation struct {
 	Auxiliary int64 `json:"auxiliary_bytes"`
 	Total     int64 `json:"total_bytes"`
 }
+type capacityTableStats struct {
+	Relation        string     `json:"relation"`
+	Live            int64      `json:"live_estimate"`
+	Dead            int64      `json:"dead_estimate"`
+	Updates         int64      `json:"updates"`
+	HOTUpdates      int64      `json:"hot_updates"`
+	LastAutoAnalyze *time.Time `json:"last_autoanalyze"`
+	LastAutoVacuum  *time.Time `json:"last_autovacuum"`
+}
 type capacitySnapshot struct {
-	At                    time.Time        `json:"at"`
-	SourceProfile         int              `json:"source_profile_version"`
-	SourceConfigSHA256    string           `json:"source_config_sha256"`
-	Cursor                *time.Time       `json:"cursor"`
-	UpstreamRows          int64            `json:"upstream_rows"`
-	OperationalRows       int64            `json:"operational_rows"`
-	AcknowledgedRows      int64            `json:"acknowledged_rows"`
-	ProvenRows            int64            `json:"matching_owned_rows"`
-	AcknowledgementSHA256 string           `json:"acknowledgement_snapshot_sha256"`
-	Operational           capacityRelation `json:"operational"`
-	Upstream              capacityRelation `json:"upstream_post_ack"`
-	Holds                 capacityRelation `json:"input_holds"`
-	IndexSizes            map[string]int64 `json:"index_sizes"`
-	OtherTablesTotal      int64            `json:"all_other_app_ingress_tables_total_bytes"`
+	ProofMS               float64              `json:"snapshot_elapsed_ms"`
+	TableStats            []capacityTableStats `json:"table_stats,omitempty"`
+	SourceAvailable       bool                 `json:"source_available"`
+	CountsAvailable       bool                 `json:"counts_available"`
+	SizesAvailable        bool                 `json:"sizes_available"`
+	Payload               capacityRelation     `json:"upstream_payload"`
+	ACKLedger             capacityRelation     `json:"upstream_ack_ledger"`
+	LedgerRows            int64                `json:"ack_ledger_rows"`
+	At                    time.Time            `json:"at"`
+	SourceProfile         int                  `json:"source_profile_version"`
+	SourceConfigSHA256    string               `json:"source_config_sha256"`
+	Cursor                *time.Time           `json:"cursor"`
+	UpstreamRows          int64                `json:"upstream_rows"`
+	OperationalRows       int64                `json:"operational_rows"`
+	AcknowledgedRows      int64                `json:"acknowledged_rows"`
+	ProvenRows            int64                `json:"matching_owned_rows"`
+	AcknowledgementSHA256 string               `json:"acknowledgement_snapshot_sha256"`
+	Operational           capacityRelation     `json:"operational"`
+	Upstream              capacityRelation     `json:"upstream_post_ack"`
+	Holds                 capacityRelation     `json:"input_holds"`
+	IndexSizes            map[string]int64     `json:"index_sizes"`
+	OtherTablesTotal      int64                `json:"all_other_app_ingress_tables_total_bytes"`
 }
 type capacityBaseline struct {
+	StorageLayout string           `json:"storage_layout"`
 	BackendSHA    string           `json:"backend_sha"`
 	BindingSHA256 string           `json:"binding_sha256"`
 	TargetID      string           `json:"target_id"`
 	Snapshot      capacitySnapshot `json:"snapshot"`
 }
 
+// Materialized bounded ingress keys are the outer side even before statistics exist.
+const capacityProofPageSQL = `WITH keys AS MATERIALIZED (
+ SELECT u.well_id,u.measured_at,u.values,u.quality,u.content_sha256 FROM stand_seed_ingress.live_measurement u
+ WHERE u.target_id=$1 AND u.recipe_hash=$2 AND (u.measured_at,u.well_id)>($4,$5)
+ ORDER BY u.measured_at,u.well_id LIMIT 512)
+ SELECT k.well_id,k.measured_at,k.content_sha256,a.acknowledged_at,encode(a.acknowledged_content_sha256,'hex'),
+ coalesce(m.exact AND a.acknowledged_content_sha256=decode(k.content_sha256,'hex'),false)
+ FROM keys k LEFT JOIN LATERAL (
+ SELECT m.source_id=$3 AND m.stand_seed_target_id=$1 AND m.stand_seed_recipe_sha256=$2 AND m.stand_seed_content_sha256=k.content_sha256 AND m.values=k.values AND m.quality='' AND k.quality='' AND m.collection_provenance IS NULL AS exact
+ FROM telemetry_measurement m WHERE m.well_id='pulse:'||k.well_id::text AND m.measured_at=k.measured_at OFFSET 0) m ON true
+ LEFT JOIN LATERAL (SELECT a.acknowledged_at,a.acknowledged_content_sha256 FROM stand_seed_ingress.measurement_ack a
+ WHERE a.target_id=$1 AND a.well_id=k.well_id AND a.measured_at=k.measured_at OFFSET 0) a ON true
+ ORDER BY k.measured_at,k.well_id`
+
+// Missing fields are unknown in a failed snapshot, rather than fictitious zero counts/sizes.
+func (s capacitySnapshot) MarshalJSON() ([]byte, error) {
+	type plain capacitySnapshot
+	raw, err := json.Marshal(plain(s))
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err = json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	if !s.CountsAvailable {
+		for _, k := range []string{"upstream_rows", "operational_rows", "acknowledged_rows", "matching_owned_rows", "ack_ledger_rows", "acknowledgement_snapshot_sha256"} {
+			delete(fields, k)
+		}
+	}
+	if !s.SizesAvailable {
+		for _, k := range []string{"upstream_payload", "upstream_ack_ledger", "operational", "upstream_post_ack", "input_holds", "index_sizes", "all_other_app_ingress_tables_total_bytes"} {
+			delete(fields, k)
+		}
+	}
+	return json.Marshal(fields)
+}
+
 func capacitySnapshotRead(ctx context.Context, p *pgxpool.Pool, b domain.StandSeedBinding) (s capacitySnapshot, e error) {
+	started := time.Now()
+	defer func() { s.ProofMS = float64(time.Since(started)) / float64(time.Millisecond) }()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	tx, e := p.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if e != nil {
+		return s, e
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
 	s.At = time.Now().UTC()
 	var source domain.TelemetrySource
 	var config []byte
-	e = p.QueryRow(ctx, `SELECT config,last_measured FROM telemetry_source WHERE id=$1`, b.SourceID).Scan(&config, &s.Cursor)
-	if e != nil {
+	if e = tx.QueryRow(ctx, `SELECT config,last_measured FROM telemetry_source WHERE id=$1`, b.SourceID).Scan(&config, &s.Cursor); e != nil {
 		return s, e
 	}
 	if e = json.Unmarshal(config, &source); e != nil {
@@ -70,46 +138,62 @@ func capacitySnapshotRead(ctx context.Context, p *pgxpool.Pool, b domain.StandSe
 	if s.SourceConfigSHA256, e = domain.StandSeedSourceConfigSHA256(source); e != nil {
 		return s, e
 	}
-	e = p.QueryRow(ctx, `SELECT
- (SELECT count(*) FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2),
- (SELECT count(*) FROM telemetry_measurement WHERE stand_seed_target_id=$1 AND stand_seed_recipe_sha256=$2 AND source_id=$3),
- (SELECT count(*) FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND acknowledged_at IS NOT NULL),
- (SELECT count(*) FROM telemetry_measurement m JOIN stand_seed_ingress.live_measurement u ON m.well_id='pulse:'||u.well_id::text AND m.measured_at=u.measured_at WHERE m.stand_seed_target_id=$1 AND m.stand_seed_recipe_sha256=$2 AND m.source_id=$3 AND u.target_id=$1 AND u.recipe_hash=$2 AND m.stand_seed_content_sha256=u.content_sha256 AND u.acknowledged_content_sha256=u.content_sha256 AND u.acknowledged_at IS NOT NULL AND m.values=u.values AND m.quality='' AND u.quality='' AND m.collection_provenance IS NULL)`, b.TargetID, b.RecipeSHA256, b.SourceID).Scan(&s.UpstreamRows, &s.OperationalRows, &s.AcknowledgedRows, &s.ProvenRows)
-	if e != nil {
-		return s, e
-	}
-	ackRows, err := p.Query(ctx, `SELECT well_id,measured_at,acknowledged_at,content_sha256,acknowledged_content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND acknowledged_at IS NOT NULL ORDER BY measured_at,well_id`, b.TargetID, b.RecipeSHA256)
-	if err != nil {
-		return s, err
-	}
+	s.SourceAvailable = true
 	ackHash := sha256.New()
 	_, _ = fmt.Fprint(ackHash, "stand-capacity-ack-snapshot-v1\n")
-	for ackRows.Next() {
-		var id int64
-		var at, ack time.Time
-		var content, ackContent string
-		if err = ackRows.Scan(&id, &at, &ack, &content, &ackContent); err != nil {
-			ackRows.Close()
+	seekAt, seekWell := b.Epoch.Add(-time.Microsecond), int64(0)
+	for {
+		rows, err := tx.Query(ctx, capacityProofPageSQL, b.TargetID, b.RecipeSHA256, b.SourceID, seekAt, seekWell)
+		if err != nil {
 			return s, err
 		}
-		_, _ = fmt.Fprintf(ackHash, "%d|%s|%s|%s|%s\n", id, at.UTC().Format(time.RFC3339Nano), ack.UTC().Format(time.RFC3339Nano), content, ackContent)
+		n := 0
+		for rows.Next() {
+			var id int64
+			var at time.Time
+			var content string
+			var ack *time.Time
+			var ackContent *string
+			var exact bool
+			if err = rows.Scan(&id, &at, &content, &ack, &ackContent, &exact); err != nil {
+				rows.Close()
+				return s, err
+			}
+			n++
+			s.UpstreamRows++
+			seekAt, seekWell = at, id
+			if exact {
+				s.ProvenRows++
+			}
+			if ack != nil && ackContent != nil {
+				s.AcknowledgedRows++
+				_, _ = fmt.Fprintf(ackHash, "%d|%s|%s|%s|%s\n", id, at.UTC().Format(time.RFC3339Nano), ack.UTC().Format(time.RFC3339Nano), content, *ackContent)
+			}
+		}
+		rows.Close()
+		if err = rows.Err(); err != nil {
+			return s, err
+		}
+		if n < 512 {
+			break
+		}
 	}
-	ackRows.Close()
-	if err = ackRows.Err(); err != nil {
-		return s, err
+	if e = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM telemetry_measurement WHERE stand_seed_target_id=$1 AND stand_seed_recipe_sha256=$2 AND source_id=$3),(SELECT count(*) FROM stand_seed_ingress.measurement_ack WHERE target_id=$1)`, b.TargetID, b.RecipeSHA256, b.SourceID).Scan(&s.OperationalRows, &s.LedgerRows); e != nil {
+		return s, e
 	}
 	s.AcknowledgementSHA256 = hex.EncodeToString(ackHash.Sum(nil))
+	s.CountsAvailable = true
 	for _, r := range []struct {
 		name string
 		out  *capacityRelation
-	}{{"telemetry_measurement", &s.Operational}, {"stand_seed_ingress.live_measurement", &s.Upstream}, {"stand_seed_ingress.input_hold", &s.Holds}} {
-		e = p.QueryRow(ctx, `SELECT pg_relation_size(c.oid),pg_indexes_size(c.oid),CASE WHEN c.reltoastrelid<>0 THEN pg_total_relation_size(c.reltoastrelid) ELSE 0 END,pg_total_relation_size(c.oid) FROM pg_class c WHERE c.oid=to_regclass($1)`, r.name).Scan(&r.out.Heap, &r.out.Indexes, &r.out.Toast, &r.out.Total)
+	}{{"telemetry_measurement", &s.Operational}, {"stand_seed_ingress.live_measurement", &s.Payload}, {"stand_seed_ingress.measurement_ack", &s.ACKLedger}, {"stand_seed_ingress.input_hold", &s.Holds}} {
+		e = tx.QueryRow(ctx, `SELECT pg_relation_size(c.oid),pg_indexes_size(c.oid),CASE WHEN c.reltoastrelid<>0 THEN pg_total_relation_size(c.reltoastrelid) ELSE 0 END,pg_total_relation_size(c.oid) FROM pg_class c WHERE c.oid=to_regclass($1)`, r.name).Scan(&r.out.Heap, &r.out.Indexes, &r.out.Toast, &r.out.Total)
 		if e != nil {
 			return s, e
 		}
 		r.out.Auxiliary = r.out.Total - r.out.Heap - r.out.Indexes - r.out.Toast
 	}
-	indexes, err := p.Query(ctx, `SELECT n.nspname||'.'||c.relname,pg_relation_size(c.oid) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE i.indrelid IN ('telemetry_measurement'::regclass,'stand_seed_ingress.live_measurement'::regclass,'stand_seed_ingress.input_hold'::regclass)`)
+	indexes, err := tx.Query(ctx, `SELECT n.nspname||'.'||c.relname,pg_relation_size(c.oid) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE i.indrelid IN ('telemetry_measurement'::regclass,'stand_seed_ingress.live_measurement'::regclass,'stand_seed_ingress.input_hold'::regclass,'stand_seed_ingress.measurement_ack'::regclass)`)
 	if err != nil {
 		return s, err
 	}
@@ -127,8 +211,32 @@ func capacitySnapshotRead(ctx context.Context, p *pgxpool.Pool, b domain.StandSe
 	if err = indexes.Err(); err != nil {
 		return s, err
 	}
-	e = p.QueryRow(ctx, `SELECT coalesce(sum(pg_total_relation_size(c.oid)),0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('dev_stand','stand_seed_ingress') AND c.relkind IN ('r','p','m') AND c.oid NOT IN ('telemetry_measurement'::regclass,'stand_seed_ingress.live_measurement'::regclass)`).Scan(&s.OtherTablesTotal)
-	return s, e
+	e = tx.QueryRow(ctx, `SELECT coalesce(sum(pg_total_relation_size(c.oid)),0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('dev_stand','stand_seed_ingress') AND c.relkind IN ('r','p','m') AND c.oid NOT IN ('telemetry_measurement'::regclass,'stand_seed_ingress.live_measurement'::regclass,'stand_seed_ingress.measurement_ack'::regclass)`).Scan(&s.OtherTablesTotal)
+	if e != nil {
+		return s, e
+	}
+	s.Upstream = capacityRelation{Heap: s.Payload.Heap + s.ACKLedger.Heap, Indexes: s.Payload.Indexes + s.ACKLedger.Indexes, Toast: s.Payload.Toast + s.ACKLedger.Toast, Auxiliary: s.Payload.Auxiliary + s.ACKLedger.Auxiliary, Total: s.Payload.Total + s.ACKLedger.Total}
+	stats, err := tx.Query(ctx, `SELECT schemaname||'.'||relname,n_live_tup,n_dead_tup,n_tup_upd,n_tup_hot_upd,last_autoanalyze,last_autovacuum FROM pg_stat_all_tables WHERE relid IN ('telemetry_measurement'::regclass,'stand_seed_ingress.live_measurement'::regclass,'stand_seed_ingress.measurement_ack'::regclass) ORDER BY schemaname,relname`)
+	if err != nil {
+		return s, err
+	}
+	for stats.Next() {
+		var v capacityTableStats
+		if err = stats.Scan(&v.Relation, &v.Live, &v.Dead, &v.Updates, &v.HOTUpdates, &v.LastAutoAnalyze, &v.LastAutoVacuum); err != nil {
+			stats.Close()
+			return s, err
+		}
+		s.TableStats = append(s.TableStats, v)
+	}
+	stats.Close()
+	if err = stats.Err(); err != nil {
+		return s, err
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return s, e
+	}
+	s.SizesAvailable = true
+	return s, nil
 }
 func capacityWritePrivate(path string, value any) error {
 	parent, e := os.Lstat(filepath.Dir(path))
@@ -193,7 +301,7 @@ func TestStandSeedNativeCapacityPrepare(t *testing.T) {
 	if snapshot.UpstreamRows != 0 || snapshot.OperationalRows != 0 || snapshot.AcknowledgedRows != 0 || snapshot.SourceProfile != b.SourceProfileVersion || snapshot.SourceConfigSHA256 != b.SourceConfigSHA256 || snapshot.Cursor == nil || !snapshot.Cursor.Equal(b.Epoch.Add(-time.Microsecond)) {
 		t.Fatal("nonempty or drifted capacity baseline")
 	}
-	baseline := capacityBaseline{BackendSHA: os.Getenv("STAND_SEED_CAPACITY_BACKEND_SHA"), BindingSHA256: digest, TargetID: b.TargetID, Snapshot: snapshot}
+	baseline := capacityBaseline{StorageLayout: capacityStorageLayout, BackendSHA: os.Getenv("STAND_SEED_CAPACITY_BACKEND_SHA"), BindingSHA256: digest, TargetID: b.TargetID, Snapshot: snapshot}
 	if e = capacityWritePrivate(filepath.Join(dir, "baseline.json"), baseline); e != nil {
 		t.Fatal(e)
 	}

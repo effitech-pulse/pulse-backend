@@ -64,7 +64,7 @@ func TestStandSeedCollectionAtomicAttributionAndAck(t *testing.T) {
 		}
 		var attributed bool
 		var acknowledged *time.Time
-		if e = p.QueryRow(ctx, `SELECT m.stand_seed_target_id=$1 AND m.stand_seed_recipe_sha256=$2 AND m.stand_seed_content_sha256=$3 AND u.acknowledged_content_sha256=$3,u.acknowledged_at FROM telemetry_measurement m JOIN stand_seed_ingress.live_measurement u ON u.well_id=$4 AND u.measured_at=m.measured_at WHERE m.well_id=$5`, b.TargetID, b.RecipeSHA256, hash, well, point.WellID).Scan(&attributed, &acknowledged); e != nil || !attributed || acknowledged == nil {
+		if e = p.QueryRow(ctx, `SELECT m.stand_seed_target_id=$1 AND m.stand_seed_recipe_sha256=$2 AND m.stand_seed_content_sha256=$3 AND encode(a.acknowledged_content_sha256,'hex')=$3,a.acknowledged_at FROM telemetry_measurement m JOIN stand_seed_ingress.live_measurement u ON u.well_id=$4 AND u.measured_at=m.measured_at JOIN stand_seed_ingress.measurement_ack a ON a.target_id=u.target_id AND a.well_id=u.well_id AND a.measured_at=u.measured_at WHERE m.well_id=$5`, b.TargetID, b.RecipeSHA256, hash, well, point.WellID).Scan(&attributed, &acknowledged); e != nil || !attributed || acknowledged == nil {
 			t.Fatal("attribution and ack missing", e)
 		}
 		if attempt == 0 {
@@ -135,13 +135,13 @@ func TestStandSeedCollectionAckReplayPreservesTupleVersions(t *testing.T) {
 		}
 	}
 	type tuple struct {
-		xmin, ctid string
-		acked      bool
+		xmin, ctid, ackxmin, ackctid string
+		acked                        bool
 	}
 	readTuple := func(at time.Time) tuple {
 		t.Helper()
 		var got tuple
-		if err := p.QueryRow(ctx, `SELECT xmin::text,ctid::text,acknowledged_at IS NOT NULL AND acknowledged_content_sha256=content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4`, b.TargetID, b.RecipeSHA256, well, at).Scan(&got.xmin, &got.ctid, &got.acked); err != nil {
+		if err := p.QueryRow(ctx, `SELECT u.xmin::text,u.ctid::text,coalesce(a.xmin::text,''),coalesce(a.ctid::text,''),coalesce(encode(a.acknowledged_content_sha256,'hex')=u.content_sha256,false) FROM stand_seed_ingress.live_measurement u LEFT JOIN stand_seed_ingress.measurement_ack a USING(target_id,well_id,measured_at) WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.well_id=$3 AND u.measured_at=$4`, b.TargetID, b.RecipeSHA256, well, at).Scan(&got.xmin, &got.ctid, &got.ackxmin, &got.ackctid, &got.acked); err != nil {
 			t.Fatal(err)
 		}
 		return got
@@ -166,11 +166,11 @@ func TestStandSeedCollectionAckReplayPreservesTupleVersions(t *testing.T) {
 		t.Fatal("first acknowledgement counts", log)
 	}
 	original := readTuple(points[0].Timestamp)
-	if !original.acked || original.xmin == pending.xmin || original.ctid == pending.ctid {
+	if !original.acked || original.xmin != pending.xmin || original.ctid != pending.ctid || original.ackxmin == "" || original.ackctid == "" {
 		t.Fatal("first acknowledgement did not create its exact receipt")
 	}
 	// A suppressed pending ACK must fail the final all-key proof and roll back the new insert.
-	if _, err := p.Exec(ctx, `CREATE FUNCTION dev_stand.suppress_test_ack() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NULL; END$$;CREATE TRIGGER suppress_test_ack BEFORE UPDATE ON stand_seed_ingress.live_measurement FOR EACH ROW EXECUTE FUNCTION dev_stand.suppress_test_ack()`); err != nil {
+	if _, err := p.Exec(ctx, `CREATE FUNCTION dev_stand.suppress_test_ack() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NULL; END$$;CREATE TRIGGER suppress_test_ack BEFORE INSERT ON stand_seed_ingress.measurement_ack FOR EACH ROW EXECUTE FUNCTION dev_stand.suppress_test_ack()`); err != nil {
 		t.Fatal(err)
 	}
 	lease, err := r.ClaimSource(ctx, b.SourceID, false)
@@ -184,7 +184,7 @@ func TestStandSeedCollectionAckReplayPreservesTupleVersions(t *testing.T) {
 	if err = p.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM telemetry_measurement WHERE measured_at=$2) AND (SELECT count(*)=1 FROM telemetry_collection_log WHERE source_id=$1) AND (SELECT last_measured=$3 AND lease_until>clock_timestamp() FROM telemetry_source WHERE id=$1)`, b.SourceID, points[1].Timestamp, points[0].Timestamp).Scan(&rolledBack); err != nil || !rolledBack || readTuple(points[1].Timestamp).acked || readTuple(points[0].Timestamp) != original {
 		t.Fatal("missing receipt escaped atomic rollback", err)
 	}
-	if _, err = p.Exec(ctx, `DROP TRIGGER suppress_test_ack ON stand_seed_ingress.live_measurement;DROP FUNCTION dev_stand.suppress_test_ack()`); err != nil {
+	if _, err = p.Exec(ctx, `DROP TRIGGER suppress_test_ack ON stand_seed_ingress.measurement_ack;DROP FUNCTION dev_stand.suppress_test_ack()`); err != nil {
 		t.Fatal(err)
 	}
 	// The failed transaction keeps its lease; retry the ordinary write with the same authority.
@@ -243,7 +243,7 @@ func TestStandSeedCollectionRollbackAfterFirst512AndCurrentAuthority(t *testing.
 	assertEmpty := func() {
 		t.Helper()
 		var okay bool
-		if e := p.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM telemetry_measurement) AND NOT EXISTS(SELECT 1 FROM telemetry_collection_log) AND NOT EXISTS(SELECT 1 FROM stand_seed_ingress.live_measurement WHERE acknowledged_at IS NOT NULL) AND (SELECT last_measured=$2 FROM telemetry_source WHERE id=$1)`, b.SourceID, b.Epoch.Add(-time.Microsecond)).Scan(&okay); e != nil || !okay {
+		if e := p.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM telemetry_measurement) AND NOT EXISTS(SELECT 1 FROM telemetry_collection_log) AND NOT EXISTS(SELECT 1 FROM stand_seed_ingress.measurement_ack) AND (SELECT last_measured=$2 FROM telemetry_source WHERE id=$1)`, b.SourceID, b.Epoch.Add(-time.Microsecond)).Scan(&okay); e != nil || !okay {
 			t.Fatal("partial rows/acks/cursor escaped rollback", e)
 		}
 	}
@@ -284,7 +284,7 @@ func TestStandSeedCollectionRollbackAfterFirst512AndCurrentAuthority(t *testing.
 	for _, tc := range []struct{ name, setup, reset string }{
 		{"lost lease", `UPDATE telemetry_source SET writer_generation=writer_generation+1`, `UPDATE telemetry_source SET writer_generation=writer_generation-1`},
 		{"profile drift", `UPDATE telemetry_source SET config=jsonb_set(config,'{profile_version}','9')`, `UPDATE telemetry_source SET config=jsonb_set(config,'{profile_version}','8')`},
-		{"unpublished", `UPDATE stand_seed_ingress.live_measurement SET acknowledged_at=acknowledged_at WHERE false`, `SELECT 1`},
+		{"unpublished", `SELECT 1`, `SELECT 1`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.name == "unpublished" {
@@ -383,7 +383,7 @@ func TestStandSeedCollectionRollbackAfterFirst512AndCurrentAuthority(t *testing.
 		t.Fatal("inactive/gap exclusion rejected", accepted, e)
 	}
 	var inactiveUnacked bool
-	if e = p.QueryRow(ctx, `SELECT acknowledged_at IS NULL FROM stand_seed_ingress.live_measurement WHERE well_id=$1 AND measured_at=$2`, b.Members[599].WellID, b.Epoch).Scan(&inactiveUnacked); e != nil || !inactiveUnacked {
+	if e = p.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM stand_seed_ingress.measurement_ack WHERE well_id=$1 AND measured_at=$2)`, b.Members[599].WellID, b.Epoch).Scan(&inactiveUnacked); e != nil || !inactiveUnacked {
 		t.Fatal("inactive point fake-acked", e)
 	}
 }
@@ -479,7 +479,7 @@ func TestStandSeedCollectionHTTPConnectorAndExplicitHandoff(t *testing.T) {
 		t.Fatal("real HTTP→Connector result", report, e)
 	}
 	var acked int
-	if e = p.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.live_measurement WHERE acknowledged_at IS NOT NULL`).Scan(&acked); e != nil || acked != 3000 {
+	if e = p.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.measurement_ack`).Scan(&acked); e != nil || acked != 3000 {
 		t.Fatal("whole HTTP page not acked", acked, e)
 	}
 	// Append two later whole groups: next request repeats the last group and advances two.

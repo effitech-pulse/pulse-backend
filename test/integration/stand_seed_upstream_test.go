@@ -32,7 +32,7 @@ func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool
 		t.Fatal(e)
 	}
 	keep := len(preserve) == 1 && preserve[0]
-	if keep && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
+	if keep && t.Name() != "TestStandSeedStorageDataHandoff" && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
 		t.Fatal("only explicit Data handoff can persist fixture")
 	}
 	var occupied bool
@@ -312,7 +312,11 @@ func TestStandSeedUpstreamRoleBoundaries(t *testing.T) {
 		t.Fatal(e)
 	}
 	denied := []struct{ role, sql string }{
-		{writer, `UPDATE stand_seed_ingress.live_measurement SET acknowledged_at=clock_timestamp()`},
+		{writer, `UPDATE stand_seed_ingress.measurement_ack SET acknowledged_at=clock_timestamp()`},
+		{writer, `SELECT * FROM stand_seed_ingress.measurement_ack`},
+		{writer, `INSERT INTO stand_seed_ingress.measurement_ack(target_id,well_id,measured_at,acknowledged_content_sha256) SELECT NULL,1,clock_timestamp(),decode(repeat('a',64),'hex') WHERE false`},
+		{reader, `SELECT * FROM stand_seed_ingress.measurement_ack`},
+		{reader, `SELECT * FROM stand_seed_dataset.producer_budget`},
 		{writer, `DELETE FROM stand_seed_ingress.live_measurement`},
 		{writer, `UPDATE stand_seed_ingress.live_state SET recipe_hash=repeat('a',64)`},
 		{writer, `SELECT * FROM stand_seed_ingress.input_hold`},
@@ -359,5 +363,58 @@ func TestStandSeedUpstreamReapplyRequiresCompleteRetentionDDL(t *testing.T) {
 	}
 	if e := migrations.Apply(ctx, p); e == nil {
 		t.Fatal("partial30 marker accepted without retention index")
+	}
+}
+
+func TestStandSeedCompactAckLayout(t *testing.T) {
+	p, _, _ := standUpstreamFixture(t)
+	var okay bool
+	if err := p.QueryRow(legacyResearchFixtureContext(), `SELECT to_regclass('stand_seed_ingress.measurement_ack') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='stand_seed_ingress' AND table_name='live_measurement' AND column_name IN ('acknowledged_at','acknowledged_content_sha256'))`).Scan(&okay); err != nil || !okay {
+		t.Fatal("compact immutable ACK layout required", err)
+	}
+}
+
+func TestStandSeedCompactAckConstraintsAndReapply(t *testing.T) {
+	p, r, b := standUpstreamFixture(t)
+	ctx := legacyResearchFixtureContext()
+	if e := r.PublishStandSeedUpstream(ctx, b.TargetID, "", "", b); e != nil {
+		t.Fatal(e)
+	}
+	retentionPointFixture(t, p, b, 0, b.Epoch, "", "acked")
+	for _, sql := range []string{
+		`UPDATE stand_seed_ingress.live_measurement SET values=values`,
+		`UPDATE stand_seed_ingress.measurement_ack SET acknowledged_at=acknowledged_at`,
+		`DELETE FROM stand_seed_ingress.measurement_ack`,
+		`INSERT INTO stand_seed_ingress.measurement_ack(target_id,well_id,measured_at,acknowledged_content_sha256)SELECT target_id,well_id,measured_at+interval '1 hour',decode(repeat('a',64),'hex') FROM stand_seed_ingress.measurement_ack`,
+	} {
+		if _, e := p.Exec(ctx, sql); e == nil {
+			t.Fatal("ACK mutation/orphan allowed", sql)
+		}
+	}
+	retentionPointFixture(t, p, b, 1, b.Epoch, "", "unacked")
+	if _, e := p.Exec(ctx, `INSERT INTO stand_seed_ingress.measurement_ack(target_id,well_id,measured_at,acknowledged_content_sha256)VALUES($1,$2,$3,decode(repeat('0',64),'hex'))`, b.TargetID, b.Members[1].WellID, b.Epoch); e == nil {
+		t.Fatal("wrong ACK hash accepted")
+	}
+	if _, e := p.Exec(ctx, `DELETE FROM stand_seed_ingress.live_measurement WHERE well_id=$1`, b.Members[0].WellID); e != nil {
+		t.Fatal("parent cascade", e)
+	}
+	var n int
+	if e := p.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.measurement_ack`).Scan(&n); e != nil || n != 0 {
+		t.Fatal("orphan ACK after deletion", n, e)
+	}
+	if e := migrations.Apply(ctx, p); e != nil {
+		t.Fatal("revised30 reapply", e)
+	}
+	if _, e := p.Exec(ctx, `ALTER TABLE stand_seed_ingress.live_measurement ADD COLUMN acknowledged_at timestamptz`); e != nil {
+		t.Fatal(e)
+	}
+	if e := migrations.Apply(ctx, p); e == nil {
+		t.Fatal("old inline ACK layout silently accepted")
+	}
+	if _, e := p.Exec(ctx, `ALTER TABLE stand_seed_ingress.live_measurement DROP COLUMN acknowledged_at;ALTER TABLE stand_seed_ingress.measurement_ack DISABLE TRIGGER stand_seed_ack_guard`); e != nil {
+		t.Fatal(e)
+	}
+	if e := migrations.Apply(ctx, p); e == nil {
+		t.Fatal("disabled ACK guard accepted")
 	}
 }

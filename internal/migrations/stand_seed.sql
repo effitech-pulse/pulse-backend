@@ -128,13 +128,30 @@ BEGIN
   well_id bigint NOT NULL,measured_at timestamptz NOT NULL,
   values jsonb NOT NULL,quality text NOT NULL DEFAULT '' CHECK(quality=''),
   content_sha256 text NOT NULL CHECK(content_sha256 ~ '^[0-9a-f]{64}$'),
-  acknowledged_at timestamptz,acknowledged_content_sha256 text,
   PRIMARY KEY(target_id,well_id,measured_at),
   FOREIGN KEY(target_id,recipe_hash) REFERENCES stand_seed_ingress.live_state(target_id,recipe_hash),
-  FOREIGN KEY(target_id,well_id) REFERENCES stand_seed_ingress.member(target_id,well_id),
-  CHECK((acknowledged_at IS NULL AND acknowledged_content_sha256 IS NULL) OR (acknowledged_at IS NOT NULL AND acknowledged_content_sha256=content_sha256))
+  FOREIGN KEY(target_id,well_id) REFERENCES stand_seed_ingress.member(target_id,well_id)
  );
  CREATE INDEX stand_seed_measurement_time ON stand_seed_ingress.live_measurement(target_id,measured_at,well_id);
+ CREATE TABLE stand_seed_ingress.measurement_ack (
+  target_id uuid NOT NULL,well_id bigint NOT NULL,measured_at timestamptz NOT NULL,
+  acknowledged_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  acknowledged_content_sha256 bytea NOT NULL CHECK(octet_length(acknowledged_content_sha256)=32),
+  PRIMARY KEY(target_id,well_id,measured_at),
+  FOREIGN KEY(target_id,well_id,measured_at) REFERENCES stand_seed_ingress.live_measurement(target_id,well_id,measured_at) ON DELETE CASCADE
+ );
+ CREATE FUNCTION stand_seed_ingress.guard_ack() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
+ BEGIN
+  IF TG_OP='UPDATE' THEN RAISE EXCEPTION 'immutable stand acknowledgement';END IF;
+  IF TG_OP='DELETE' THEN
+   IF EXISTS(SELECT 1 FROM stand_seed_ingress.live_measurement WHERE target_id=OLD.target_id AND well_id=OLD.well_id AND measured_at=OLD.measured_at) THEN RAISE EXCEPTION 'stand acknowledgement requires parent deletion';END IF;
+   RETURN OLD;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM stand_seed_ingress.live_measurement u JOIN stand_seed_ingress.live_state s ON s.target_id=u.target_id AND s.recipe_hash=u.recipe_hash WHERE u.target_id=NEW.target_id AND u.well_id=NEW.well_id AND u.measured_at=NEW.measured_at AND u.content_sha256=encode(NEW.acknowledged_content_sha256,'hex')) THEN RAISE EXCEPTION 'stand acknowledgement content mismatch';END IF;
+  RETURN NEW;
+ END $guard$;
+ CREATE TRIGGER stand_seed_ack_guard BEFORE INSERT OR UPDATE OR DELETE ON stand_seed_ingress.measurement_ack FOR EACH ROW EXECUTE FUNCTION stand_seed_ingress.guard_ack();
+ ALTER TABLE stand_seed_ingress.measurement_ack ENABLE ROW LEVEL SECURITY;
  CREATE TABLE stand_seed_ingress.input_hold (
   target_id uuid NOT NULL,hold_id uuid NOT NULL,well_id bigint NOT NULL,
   start_at timestamptz NOT NULL,end_at timestamptz NOT NULL,
@@ -182,8 +199,7 @@ BEGIN
    IF jsonb_typeof(v.value) NOT IN ('null','number') OR (jsonb_typeof(v.value)='number' AND ((v.value::text)::float8 IN ('Infinity'::float8,'-Infinity'::float8,'NaN'::float8))) THEN RAISE EXCEPTION 'finite numeric stand value required'; END IF;
   END LOOP;
   IF NEW.values->'R_izol'='9999'::jsonb THEN RAISE EXCEPTION 'uncleaned stand marker';END IF;
-  IF TG_OP='UPDATE' AND (NEW.target_id,NEW.recipe_hash,NEW.well_id,NEW.measured_at,NEW.values,NEW.quality,NEW.content_sha256) IS DISTINCT FROM (OLD.target_id,OLD.recipe_hash,OLD.well_id,OLD.measured_at,OLD.values,OLD.quality,OLD.content_sha256) THEN RAISE EXCEPTION 'immutable stand measurement'; END IF;
-  IF TG_OP='UPDATE' AND OLD.acknowledged_at IS NOT NULL AND (NEW.acknowledged_at,NEW.acknowledged_content_sha256) IS DISTINCT FROM (OLD.acknowledged_at,OLD.acknowledged_content_sha256) THEN RAISE EXCEPTION 'immutable stand acknowledgement'; END IF;
+  IF TG_OP='UPDATE' THEN RAISE EXCEPTION 'immutable stand measurement';END IF;
   RETURN NEW;
  END $guard$;
  CREATE TRIGGER stand_seed_measurement_guard BEFORE INSERT OR UPDATE ON stand_seed_ingress.live_measurement FOR EACH ROW EXECUTE FUNCTION stand_seed_ingress.guard_measurement();
