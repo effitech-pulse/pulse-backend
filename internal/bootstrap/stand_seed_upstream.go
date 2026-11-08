@@ -77,7 +77,15 @@ func requireStandUpstreamActor(ctx context.Context) error {
 	if !ok || !domain.RBACEnforced(ctx) || domain.ExecutionActor(ctx) != domain.ExecutionAccount || p.AccountID == nil || *p.AccountID <= 0 || p.Authorization == nil || p.Authorization.AccountID != *p.AccountID || !p.Authorization.FullApplicationScope() {
 		return domain.NewError(domain.Forbidden, "personal_stand_operator_required")
 	}
-	return p.Authorization.Require("integrations.create", "integrations.update", "integrations.status", "integrations.collect", "integrations.read", "telemetry.import", "telemetry.read", "wells.read")
+	if !domain.ValidFileSHA256("sha256:" + domain.CurrentUASessionDigest(ctx)) {
+		return domain.NewError(domain.Unauthorized, "personal_stand_session_required")
+	}
+	for _, permission := range domain.PermissionCatalog() {
+		if e := p.Authorization.Require(permission.Key); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 // NewStandSeedUpstream не выполняет writes и не создаёт principal/runtime lock.

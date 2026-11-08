@@ -31,8 +31,12 @@ func standUpstreamTestPlan(t *testing.T) domain.StandSeedPlan {
 }
 func standUpstreamTestActor() context.Context {
 	id := int64(90)
-	a := domain.AuthorizationSnapshot{AccountID: id, Active: true, Epoch: 1, Permissions: domain.BuiltinAccessPermissions("admin"), Organization: &domain.OrganizationScope{Kind: "organization"}, LegacyScope: domain.AccessScope{Funds: []string{"operational", "presentation"}}}
-	return domain.WithRBACMode(domain.WithPrincipal(context.Background(), domain.Principal{AccountID: &id, Authorization: &a, Authenticated: true, Mechanism: "session"}), domain.RBACEnforce)
+	keys := []domain.Permission{}
+	for _, p := range domain.PermissionCatalog() {
+		keys = append(keys, p.Key)
+	}
+	a := domain.AuthorizationSnapshot{AccountID: id, Active: true, Epoch: 1, Permissions: keys, Organization: &domain.OrganizationScope{Kind: "organization"}, LegacyScope: domain.AccessScope{Funds: []string{"operational", "presentation"}}}
+	return domain.WithRBACMode(domain.WithPrincipal(domain.WithUASessionDigest(context.Background(), strings.Repeat("f", 64)), domain.Principal{AccountID: &id, Authorization: &a, Authenticated: true, Mechanism: "session"}), domain.RBACEnforce)
 }
 func TestStandUpstreamFactoryRequiresActualPersonalContext(t *testing.T) {
 	plan := standUpstreamTestPlan(t)
@@ -108,4 +112,16 @@ func TestStandUpstreamEndpointRejectsCredentialsAndOverrides(t *testing.T) {
 
 func (p standTestPublisher) standSeedPublisherFor(app *postgres.Repository, target, plan, recipe string) bool {
 	return p.store == app
+}
+
+func TestStandUpstreamFactoryRejectsPartialCatalogAuthority(t *testing.T) {
+	ctx := standUpstreamTestActor()
+	p, _ := domain.CurrentPrincipal(ctx)
+	a := *p.Authorization
+	a.Permissions = []domain.Permission{"integrations.create", "integrations.update", "integrations.status", "integrations.collect", "integrations.read", "telemetry.import", "telemetry.read", "wells.read"}
+	p.Authorization = &a
+	ctx = domain.WithPrincipal(ctx, p)
+	if requireStandUpstreamActor(ctx) == nil {
+		t.Fatal("eight-permission collector admitted as canonical operator")
+	}
 }

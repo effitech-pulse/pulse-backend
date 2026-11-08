@@ -199,7 +199,7 @@ func (r *Repository) ProvisionStandSeedApplication(ctx context.Context, app *Rep
 func standApplyGrantTx(ctx context.Context, tx pgx.Tx, g standAppGrant, app, role string) error {
 	table := pgx.Identifier{g.Schema, g.Table}.Sanitize()
 	var grantable bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE c.oid=$1::regclass AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname=$2) AND a.is_grantable) OR EXISTS(SELECT 1 FROM pg_attribute c CROSS JOIN LATERAL aclexplode(c.attacl) a WHERE c.attrelid=$1::regclass AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname=$2) AND a.is_grantable)`, g.Schema+"."+g.Table, app).Scan(&grantable); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE c.oid=$1::regclass AND a.is_grantable AND CASE WHEN a.grantee=0 THEN true ELSE pg_has_role($2,a.grantee,'MEMBER') END) OR EXISTS(SELECT 1 FROM pg_attribute c CROSS JOIN LATERAL aclexplode(c.attacl) a WHERE c.attrelid=$1::regclass AND a.is_grantable AND CASE WHEN a.grantee=0 THEN true ELSE pg_has_role($2,a.grantee,'MEMBER') END)`, g.Schema+"."+g.Table, app).Scan(&grantable); err != nil {
 		return err
 	}
 	if grantable {

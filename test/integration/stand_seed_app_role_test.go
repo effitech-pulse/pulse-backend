@@ -2,6 +2,8 @@ package integration
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // TestStandSeedActualApplicationRole exercises actual app LOGIN connections, never SET ROLE.
@@ -104,17 +107,6 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	if _, e = p.Exec(ctx, `UPDATE auth_user SET scope='{"funds":["operational","presentation"]}' WHERE id=$1`, uid); e != nil {
 		t.Fatal(e)
 	}
-	auth, e := owner.Authorization(ctx, uid)
-	if e != nil {
-		t.Fatal(e)
-	}
-	account, e := owner.Account(ctx, uid)
-	if e != nil {
-		t.Fatal(e)
-	}
-	principal := domain.AccountPrincipal(account)
-	principal.Authorization = &auth
-	actor := domain.WithRBACMode(domain.WithPrincipal(ctx, principal), domain.RBACEnforce)
 	appCfg := cfg.Copy()
 	appCfg.ConnConfig.User = appRole
 	appCfg.ConnConfig.Password = password
@@ -124,6 +116,35 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	}
 	t.Cleanup(ap.Close)
 	app := postgres.New(ap)
+	secret := "stand-owner-regression-password"
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(secret), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, e = p.Exec(ctx, `UPDATE auth_user SET password_hash=$2 WHERE id=$1`, uid, string(passwordHash)); e != nil {
+		t.Fatal(e)
+	}
+	access, err := service.NewAccess(app, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	access = access.WithRBACMode(domain.RBACEnforce)
+	var sessionDigest string
+	refreshActor := func() context.Context {
+		_, token, err := access.Login(ctx, "stand-owner-operator", secret, "owner-review-test-"+uuid.NewString())
+		if err != nil {
+			t.Fatal(err)
+		}
+		principal, err := access.Identify(ctx, token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest := sha256.Sum256([]byte(token))
+		sessionDigest = hex.EncodeToString(digest[:])
+		return domain.WithRBACMode(domain.WithPrincipal(domain.WithUASessionDigest(ctx, sessionDigest), principal), domain.RBACEnforce)
+	}
+	actor := refreshActor()
+
 	if e = ap.QueryRow(ctx, `SELECT session_user::text`).Scan(&db); e != nil || db != appRole {
 		t.Fatal("ordinary SQL principal is not app", e)
 	}
@@ -161,10 +182,95 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	if e = app.RegisterStandSeedManifest(actor, target, plan); e == nil {
 		t.Fatal("app wrote journal before explicit owner provisioning")
 	}
+
+	if e = owner.ProvisionStandSeedApplication(actor, app, profile); e == nil {
+		t.Fatal("OWNER-01 eight-permission operator provisioned")
+	}
+	var effects int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM pg_policy WHERE polname LIKE 'stand_app_%'`).Scan(&effects); err != nil || effects != 0 {
+		t.Fatal("partial operator leaked policy effects", err)
+	}
+	for _, permission := range domain.PermissionCatalog() {
+		if _, e = p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key) SELECT role_id,$2 FROM auth_user_role WHERE user_id=$1 ON CONFLICT DO NOTHING`, uid, permission.Key); e != nil {
+			t.Fatal(e)
+		}
+	}
+	actor = refreshActor()
+	// Actual current89 authority is rejected even for a permission unrelated to collection.
+	missing := domain.Permission("equipment_passports.export")
+	if _, e = p.Exec(ctx, `DELETE FROM auth_role_permission WHERE permission_key=$2 AND role_id IN(SELECT role_id FROM auth_user_role WHERE user_id=$1)`, uid, missing); e != nil {
+		t.Fatal(e)
+	}
+	partialActor := refreshActor()
+	if e = owner.ProvisionStandSeedApplication(partialActor, app, profile); e == nil {
+		t.Fatal("OWNER-01 89-key operator provisioned")
+	}
+	if _, e = p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key)SELECT role_id,$2 FROM auth_user_role WHERE user_id=$1`, uid, missing); e != nil {
+		t.Fatal(e)
+	}
+	actor = refreshActor()
+	// Session presence/expiry and snapshot epoch are checked inside the same privileged transaction.
+	for _, change := range []string{`UPDATE auth_session SET expires_at=clock_timestamp()-interval '1 second' WHERE token_hash=$1`, `UPDATE auth_session SET authz_epoch=authz_epoch+1 WHERE token_hash=$1`} {
+		if _, e = p.Exec(ctx, change, sessionDigest); e != nil {
+			t.Fatal(e)
+		}
+		if e = owner.ValidateStandSeedApplicationBoundary(actor, app, profile); e == nil {
+			t.Fatal("expired/stale-epoch session admitted")
+		}
+		actor = refreshActor()
+	}
+	if _, e = p.Exec(ctx, `DELETE FROM auth_session WHERE token_hash=$1`, sessionDigest); e != nil {
+		t.Fatal(e)
+	}
+	if e = owner.ValidateStandSeedApplicationBoundary(actor, app, profile); e == nil {
+		t.Fatal("revoked actual session admitted")
+	}
+	actor = refreshActor()
 	for range 2 {
 		if e = owner.ProvisionStandSeedApplication(actor, app, profile); e != nil {
 			t.Fatal("pre-manifest provision/reapply", e)
 		}
+	}
+
+	grantRole := appRole + "_grant"
+	if _, e = p.Exec(ctx, `CREATE ROLE `+pgx.Identifier{grantRole}.Sanitize()+` NOLOGIN;GRANT `+pgx.Identifier{grantRole}.Sanitize()+` TO `+pgx.Identifier{appRole}.Sanitize()); e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `REVOKE `+pgx.Identifier{grantRole}.Sanitize()+` FROM `+pgx.Identifier{appRole}.Sanitize())
+		_, _ = admin.Exec(context.Background(), `DROP OWNED BY `+pgx.Identifier{grantRole}.Sanitize())
+		_, _ = admin.Exec(context.Background(), `DROP ROLE IF EXISTS `+pgx.Identifier{grantRole}.Sanitize())
+	})
+	for _, test := range []struct{ role, grant, revoke, check string }{
+		{appRole, "SELECT ON stand_seed_ingress.member", "SELECT ON stand_seed_ingress.member", `SELECT has_table_privilege($1,'stand_seed_ingress.member','SELECT WITH GRANT OPTION')`},
+		{appRole, "INSERT(target_id) ON stand_seed_ingress.measurement_ack", "INSERT(target_id) ON stand_seed_ingress.measurement_ack", `SELECT has_column_privilege($1,'stand_seed_ingress.measurement_ack','target_id','INSERT WITH GRANT OPTION')`},
+		{grantRole, "SELECT ON stand_seed_ingress.member", "SELECT ON stand_seed_ingress.member", `SELECT has_table_privilege($1,'stand_seed_ingress.member','SELECT WITH GRANT OPTION')`},
+		{grantRole, "INSERT(target_id) ON stand_seed_ingress.measurement_ack", "INSERT(target_id) ON stand_seed_ingress.measurement_ack", `SELECT has_column_privilege($1,'stand_seed_ingress.measurement_ack','target_id','INSERT WITH GRANT OPTION')`},
+	} {
+		if _, e = p.Exec(ctx, `GRANT `+test.grant+` TO `+pgx.Identifier{test.role}.Sanitize()+` WITH GRANT OPTION`); e != nil {
+			t.Fatal(e)
+		}
+		for _, inherit := range []string{"NOINHERIT", "INHERIT"} {
+			if _, e = p.Exec(ctx, `ALTER ROLE `+pgx.Identifier{appRole}.Sanitize()+` `+inherit); e != nil {
+				t.Fatal(e)
+			}
+			if e = owner.ProvisionStandSeedApplication(actor, app, profile); e == nil {
+				t.Fatal("OWNER-02 direct/inherited/SET ROLE grant option accepted")
+			}
+			var retained bool
+			if e = p.QueryRow(ctx, test.check, test.role).Scan(&retained); e != nil || !retained {
+				t.Fatal("foreign grant option was automatically revoked", e)
+			}
+		}
+		if _, e = p.Exec(ctx, `REVOKE GRANT OPTION FOR `+test.revoke+` FROM `+pgx.Identifier{test.role}.Sanitize()); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e = p.Exec(ctx, `ALTER ROLE `+pgx.Identifier{appRole}.Sanitize()+` NOINHERIT;REVOKE `+pgx.Identifier{grantRole}.Sanitize()+` FROM `+pgx.Identifier{appRole}.Sanitize()); e != nil {
+		t.Fatal(e)
+	}
+	if e = owner.ProvisionStandSeedApplication(actor, app, profile); e != nil {
+		t.Fatal("ordinary non-grantable reapply rejected", e)
 	}
 	if e = app.RegisterStandSeedManifest(actor, target, plan); e != nil {
 		t.Fatal("first actual-app manifest", e)
@@ -229,6 +335,22 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 			_, _ = p.Exec(ctx, `DROP ROLE IF EXISTS `+pgx.Identifier{c.Role}.Sanitize())
 		}
 	}()
+
+	if _, e = p.Exec(ctx, `DELETE FROM auth_role_permission WHERE permission_key=$2 AND role_id IN(SELECT role_id FROM auth_user_role WHERE user_id=$1)`, uid, missing); e != nil {
+		t.Fatal(e)
+	}
+	partialActor = refreshActor()
+	if e = owner.PublishStandSeedUpstreamCredentials(partialActor, b, reader, writer); e == nil {
+		t.Fatal("OWNER-01 89-key operator published")
+	}
+	var publicationLeaks bool
+	if e = p.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1 OR rolname=$2) OR EXISTS(SELECT 1 FROM stand_seed_operation WHERE operation_key IN('upstream:credentials-v1','upstream:stand-seed-v1'))`, reader.Role, writer.Role).Scan(&publicationLeaks); e != nil || publicationLeaks {
+		t.Fatal("partial publication leaked roles/receipts", e)
+	}
+	if _, e = p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key)SELECT role_id,$2 FROM auth_user_role WHERE user_id=$1`, uid, missing); e != nil {
+		t.Fatal(e)
+	}
+	actor = refreshActor()
 	if _, e = p.Exec(ctx, `UPDATE auth_user SET active=false WHERE id=$1`, uid); e != nil {
 		t.Fatal(e)
 	}
@@ -242,12 +364,7 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	if _, e = p.Exec(ctx, `UPDATE auth_user SET active=true WHERE id=$1`, uid); e != nil {
 		t.Fatal(e)
 	}
-	auth, e = owner.Authorization(ctx, uid)
-	if e != nil {
-		t.Fatal(e)
-	}
-	principal.Authorization = &auth
-	actor = domain.WithRBACMode(domain.WithPrincipal(ctx, principal), domain.RBACEnforce)
+	actor = refreshActor()
 	for range 2 {
 		if e = owner.PublishStandSeedUpstreamCredentials(actor, b, reader, writer); e != nil {
 			t.Fatal("owner atomic publish/replay", e)

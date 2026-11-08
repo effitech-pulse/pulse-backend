@@ -38,7 +38,21 @@ func standUpstreamOperatorTx(ctx context.Context, tx pgx.Tx) error {
 	if !a.FullApplicationScope() {
 		return domain.NewError(domain.Forbidden, "full_application_scope_required")
 	}
-	return a.Require("integrations.create", "integrations.update", "integrations.status", "integrations.collect", "integrations.read", "telemetry.import", "telemetry.read", "wells.read")
+	for _, permission := range domain.PermissionCatalog() {
+		if e = a.Require(permission.Key); e != nil {
+			return e
+		}
+	}
+	digest := domain.CurrentUASessionDigest(ctx)
+	if !standLowerHex(digest, 64) {
+		return domain.NewError(domain.Unauthorized, "personal_stand_session_required")
+	}
+	var savedDigest string
+	e = tx.QueryRow(ctx, `SELECT token_hash FROM auth_session WHERE token_hash=$1 AND user_id=$2 AND authz_epoch=$3 AND expires_at>clock_timestamp() FOR SHARE`, digest, a.AccountID, a.Epoch).Scan(&savedDigest)
+	if e == pgx.ErrNoRows {
+		return domain.NewError(domain.Unauthorized, "personal_stand_session_required")
+	}
+	return e
 }
 
 // PrepareStandSeedUpstream получает identity из current captured funds и completed catalog journal.
@@ -404,4 +418,10 @@ func (r *Repository) VerifyStandSeedUpstreamPublication(ctx context.Context, wan
 		return standSeedConflict()
 	}
 	return tx.Commit(ctx)
+}
+
+// RequireStandSeedOwnerAuthority проверяет тот же current90/session guard в
+// caller-owned privileged transaction (например Task6 installer), до DDL и commit.
+func RequireStandSeedOwnerAuthority(ctx context.Context, tx pgx.Tx) error {
+	return standUpstreamOperatorTx(ctx, tx)
 }
