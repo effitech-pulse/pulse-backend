@@ -1,6 +1,14 @@
 package domain
 
-import "time"
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"time"
+)
 
 // StandSeedConfig — публичный рецепт без паролей и DSN.
 type StandSeedConfig struct {
@@ -98,4 +106,62 @@ type StandSeedReport struct {
 	Phase       string `json:"phase"`
 	Status      string `json:"status"`
 	Completed   bool   `json:"completed"`
+}
+
+// StandSeedRequest сохраняет исходный request и ожидаемую revision при неизвестном результате.
+type StandSeedRequest struct {
+	RequestID        string          `json:"request_id"`
+	ExpectedRevision int64           `json:"expected_revision"`
+	Body             json.RawMessage `json:"body"`
+}
+type StandSeedObject struct {
+	Kind             string `json:"kind"`
+	Key              string `json:"key"`
+	ObjectID         int64  `json:"object_id"`
+	OriginalSHA256   string `json:"original_sha256"`
+	OriginalRevision int64  `json:"original_revision"`
+}
+type StandSeedReceipt struct {
+	ReceiptID string            `json:"receipt_id"`
+	Objects   []StandSeedObject `json:"objects"`
+	Payload   json.RawMessage   `json:"payload"`
+}
+type StandSeedOperation struct {
+	TargetID   string
+	Key        string
+	Request    StandSeedRequest
+	Commitment string
+	State      string
+	Receipt    *StandSeedReceipt
+}
+type StandSeedContextCapture struct {
+	ActiveVersion string  `json:"active_version"`
+	SourceVersion string  `json:"source_version"`
+	ActiveSHA256  string  `json:"active_sha256"`
+	SourceSHA256  string  `json:"source_sha256"`
+	ActorIDs      []int64 `json:"actor_ids"`
+}
+
+// StandSeedRequestCommitment канонизирует JSON без потери int64 precision.
+func StandSeedRequestCommitment(request StandSeedRequest) (string, error) {
+	raw, e := json.Marshal(request)
+	if e != nil {
+		return "", e
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var value any
+	if e = d.Decode(&value); e != nil {
+		return "", e
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		return "", fmt.Errorf("invalid request JSON")
+	}
+	raw, e = json.Marshal(value)
+	if e != nil {
+		return "", e
+	}
+	h := sha256.Sum256(raw)
+	return hex.EncodeToString(h[:]), nil
 }

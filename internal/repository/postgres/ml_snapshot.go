@@ -33,7 +33,24 @@ func (l *lease) PersistCohort(ctx context.Context, id int64, s domain.CohortSnap
 	return tx.Commit(ctx)
 }
 func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSnapshot, formatVersion int) error {
-	if s.RunID == nil || *s.RunID != id || s.SnapshotID == nil || s.AsOf == nil || s.CohortVersion == "" || len(s.Outcomes) != 100 || s.OutcomeCompleteness != "complete" {
+	cohort := domain.Cohort{Version: s.CohortVersion, ExpectedCount: 100}
+	var fundErr error
+	if formatVersion == 2 {
+		var expected int
+		fundErr = tx.QueryRow(ctx, `SELECT expected_count FROM app_cohort WHERE version=$1 FOR SHARE`, s.CohortVersion).Scan(&expected)
+		if fundErr == nil && expected != 100 {
+			return domain.NewError(domain.Invalid, "Q2 requires exact100")
+		}
+	} else if formatVersion == 1 {
+		cohort, _, fundErr = readFundTx(ctx, tx, s.CohortVersion, true)
+	} else {
+		return domain.NewError(domain.Invalid, "invalid snapshot format")
+	}
+
+	if fundErr != nil {
+		return fundErr
+	}
+	if s.RunID == nil || *s.RunID != id || s.SnapshotID == nil || s.AsOf == nil || s.CohortVersion == "" || len(s.Outcomes) != cohort.ExpectedCount || s.OutcomeCompleteness != "complete" {
 		return domain.NewError(domain.Invalid, "Неполный снимок прогона")
 	}
 	// Живые review-ссылки и running — read overlay, не часть immutable факта.
@@ -86,7 +103,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 	for _, m := range members {
 		ids[m.ID] = true
 	}
-	if len(ids) != 100 {
+	if len(ids) != cohort.ExpectedCount {
 		return domain.NewError(domain.Invalid, "Неполный состав когорты")
 	}
 	activation, err := notificationActivationTx(ctx, tx)
@@ -185,11 +202,15 @@ func (r *Repository) CohortRuns(ctx context.Context, version string, count int) 
 
 // guardManualCohortPublicationTx использует captured Metadata; current binding читается только из well.
 func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64, a domain.AuthorizationSnapshot, s domain.CohortSnapshot) error {
-	if s.RunID == nil || *s.RunID != runID || s.CohortVersion == "" || len(s.Outcomes) != 100 || s.OutcomeCompleteness != "complete" {
+	cohort, _, fundErr := readFundTx(ctx, tx, s.CohortVersion, true)
+	if fundErr != nil {
+		return fundErr
+	}
+	if s.RunID == nil || *s.RunID != runID || s.CohortVersion == "" || len(s.Outcomes) != cohort.ExpectedCount || s.OutcomeCompleteness != "complete" {
 		return domain.NewError(domain.Invalid, "invalid_cohort_authority")
 	}
 	accepted := map[int64]domain.FileJobWellAuthority{}
-	ids := make([]int64, 0, 100)
+	ids := make([]int64, 0, cohort.ExpectedCount)
 	for _, o := range s.Outcomes {
 		if o.AppWellID != o.Metadata.ID || accepted[o.AppWellID].WellID != 0 {
 			return domain.NewError(domain.Invalid, "invalid_cohort_authority")
@@ -207,7 +228,7 @@ func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64,
 	if e != nil {
 		return e
 	}
-	if len(members) != 100 {
+	if len(members) != cohort.ExpectedCount {
 		return domain.NewError(domain.Invalid, "invalid_cohort_authority")
 	}
 	for _, m := range members {
@@ -219,7 +240,7 @@ func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64,
 	if e != nil {
 		return e
 	}
-	if len(wells) != 100 {
+	if len(wells) != cohort.ExpectedCount {
 		return domain.NewError(domain.Forbidden, "access_revoked")
 	}
 	for _, w := range wells {

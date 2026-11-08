@@ -22,6 +22,7 @@ var featureMigrations = []featureMigration{
 	{Version: 27, SQL: strings.TrimSuffix(operatingStatesSchema, operatingStatesMarker), Validate: validateOperatingStatesSchema},
 	{Version: 28, SQL: uaSchema, Validate: validateUASchema},
 	{Version: 29, SQL: uaTaskWellsSchema, Validate: validateUATaskWellsSchema},
+	{Version: 30, SQL: standSeedSchema, Validate: validateStandSeedSchema},
 }
 
 // RegisteredVersions возвращает точные ID миграций текущего checkout, включая разрывы.

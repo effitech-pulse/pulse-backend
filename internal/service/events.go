@@ -98,7 +98,7 @@ func (s *Events) readScope(ctx context.Context) (domain.EventReadScope, error) {
 			f.IDs = append(f.IDs, v.ID)
 		}
 		slices.Sort(f.IDs)
-		if len(w) != 100 || f.Version == "" || f.Manifest == "" {
+		if c.ExpectedCount < 1 || len(w) != c.ExpectedCount || f.Version == "" || f.Manifest == "" {
 			return out, eventUnavailable(fmt.Errorf("incomplete cohort"))
 		}
 		out.Cohort = f

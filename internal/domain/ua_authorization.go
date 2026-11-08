@@ -18,17 +18,18 @@ const (
 
 // UAScope выводится из проверенного персонального сеанса, никогда из JSON.
 type UAScope struct {
-	TokenKey        []byte
-	CollectionToken UACollectionToken
-	IngestLimits    UAIngestLimits
-	SessionDigest   string
-	Now             time.Time
-	Generation      int64
-	WellIDs         []int64
-	Principal       Principal
-	AppScope        string
-	CohortVersion   string
-	PolicyVersion   string
+	TokenKey            []byte
+	CollectionToken     UACollectionToken
+	IngestLimits        UAIngestLimits
+	SessionDigest       string
+	Now                 time.Time
+	Generation          int64
+	WellIDs             []int64
+	Principal           Principal
+	AppScope            string
+	ActiveCohortVersion string
+	CohortVersion       string
+	PolicyVersion       string
 }
 type UAEmployeeAccess struct {
 	SubjectID     int64

@@ -15,19 +15,21 @@ type FundScope interface {
 	RequireUnitek(context.Context, int64) (domain.Well, error)
 }
 type fundScope struct {
-	store   CohortStore
-	version string
-	ids     map[int64]bool
+	store    CohortStore
+	version  string
+	ids      map[int64]bool
+	bindings map[int64]domain.Well
+	cohort   domain.Cohort
 }
 
 func NewFundScope(ctx context.Context, store CohortStore, version string) (FundScope, error) {
-	s := &fundScope{store: store, version: version, ids: map[int64]bool{}}
+	s := &fundScope{store: store, version: version, ids: map[int64]bool{}, bindings: map[int64]domain.Well{}}
 	c, w, err := store.CohortMembers(ctx, version)
 	if err != nil {
 		return nil, err
 	}
-	if version == "" || c.Version != version || len(w) != 100 {
-		return nil, domain.NewError(domain.Invalid, "Нужна полная версия когорты из 100 скважин")
+	if version == "" || c.Version != version || c.ExpectedCount < 1 || c.ExpectedCount > 10000 || len(w) != c.ExpectedCount {
+		return nil, domain.NewError(domain.Invalid, "Нужна полная версия фонда")
 	}
 	external := map[int64]bool{}
 	for _, v := range w {
@@ -35,6 +37,7 @@ func NewFundScope(ctx context.Context, store CohortStore, version string) (FundS
 			return nil, domain.NewError(domain.Invalid, "Неоднозначный состав когорты")
 		}
 		s.ids[v.ID] = true
+		s.bindings[v.ID] = v
 		if v.UnitekID != nil {
 			if external[*v.UnitekID] {
 				return nil, domain.NewError(domain.Invalid, "Неоднозначная привязка когорты")
@@ -42,6 +45,7 @@ func NewFundScope(ctx context.Context, store CohortStore, version string) (FundS
 			external[*v.UnitekID] = true
 		}
 	}
+	s.cohort = c
 	return s, nil
 }
 func (s *fundScope) Members(ctx context.Context) (domain.Cohort, []domain.Well, error) {
@@ -49,13 +53,16 @@ func (s *fundScope) Members(ctx context.Context) (domain.Cohort, []domain.Well, 
 	if err != nil {
 		return c, nil, err
 	}
-	if len(w) != 100 {
+	if c != s.cohort || len(w) != c.ExpectedCount {
 		return c, nil, domain.NewError(domain.Unavailable, "Состав когорты повреждён")
 	}
+	seen := map[int64]bool{}
 	for _, v := range w {
-		if !s.ids[v.ID] {
+		old := s.bindings[v.ID]
+		if !s.ids[v.ID] || seen[v.ID] || !sameFundExternal(old.UnitekID, v.UnitekID) || !sameFundExternal(old.ArmitsID, v.ArmitsID) {
 			return c, nil, domain.NewError(domain.Unavailable, "Состав когорты изменён")
 		}
+		seen[v.ID] = true
 	}
 	return c, w, nil
 }
@@ -91,4 +98,8 @@ func scopedWell(ctx context.Context, s FundScope, id int64) error {
 	}
 	_, err := s.RequireWell(ctx, id)
 	return err
+}
+
+func sameFundExternal(a, b *int64) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }

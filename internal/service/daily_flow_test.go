@@ -24,7 +24,7 @@ func dailySetup(t *testing.T) (*DailyFlow, *dailyProvider, *cohortFixture) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	f := &cohortFixture{cohort: domain.Cohort{Version: "presentation-v1", ManifestSHA256: p.Profile().CohortManifestSHA256}}
+	f := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "presentation-v1", ManifestSHA256: p.Profile().CohortManifestSHA256}}
 	for _, m := range p.Profile().Members {
 		u, a := m.UnitekID, m.ArmitsID
 		f.wells = append(f.wells, domain.Well{ID: m.WellID, UnitekID: &u, ArmitsID: &a, FundType: "presentation", Active: true})

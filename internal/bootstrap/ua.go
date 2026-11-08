@@ -49,7 +49,7 @@ func buildUAAccess(ctx context.Context, c config.Config, store *postgres.Reposit
 	if _, e := rand.Read(key); e != nil {
 		return nil, nil, nil, nil, e
 	}
-	opts := service.UAOptions{AuthMode: c.AuthMode, Scope: scope, Policy: policy, CursorKey: key, IngestLimits: domain.UAIngestLimits{AccountEventsPerDay: c.UAAccountEventsPerDay, AppEventsPerDay: c.UAAppEventsPerDay, AccountPostsPerMinute: c.UAAccountPostsPerMinute, AppPostsPerMinute: c.UAAppPostsPerMinute}}
+	opts := service.UAOptions{ContextResolver: store, AuthMode: c.AuthMode, Scope: scope, Policy: policy, CursorKey: key, IngestLimits: domain.UAIngestLimits{AccountEventsPerDay: c.UAAccountEventsPerDay, AppEventsPerDay: c.UAAppEventsPerDay, AccountPostsPerMinute: c.UAAccountPostsPerMinute, AppPostsPerMinute: c.UAAppPostsPerMinute}}
 	access, e := service.NewUAAccess(store, opts)
 	if e != nil {
 		return nil, nil, nil, nil, e

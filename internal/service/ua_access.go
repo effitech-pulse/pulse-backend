@@ -11,12 +11,13 @@ import (
 )
 
 type UAAccess struct {
-	store     UAAccessStore
-	authMode  string
-	scope     FundScope
-	policy    domain.UAPolicy
-	now       func() time.Time
-	cursorKey []byte
+	contextResolver UAContextResolver
+	store           UAAccessStore
+	authMode        string
+	scope           FundScope
+	policy          domain.UAPolicy
+	now             func() time.Time
+	cursorKey       []byte
 }
 
 func NewUAAccess(store UAAccessStore, opts UAOptions) (*UAAccess, error) {
@@ -39,7 +40,7 @@ func NewUAAccess(store UAAccessStore, opts UAOptions) (*UAAccess, error) {
 			return nil, e
 		}
 	}
-	return &UAAccess{store: store, authMode: opts.AuthMode, scope: opts.Scope, policy: opts.Policy, now: opts.Now, cursorKey: key}, nil
+	return &UAAccess{contextResolver: opts.ContextResolver, store: store, authMode: opts.AuthMode, scope: opts.Scope, policy: opts.Policy, now: opts.Now, cursorKey: key}, nil
 }
 func (s *UAAccess) readScope(ctx context.Context) (domain.UAScope, error) {
 	p, ok := domain.CurrentPrincipal(ctx)
@@ -56,10 +57,23 @@ func (s *UAAccess) readScope(ctx context.Context) (domain.UAScope, error) {
 		}
 		out.AppScope = "cohort"
 		out.CohortVersion = c.Version
+		out.ActiveCohortVersion = c.Version
 		out.WellIDs = make([]int64, 0, len(wells))
 		for _, w := range wells {
 			out.WellIDs = append(out.WellIDs, w.ID)
 		}
+		if s.contextResolver != nil {
+			resolved, e := s.contextResolver.ResolveStandSeedUAContext(ctx, c.Version, *p.AccountID)
+			if e != nil {
+				return out, domain.UAErrorf(domain.Unavailable, "ua_unavailable")
+			}
+			if resolved.AppScope != "cohort" || resolved.ActiveCohortVersion != c.Version || resolved.CohortVersion == "" {
+				return out, domain.UAErrorf(domain.Unavailable, "ua_unavailable")
+			}
+			out.CohortVersion = resolved.CohortVersion
+			out.WellIDs = resolved.WellIDs
+		}
+
 	}
 	return out, nil
 }

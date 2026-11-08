@@ -4,6 +4,7 @@ import "time"
 
 // Cohort описывает неизменяемую версию пользовательского фонда.
 type Cohort struct {
+	ExpectedCount  int    `json:"-"`
 	Version        string `json:"cohort_version"`
 	ManifestSHA256 string `json:"-"`
 }
@@ -95,4 +96,12 @@ type CohortDiagnostics struct {
 	WindowsRunning      int64  `json:"windows_running"`
 	ChannelsUsed        int64  `json:"channels_used"`
 	FeaturesUnavailable int64  `json:"features_unavailable"`
+}
+
+// FundCapture фиксирует явно утверждённый состав обычного фонда.
+type FundCapture struct {
+	Version               string
+	ExpectedCount         int
+	WellIDs               []int64
+	ExpectedBindingSHA256 string
 }

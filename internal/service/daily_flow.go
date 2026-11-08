@@ -47,7 +47,7 @@ func ValidateDailyFlowCohort(ctx context.Context, scope FundScope, p domain.Dail
 	if err != nil {
 		return dailyUnavailable()
 	}
-	if c.Version != p.CohortVersion || c.ManifestSHA256 != p.CohortManifestSHA256 || len(wells) != 100 || len(p.Members) != 100 {
+	if c.Version != p.CohortVersion || c.ManifestSHA256 != p.CohortManifestSHA256 || c.ExpectedCount < 1 || len(wells) != c.ExpectedCount || len(p.Members) != c.ExpectedCount {
 		return dailyUnavailable()
 	}
 	members := map[int64]domain.DailyFlowMember{}

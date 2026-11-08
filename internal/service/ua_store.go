@@ -7,13 +7,18 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
+type UAContextResolver interface {
+	ResolveStandSeedUAContext(context.Context, string, int64) (domain.UAScope, error)
+}
+
 type UAOptions struct {
-	AuthMode     string
-	Scope        FundScope
-	Policy       domain.UAPolicy
-	Now          func() time.Time
-	CursorKey    []byte
-	IngestLimits domain.UAIngestLimits
+	ContextResolver UAContextResolver
+	AuthMode        string
+	Scope           FundScope
+	Policy          domain.UAPolicy
+	Now             func() time.Time
+	CursorKey       []byte
+	IngestLimits    domain.UAIngestLimits
 }
 type UAAccessStore interface {
 	UAAccessState(context.Context, domain.UAScope) (domain.UAAccessState, error)

@@ -191,6 +191,32 @@ func (r *Repository) captureUAOutcomeTx(ctx context.Context, tx pgx.Tx, in domai
 		var accepted any
 		appScope, cohortVersion, policy := "research", "", ""
 		origin := in.Origin
+		versions, e := r.standSeedProducerVersionsTx(ctx, tx)
+		if e != nil {
+			return e
+		}
+		if len(versions) > 1 {
+			if in.ActorAccountID == nil {
+				return fmt.Errorf("missing stand UA actor")
+			}
+			a, e := authorization(ctx, tx, *in.ActorAccountID)
+			if e != nil {
+				return e
+			}
+			if !a.Active || a.Require() != nil {
+				return domain.UAErrorf(domain.Forbidden, "permission_required")
+			}
+			resolved, e := resolveStandSeedUAContextTx(ctx, tx, r.uaCapture.cohortVersion, *in.ActorAccountID, a)
+			if e != nil {
+				return e
+			}
+			if origin == nil {
+				appScope = resolved.AppScope
+				cohortVersion = resolved.CohortVersion
+			} else if origin.AppScope != resolved.AppScope || origin.CohortVersion != resolved.CohortVersion {
+				return domain.UAErrorf(domain.Forbidden, "permission_required")
+			}
+		}
 		if origin != nil {
 			appScope = origin.AppScope
 			cohortVersion = origin.CohortVersion

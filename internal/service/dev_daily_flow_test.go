@@ -15,7 +15,7 @@ func TestDevDailyAvailabilityQueryCapAndExportBinding(t *testing.T) {
 		t.Fatal(e)
 	}
 	profile := p.Profile()
-	f := &cohortFixture{cohort: domain.Cohort{Version: "dev100-v1", ManifestSHA256: profile.CohortManifestSHA256}}
+	f := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "dev100-v1", ManifestSHA256: profile.CohortManifestSHA256}}
 	for _, m := range profile.Members {
 		u, a := m.UnitekID, m.ArmitsID
 		f.wells = append(f.wells, domain.Well{ID: m.WellID, UnitekID: &u, ArmitsID: &a, FundType: "presentation", Active: true})

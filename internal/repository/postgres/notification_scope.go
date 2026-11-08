@@ -89,49 +89,27 @@ func (r *Repository) notificationReadTx(ctx context.Context, s domain.Notificati
 	}
 	if s.Mode == "cohort" {
 		c := s.Cohort
-		if c == nil || c.Version == "" || c.ManifestSHA256 == "" || len(c.WellIDs) != 100 {
+		if c == nil || c.Version == "" || c.ManifestSHA256 == "" {
 			return fail(fmt.Errorf("invalid notification cohort fence"))
 		}
-		query, args, e := build(sqlBuilder.Select("c.manifest_sha256", "m.well_id").From("app_cohort c").Join("app_cohort_member m ON m.version=c.version").Where(sq.Eq{"c.version": c.Version}).OrderBy("m.well_id").Suffix("FOR SHARE OF c,m"))
+		cohort, w, e := readFundTx(ctx, tx, c.Version, true)
 		if e != nil {
 			return fail(e)
 		}
-		rows, e := tx.Query(ctx, query, args...)
-		if e != nil {
-			return fail(e)
-		}
-		ids := make([]int64, 0, 100)
-		valid := true
-		for rows.Next() {
-			var id int64
-			var manifest string
-			if e = rows.Scan(&manifest, &id); e != nil {
-				break
-			}
-			valid = valid && manifest == c.ManifestSHA256 && id > 0
-			ids = append(ids, id)
-		}
-		if e == nil {
-			e = rows.Err()
-		}
-		rows.Close()
-		if e != nil {
-			return fail(e)
+		ids := make([]int64, 0, len(w))
+		for _, v := range w {
+			ids = append(ids, v.ID)
 		}
 		expected := slices.Clone(c.WellIDs)
 		slices.Sort(expected)
-		if !valid || len(ids) != 100 || !slices.Equal(ids, expected) {
+		if cohort.ManifestSHA256 != c.ManifestSHA256 || len(expected) != cohort.ExpectedCount || !slices.Equal(ids, expected) {
 			return fail(fmt.Errorf("notification cohort changed"))
-		}
-		for i := 1; i < len(ids); i++ {
-			if ids[i] == ids[i-1] {
-				return fail(fmt.Errorf("duplicate cohort member"))
-			}
 		}
 		f.boundary.CohortSHA256, e = notificationHash(struct {
 			Mode, Version, Manifest string
 			IDs                     []int64
 		}{s.Mode, c.Version, c.ManifestSHA256, ids})
+
 	} else {
 		f.boundary.CohortSHA256, e = notificationHash(struct{ Mode string }{s.Mode})
 	}

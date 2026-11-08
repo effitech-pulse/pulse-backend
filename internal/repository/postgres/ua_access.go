@@ -56,6 +56,9 @@ func (r *Repository) uaAuthorityValidatedTx(ctx context.Context, tx pgx.Tx, s do
 	if !a.Active || a.Epoch != p.Authorization.Epoch {
 		return out, domain.UAErrorf(domain.Unauthorized, "session_expired")
 	}
+	if e = r.validateStandSeedUAContextTx(ctx, tx, s, a); e != nil {
+		return out, e
+	}
 	out.Authorization = a
 	var erased bool
 	if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM ua_subject_erasure WHERE subject_id=$1)`, *p.AccountID).Scan(&erased); e != nil {

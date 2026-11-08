@@ -45,7 +45,7 @@ func (f *cohortMLFixture) Upload(_ context.Context, _ string, r io.Reader) (doma
 	return domain.UploadResult{Verdict: "watch", ModelVersion: ptr("v1"), LatestRisk: .7, Timeline: []domain.TimelinePoint{{WindowEnd: "2026-10-01T00:00:00Z", Risk: .7}}}, nil
 }
 func TestCohortScoringPreservesAllNullableOutcomes(t *testing.T) {
-	f := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
+	f := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "v1"}}
 	for i := int64(1); i <= 100; i++ {
 		u := -900000 - i
 		f.wells = append(f.wells, domain.Well{ID: i, UnitekID: &u, Active: true})
@@ -84,7 +84,7 @@ func TestCohortScoringPreservesAllNullableOutcomes(t *testing.T) {
 }
 
 func TestCohortTimeoutStillReturnsAllTerminalOutcomes(t *testing.T) {
-	f := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
+	f := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "v1"}}
 	for i := int64(1); i <= 100; i++ {
 		f.wells = append(f.wells, domain.Well{ID: i, Active: true})
 	}
@@ -147,7 +147,7 @@ func (s *cohortProjectionStore) CohortRuns(context.Context, string, int) ([]doma
 	return s.runs, nil
 }
 func TestCohortRestrictedProjectionClearsExecution(t *testing.T) {
-	fixture := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
+	fixture := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "v1"}}
 	snapshot := domain.CohortSnapshot{Execution: &domain.CohortExecutionIdentity{SourceKind: "cohort_snapshot"}}
 	for i := int64(1); i <= 100; i++ {
 		w := domain.Well{ID: i, FundType: "presentation", NGDU: i}
@@ -197,7 +197,7 @@ func TestCohortRestrictedProjectionClearsExecution(t *testing.T) {
 }
 
 func TestRunScopedHistoryKeepsQueuedAndSafeFailures(t *testing.T) {
-	fixture := &cohortFixture{cohort: domain.Cohort{Version: "v1"}}
+	fixture := &cohortFixture{cohort: domain.Cohort{ExpectedCount: 100, Version: "v1"}}
 	snapshot := domain.CohortSnapshot{Execution: &domain.CohortExecutionIdentity{SourceKind: "cohort_snapshot"}}
 	for i := int64(1); i <= 100; i++ {
 		w := domain.Well{ID: i, FundType: "presentation", NGDU: i}

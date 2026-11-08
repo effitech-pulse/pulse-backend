@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	sq "github.com/Masterminds/squirrel"
@@ -15,7 +16,7 @@ import (
 
 // CaptureCohort фиксирует только существующие показательные объекты без изменения их состояния.
 func (r *Repository) CaptureCohort(ctx context.Context, version string) (domain.Cohort, error) {
-	out := domain.Cohort{Version: version}
+	out := domain.Cohort{Version: version, ExpectedCount: 100}
 	if strings.TrimSpace(version) != version || version == "" || len(version) > 120 {
 		return out, domain.NewError(domain.Invalid, "Некорректная версия когорты")
 	}
@@ -67,32 +68,143 @@ func (r *Repository) CaptureCohort(ctx context.Context, version string) (domain.
 	r.uaEligibilityHookTx(ctx, tx)
 	return out, tx.Commit(ctx)
 }
+
 func (r *Repository) CohortMembers(ctx context.Context, version string) (domain.Cohort, []domain.Well, error) {
-	// Один statement даёт согласованные metadata/lifecycle и сохранённые внешние привязки.
-	q := sqlBuilder.Select("c.manifest_sha256", "w.revision,w.archived_at,w.responsible,w.fund_type,w.id,m.unitek_id,m.armits_id,w.well_number,w.ngdu,w.department,w.active").From("app_cohort c").Join("app_cohort_member m ON m.version=c.version").Join("well w ON w.id=m.well_id").Where(sq.Eq{"c.version": version}).OrderBy("w.id")
-	query, args, err := build(q)
-	if err != nil {
-		return domain.Cohort{}, nil, err
+	tx, e := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if e != nil {
+		return domain.Cohort{}, nil, e
 	}
-	rows, err := r.pool.Query(ctx, query, args...)
-	if err != nil {
-		return domain.Cohort{}, nil, err
+	defer tx.Rollback(ctx)
+	c, w, e := readFundTx(ctx, tx, version, false)
+	if e != nil {
+		return c, nil, e
 	}
-	defer rows.Close()
+	return c, w, tx.Commit(ctx)
+}
+
+type fundBinding struct {
+	ID       int64  `json:"ID"`
+	UnitekID *int64 `json:"UnitekID"`
+	ArmitsID *int64 `json:"ArmitsID"`
+	Revision int64  `json:"Revision"`
+}
+
+func fundBindingSHA(rows []fundBinding) (string, error) {
+	raw, e := json.Marshal(rows)
+	if e != nil {
+		return "", e
+	}
+	h := sha256.Sum256(raw)
+	return hex.EncodeToString(h[:]), nil
+}
+func sameFundID(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+func readFundTx(ctx context.Context, tx pgx.Tx, version string, lock bool) (domain.Cohort, []domain.Well, error) {
 	c := domain.Cohort{Version: version}
-	wells := []domain.Well{}
-	for rows.Next() {
-		var w domain.Well
-		if err = rows.Scan(&c.ManifestSHA256, &w.Revision, &w.ArchivedAt, &w.Responsible, &w.FundType, &w.ID, &w.UnitekID, &w.ArmitsID, &w.WellNumber, &w.NGDU, &w.Department, &w.Active); err != nil {
-			return c, nil, err
+	q := sqlBuilder.Select("manifest_sha256,expected_count").From("app_cohort").Where(sq.Eq{"version": version})
+	if lock {
+		q = q.Suffix("FOR SHARE")
+	}
+	row, e := one[struct {
+		Manifest string `json:"manifest_sha256"`
+		Expected int    `json:"expected_count"`
+	}](ctx, tx, q)
+	if e != nil {
+		return c, nil, e
+	}
+	c.ManifestSHA256 = row.Manifest
+	c.ExpectedCount = row.Expected
+	membersQ := sqlBuilder.Select("well_id AS \"ID\",unitek_id AS \"UnitekID\",armits_id AS \"ArmitsID\",revision AS \"Revision\"").From("app_cohort_member").Where(sq.Eq{"version": version}).OrderBy("well_id")
+	if lock {
+		membersQ = membersQ.Suffix("FOR SHARE")
+	}
+	members, e := list[fundBinding](ctx, tx, membersQ)
+	if e != nil {
+		return c, nil, e
+	}
+	digest, e := fundBindingSHA(members)
+	if e != nil {
+		return c, nil, e
+	}
+	if c.ExpectedCount < 1 || c.ExpectedCount > 10000 || len(members) != c.ExpectedCount || digest != c.ManifestSHA256 {
+		return c, nil, domain.NewError(domain.Unavailable, "Повреждён immutable manifest фонда")
+	}
+	ids := make([]int64, 0, len(members))
+	for _, m := range members {
+		ids = append(ids, m.ID)
+	}
+	wellsQ := sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": ids}).OrderBy("id")
+	if lock {
+		wellsQ = wellsQ.Suffix("FOR SHARE")
+	}
+	wells, e := list[domain.Well](ctx, tx, wellsQ)
+	if e != nil {
+		return c, nil, e
+	}
+	if len(wells) != c.ExpectedCount {
+		return c, nil, domain.NewError(domain.Unavailable, "Неполный состав фонда")
+	}
+	for i, w := range wells {
+		m := members[i]
+		if w.ID != m.ID || !sameFundID(w.UnitekID, m.UnitekID) || !sameFundID(w.ArmitsID, m.ArmitsID) {
+			return c, nil, domain.NewError(domain.Unavailable, "Изменена привязка фонда")
 		}
-		wells = append(wells, w)
-	}
-	if err = rows.Err(); err != nil {
-		return c, nil, err
-	}
-	if len(wells) != 100 {
-		return c, nil, domain.NewError(domain.Missing, "Полная версия когорты не найдена")
 	}
 	return c, wells, nil
+}
+
+// CaptureFund фиксирует только явный отсортированный состав и утверждённый binding digest.
+func (r *Repository) CaptureFund(ctx context.Context, in domain.FundCapture) (domain.Cohort, error) {
+	c := domain.Cohort{Version: in.Version, ExpectedCount: in.ExpectedCount}
+	if strings.TrimSpace(in.Version) != in.Version || in.Version == "" || len(in.Version) > 120 || in.ExpectedCount < 1 || in.ExpectedCount > 10000 || len(in.WellIDs) != in.ExpectedCount {
+		return c, domain.NewError(domain.Invalid, "Некорректный manifest фонда")
+	}
+	for i, id := range in.WellIDs {
+		if id <= 0 || i > 0 && id <= in.WellIDs[i-1] {
+			return c, domain.NewError(domain.Invalid, "Нужны уникальные отсортированные ID")
+		}
+	}
+	tx, e := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
+	if e != nil {
+		return c, e
+	}
+	defer tx.Rollback(ctx)
+	if _, e = tx.Exec(ctx, `SET LOCAL statement_timeout='5s'; SET LOCAL lock_timeout='2s'`); e != nil {
+		return c, e
+	}
+	if _, e = execute(ctx, tx, sq.Expr("SELECT pg_advisory_xact_lock(?)", int64(74019323))); e != nil {
+		return c, e
+	}
+	wells, e := list[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": in.WellIDs}).OrderBy("id").Suffix("FOR SHARE"))
+	if e != nil {
+		return c, e
+	}
+	ids := []int64{}
+	bindings := []fundBinding{}
+	seen := map[int64]bool{}
+	for _, w := range wells {
+		if w.UnitekID == nil || w.ArmitsID == nil || seen[*w.UnitekID] {
+			return c, domain.NewError(domain.Invalid, "Неоднозначные external bindings")
+		}
+		seen[*w.UnitekID] = true
+		ids = append(ids, w.ID)
+		bindings = append(bindings, fundBinding{w.ID, w.UnitekID, w.ArmitsID, w.Revision})
+	}
+	digest, e := fundBindingSHA(bindings)
+	if e != nil {
+		return c, e
+	}
+	if !slices.Equal(ids, in.WellIDs) || digest != in.ExpectedBindingSHA256 {
+		return c, domain.NewError(domain.Invalid, "Manifest не соответствует captured bindings")
+	}
+	c.ManifestSHA256 = digest
+	if _, e = execute(ctx, tx, sqlBuilder.Insert("app_cohort").Columns("version", "manifest_sha256", "expected_count").Values(c.Version, c.ManifestSHA256, c.ExpectedCount)); e != nil {
+		return c, translate(e)
+	}
+	for _, w := range wells {
+		if _, e = execute(ctx, tx, sqlBuilder.Insert("app_cohort_member").Columns("version", "well_id", "unitek_id", "armits_id", "revision", "namespace", "source").Values(c.Version, w.ID, w.UnitekID, w.ArmitsID, w.Revision, "ordinary", "explicit_fund_capture")); e != nil {
+			return c, e
+		}
+	}
+	r.uaEligibilityHookTx(ctx, tx)
+	return c, tx.Commit(ctx)
 }

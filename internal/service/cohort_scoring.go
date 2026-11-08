@@ -210,7 +210,7 @@ func (m *ML) CohortWells(ctx context.Context, run *int64) (domain.CohortSnapshot
 		}
 	}
 	out.Outcomes = rows
-	if len(rows) != 100 {
+	if len(rows) != cohort.ExpectedCount {
 		out.Execution = nil
 	} else if out.Execution != nil {
 		identity := *out.Execution

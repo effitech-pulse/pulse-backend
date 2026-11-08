@@ -63,8 +63,15 @@ func TestEventsCohortFence(t *testing.T) {
 	for i := int64(1); i <= 101; i++ {
 		eventsWell(t, p, i, 1)
 	}
-	eventsExec(t, p, `INSERT INTO app_cohort(version,manifest_sha256) VALUES('events',repeat('a',64))`)
-	eventsExec(t, p, `INSERT INTO app_cohort_member(version,well_id,revision) SELECT 'events',id,1 FROM well WHERE id<=100`)
+	r := postgres.New(p)
+	captured := []domain.Well{}
+	for i := int64(1); i <= 100; i++ {
+		u := i
+		captured = append(captured, domain.Well{ID: i, UnitekID: &u, ArmitsID: &u, Revision: 1})
+	}
+	if _, e := r.CaptureFund(context.Background(), standSeedCaptureInput(t, context.Background(), r, "events", captured)); e != nil {
+		t.Fatal(e)
+	}
 	eventsCheck(t, p, 1, "inside")
 	eventsCheck(t, p, 101, "outside")
 	scope, e := service.NewFundScope(context.Background(), postgres.New(p), "events")

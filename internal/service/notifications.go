@@ -101,7 +101,7 @@ func (s *Notifications) readScope(ctx context.Context) (domain.NotificationScope
 			f.WellIDs = append(f.WellIDs, v.ID)
 		}
 		slices.Sort(f.WellIDs)
-		if len(w) != 100 || f.Version == "" || f.ManifestSHA256 == "" {
+		if c.ExpectedCount < 1 || len(w) != c.ExpectedCount || f.Version == "" || f.ManifestSHA256 == "" {
 			return out, notificationUnavailable()
 		}
 		out.Cohort = f

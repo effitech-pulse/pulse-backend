@@ -48,7 +48,11 @@ func (r *Repository) uaEligibilitySnapshotTx(ctx context.Context, tx pgx.Tx, at 
 	if !activation.RestoreReady {
 		return nil
 	}
-	enrolled, e := list[uaEnrollment](ctx, tx, sqlBuilder.Select("e.subject_id,e.cohort_id,e.app_scope,e.cohort_version").Column(sq.Expr(`EXISTS(SELECT 1 FROM ua_policy_notice n WHERE n.subject_id=e.subject_id AND n.policy_version=?) AS notice`, activation.PolicyVersion)).From("ua_enrollment e").Where(sq.Eq{"e.app_scope": r.uaCapture.appScope, "e.cohort_version": r.uaCapture.cohortVersion}).Where(sq.Expr("e.enabled_from<=? AND (e.enabled_to IS NULL OR e.enabled_to>?)", at, at)).Where("NOT EXISTS(SELECT 1 FROM ua_subject_erasure x WHERE x.subject_id=e.subject_id)").OrderBy("e.subject_id").Limit(101))
+	versions, e := r.standSeedProducerVersionsTx(ctx, tx)
+	if e != nil {
+		return e
+	}
+	enrolled, e := list[uaEnrollment](ctx, tx, sqlBuilder.Select("e.subject_id,e.cohort_id,e.app_scope,e.cohort_version").Column(sq.Expr(`EXISTS(SELECT 1 FROM ua_policy_notice n WHERE n.subject_id=e.subject_id AND n.policy_version=?) AS notice`, activation.PolicyVersion)).From("ua_enrollment e").Where(sq.Eq{"e.app_scope": r.uaCapture.appScope, "e.cohort_version": versions}).Where(r.uaEnrollmentContextPredicate("e")).Where(sq.Expr("e.enabled_from<=? AND (e.enabled_to IS NULL OR e.enabled_to>?)", at, at)).Where("NOT EXISTS(SELECT 1 FROM ua_subject_erasure x WHERE x.subject_id=e.subject_id)").OrderBy("e.subject_id").Limit(101))
 	if e != nil {
 		return e
 	}
@@ -81,7 +85,7 @@ func (r *Repository) uaEligibilitySnapshotTx(ctx context.Context, tx pgx.Tx, at 
 	members, e := list[struct {
 		Version string `json:"cohort_version"`
 		WellID  int64  `json:"well_id"`
-	}](ctx, tx, sqlBuilder.Select("version AS cohort_version,well_id").From("app_cohort_member").Where(sq.Eq{"version": r.uaCapture.cohortVersion}).Limit(10001))
+	}](ctx, tx, sqlBuilder.Select("version AS cohort_version,well_id").From("app_cohort_member").Where(sq.Eq{"version": versions}).Limit(10001))
 	if e != nil {
 		return e
 	}
@@ -96,7 +100,7 @@ func (r *Repository) uaEligibilitySnapshotTx(ctx context.Context, tx pgx.Tx, at 
 		memberSet[v.Version][v.WellID] = true
 	}
 	// Candidate grants are loaded once; the same current-authority intersection is used by employee reads.
-	grants, e := list[uaEligibilityGrant](ctx, tx, sqlBuilder.Select("viewer_id,subject_id,app_scope,cohort_version,org_kind,ngdu_id,department_id").From("ua_employee_grant").Where(sq.Eq{"viewer_id": ids, "permission": domain.UATasksEmployeeManage, "app_scope": r.uaCapture.appScope, "cohort_version": r.uaCapture.cohortVersion, "revoked_at": nil}).Limit(10001))
+	grants, e := list[uaEligibilityGrant](ctx, tx, sqlBuilder.Select("viewer_id,subject_id,app_scope,cohort_version,org_kind,ngdu_id,department_id").From("ua_employee_grant").Where(sq.Eq{"viewer_id": ids, "permission": domain.UATasksEmployeeManage, "app_scope": r.uaCapture.appScope, "cohort_version": versions, "revoked_at": nil}).Limit(10001))
 	if e != nil {
 		return e
 	}
@@ -138,12 +142,21 @@ func (r *Repository) uaEligibilitySnapshotTx(ctx context.Context, tx pgx.Tx, at 
 		if !ok {
 			continue
 		}
+		if len(versions) > 1 && (!a.Active || a.Require() != nil) {
+			continue
+		}
+
 		visible := false
 		for _, w := range wells {
 			if a.AllowsWell(w) && (v.AppScope == "research" || memberSet[v.CohortVersion][w.ID]) {
 				visible = true
 				break
 			}
+		}
+		// The validated shared source frame and exact enrollment predicate already bind
+		// this actor to its source; use current authorization over that exact member set.
+		if len(versions) > 1 && !visible {
+			continue
 		}
 		canManage := false
 		for _, g := range grants {
@@ -269,6 +282,20 @@ func (r *Repository) CaptureUAEligibility(ctx context.Context, day time.Time) (e
 	return uaStoreError(tx.Commit(ctx))
 }
 func (r *Repository) uaPersistDegradedTx(ctx context.Context, tx pgx.Tx) error {
+	versions, e := r.standSeedProducerVersionsTx(ctx, tx)
+	if e != nil {
+		return e
+	}
+	actors, e := list[struct {
+		ID int64 `json:"subject_id"`
+	}](ctx, tx, sqlBuilder.Select("e.subject_id").From("ua_enrollment e").Where(sq.Eq{"e.app_scope": r.uaCapture.appScope, "e.cohort_version": versions}).Where(r.uaEnrollmentContextPredicate("e")))
+	if e != nil {
+		return e
+	}
+	actorIDs := []int64{}
+	for _, a := range actors {
+		actorIDs = append(actorIDs, a.ID)
+	}
 	r.uaCapture.mu.Lock()
 	cutoff := r.uaClock().AddDate(0, 0, -90).Format("2006-01-02")
 	for day := range r.uaCapture.degraded {
@@ -305,12 +332,12 @@ func (r *Repository) uaPersistDegradedTx(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for day := range eligibility {
-		if _, e := tx.Exec(ctx, `UPDATE ua_coverage_day SET eligibility_gap=true,eligibility_complete=false WHERE day=$1::date AND cohort_id IN(SELECT cohort_id FROM ua_enrollment WHERE app_scope=$2 AND cohort_version=$3)`, day, r.uaCapture.appScope, r.uaCapture.cohortVersion); e != nil {
+		if _, e := tx.Exec(ctx, `UPDATE ua_coverage_day SET eligibility_gap=true,eligibility_complete=false WHERE day=$1::date AND cohort_id IN(SELECT cohort_id FROM ua_enrollment WHERE app_scope=$2 AND cohort_version=ANY($3::text[]) AND subject_id=ANY($4::bigint[]))`, day, r.uaCapture.appScope, versions, actorIDs); e != nil {
 			return e
 		}
 	}
 	for day, read := range flags {
-		if _, e := tx.Exec(ctx, `UPDATE ua_coverage_day SET degraded=true,collector_complete=false,read_gap=read_gap OR $2 WHERE day=$1::date AND cohort_id IN(SELECT cohort_id FROM ua_enrollment WHERE app_scope=$3 AND cohort_version=$4)`, day, read, r.uaCapture.appScope, r.uaCapture.cohortVersion); e != nil {
+		if _, e := tx.Exec(ctx, `UPDATE ua_coverage_day SET degraded=true,collector_complete=false,read_gap=read_gap OR $2 WHERE day=$1::date AND cohort_id IN(SELECT cohort_id FROM ua_enrollment WHERE app_scope=$3 AND cohort_version=ANY($4::text[]) AND subject_id=ANY($5::bigint[]))`, day, read, r.uaCapture.appScope, versions, actorIDs); e != nil {
 			return e
 		}
 	}
@@ -405,15 +432,21 @@ func (r *Repository) uaFileSourceReadyTx(ctx context.Context, tx pgx.Tx) (bool, 
 // Mutating source transactions retain their isolation; a changed input frame rolls
 // back only the optional snapshot and records an honest gap rather than a hybrid day.
 func (r *Repository) uaEligibilityFrameTx(ctx context.Context, tx pgx.Tx) (string, error) {
+	versions, e := r.standSeedProducerVersionsTx(ctx, tx)
+	if e != nil {
+		return "", e
+	}
 	var frame string
-	e := tx.QueryRow(ctx, `SELECT md5(jsonb_build_array(
+	e = tx.QueryRow(ctx, `SELECT md5(jsonb_build_array(
  (SELECT revision FROM auth_rbac_state WHERE id),
  (SELECT md5(string_agg(id::text||':'||revision::text,',' ORDER BY id))FROM(SELECT id,revision FROM well ORDER BY id LIMIT 10001)w),
- (SELECT md5(string_agg(well_id::text||':'||revision::text,',' ORDER BY well_id))FROM app_cohort_member WHERE version=$1),
+ (SELECT md5(string_agg(well_id::text||':'||revision::text,',' ORDER BY version,well_id))FROM app_cohort_member WHERE version=ANY($1::text[])),
  (SELECT generation FROM ua_activation WHERE id),
- (SELECT md5(string_agg(subject_id::text||':'||revision::text,',' ORDER BY subject_id))FROM ua_enrollment WHERE app_scope=$2 AND cohort_version=$1),
- (SELECT md5(string_agg(n.subject_id::text||':'||n.policy_version||':'||n.acknowledged_at::text,',' ORDER BY n.subject_id,n.policy_version))FROM ua_policy_notice n JOIN ua_enrollment e ON e.subject_id=n.subject_id WHERE e.app_scope=$2 AND e.cohort_version=$1),
- (SELECT row_to_json(g)::text FROM file_job_pilot_guard g WHERE id)
- )::text)`, r.uaCapture.cohortVersion, r.uaCapture.appScope).Scan(&frame)
+ (SELECT md5(string_agg(subject_id::text||':'||revision::text,',' ORDER BY subject_id))FROM ua_enrollment WHERE app_scope=$2 AND cohort_version=ANY($1::text[])),
+ (SELECT md5(string_agg(n.subject_id::text||':'||n.policy_version||':'||n.acknowledged_at::text,',' ORDER BY n.subject_id,n.policy_version))FROM ua_policy_notice n JOIN ua_enrollment e ON e.subject_id=n.subject_id WHERE e.app_scope=$2 AND e.cohort_version=ANY($1::text[])),
+ (SELECT row_to_json(g)::text FROM file_job_pilot_guard g WHERE id),
+ (SELECT md5(string_agg(to_jsonb(g)::text,',' ORDER BY app_scope,cohort_version,viewer_id,subject_id,permission))FROM ua_employee_grant g WHERE app_scope=$2 AND cohort_version=ANY($1::text[])),
+ (SELECT md5(string_agg(to_jsonb(b)::text,',' ORDER BY actor_id)) FROM stand_seed_context_binding b WHERE active_version=$3)
+ )::text)`, versions, r.uaCapture.appScope, r.uaCapture.cohortVersion).Scan(&frame)
 	return frame, e
 }
