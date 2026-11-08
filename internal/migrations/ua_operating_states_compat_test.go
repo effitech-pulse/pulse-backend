@@ -37,7 +37,7 @@ func uaWO27DDL(t *testing.T) string {
 }
 func TestUAOperatingStatesFixtureIdentity(t *testing.T) {
 	ddl := uaWO27DDL(t)
-	if len(featureMigrations) != 2 || featureMigrations[0].Version != 27 || featureMigrations[0].SQL != ddl || featureMigrations[0].Validate == nil || featureMigrations[1].Version != 28 {
+	if len(featureMigrations) != 3 || featureMigrations[0].Version != 27 || featureMigrations[0].SQL != ddl || featureMigrations[0].Validate == nil || featureMigrations[1].Version != 28 {
 		t.Fatal("production registry must preserve exact published27 DDL before UA28")
 	}
 	for _, table := range []string{"operating_timeline", "operating_interval", "operating_event", "operating_receipt"} {

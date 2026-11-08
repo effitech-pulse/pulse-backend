@@ -94,8 +94,11 @@ var operatingStatesSchema string
 //go:embed ua.sql
 var uaSchema string
 
+//go:embed ua_task_wells.sql
+var uaTaskWellsSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 28
+const CurrentVersion = 29
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {

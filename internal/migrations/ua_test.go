@@ -59,7 +59,7 @@ func TestUAMigration26WithEarlier27AndRepeat(t *testing.T) {
 	var n int
 	var grants int
 	var version int
-	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM backend_schema_migration WHERE version=27),(SELECT count(*) FROM auth_role_permission WHERE permission_key LIKE 'ua.%'),(SELECT max(version) FROM backend_schema_migration)`).Scan(&n, &grants, &version); e != nil || n != 1 || grants != 0 || version != 28 {
+	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM backend_schema_migration WHERE version=27),(SELECT count(*) FROM auth_role_permission WHERE permission_key LIKE 'ua.%'),(SELECT max(version) FROM backend_schema_migration)`).Scan(&n, &grants, &version); e != nil || n != 1 || grants != 0 || version != CurrentVersion {
 		t.Fatal(n, grants, version, e)
 	}
 }

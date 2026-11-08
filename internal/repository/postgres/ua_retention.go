@@ -25,10 +25,11 @@ var uaRetentionDeletes = []struct{ table, predicate string }{
 	{"ua_collector_state", `heartbeat_at<$1`},
 	{"ua_feedback_close", `closed_at<$3::timestamptz-interval '180 days' OR EXISTS(SELECT 1 FROM ua_feedback f WHERE f.feedback_id=t.feedback_id AND f.recorded_at<$3::timestamptz-interval '180 days')`},
 	{"ua_feedback", `recorded_at<$3::timestamptz-interval '180 days' AND NOT EXISTS(SELECT 1 FROM ua_feedback_close c WHERE c.feedback_id=t.feedback_id)`},
+	{"ua_task_well", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.terminal_at<$3::timestamptz-interval '365 days')`},
 	{"ua_task_result_link", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.terminal_at<$3::timestamptz-interval '365 days')`},
 	{"ua_task_command", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.terminal_at<$3::timestamptz-interval '365 days')`},
 	{"ua_task_event", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.terminal_at<$3::timestamptz-interval '365 days')`},
-	{"ua_task", `terminal_at<$3::timestamptz-interval '365 days' AND NOT EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_command c WHERE c.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id)`},
+	{"ua_task", `terminal_at<$3::timestamptz-interval '365 days' AND NOT EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_command c WHERE c.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_well w WHERE w.task_id=t.task_id)`},
 }
 
 func (r *Repository) SweepUA(ctx context.Context, now time.Time, batchSize int) (out domain.UASweepProgress, err error) {

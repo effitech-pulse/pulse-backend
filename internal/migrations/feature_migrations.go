@@ -21,6 +21,7 @@ const operatingStatesMarker = "INSERT INTO backend_schema_migration(version) VAL
 var featureMigrations = []featureMigration{
 	{Version: 27, SQL: strings.TrimSuffix(operatingStatesSchema, operatingStatesMarker), Validate: validateOperatingStatesSchema},
 	{Version: 28, SQL: uaSchema, Validate: validateUASchema},
+	{Version: 29, SQL: uaTaskWellsSchema, Validate: validateUATaskWellsSchema},
 }
 
 // RegisteredVersions возвращает точные ID миграций текущего checkout, включая разрывы.

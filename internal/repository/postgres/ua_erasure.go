@@ -153,10 +153,11 @@ var uaErasureDeletes = []struct{ table, predicate string }{
 	{"ua_feedback", `actor_id=$1 AND NOT EXISTS(SELECT 1 FROM ua_feedback_close c WHERE c.feedback_id=t.feedback_id)`},
 	{"ua_policy_notice", `subject_id=$1`}, {"ua_employee_grant", `viewer_id=$1 OR subject_id=$1`}, {"ua_enrollment", `subject_id=$1`},
 	{"ua_ingest_day", `subject_id=$1`}, {"ua_ingest_rate", `subject_id=$1`},
+	{"ua_task_well", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.visibility='personal' AND(x.creator_id=$1 OR x.assignee_id=$1))`},
 	{"ua_task_result_link", `actor_account_id=$1 OR EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.visibility='personal' AND(x.creator_id=$1 OR x.assignee_id=$1))`},
 	{"ua_task_command", `actor_id=$1 OR EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.visibility='personal' AND(x.creator_id=$1 OR x.assignee_id=$1))`},
 	{"ua_task_event", `EXISTS(SELECT 1 FROM ua_task x WHERE x.task_id=t.task_id AND x.visibility='personal' AND(x.creator_id=$1 OR x.assignee_id=$1))`},
-	{"ua_task", `visibility='personal' AND(creator_id=$1 OR assignee_id=$1)AND NOT EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_command c WHERE c.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id)`},
+	{"ua_task", `visibility='personal' AND(creator_id=$1 OR assignee_id=$1)AND NOT EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_command c WHERE c.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id)AND NOT EXISTS(SELECT 1 FROM ua_task_well w WHERE w.task_id=t.task_id)`},
 	{"ua_admin_event", `viewer_id=$1 OR subject_id=$1 OR operator_id=$1`},
 }
 
@@ -177,7 +178,7 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 		return changed, nil
 	}
 	// All authored/subject-containing snapshots lose free text when provenance is inseparable.
-	tag, e := tx.Exec(ctx, `UPDATE ua_task_event e SET actor_id=CASE WHEN actor_id=$1 THEN NULL ELSE actor_id END,reason=NULL,before_state=CASE WHEN before_state IS NULL THEN NULL ELSE jsonb_build_object('status',before_state->'status','due_date',before_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'completion',NULL,'links','[]'::jsonb,'erased',true)END,after_state=jsonb_build_object('status',after_state->'status','due_date',after_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'completion',NULL,'links','[]'::jsonb,'erased',true)WHERE ctid IN(SELECT ctid FROM ua_task_event WHERE task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(actor_id=$1 OR NOT COALESCE((after_state->>'erased')::boolean,false))LIMIT $2)`, subject, batch-changed)
+	tag, e := tx.Exec(ctx, `UPDATE ua_task_event e SET actor_id=CASE WHEN actor_id=$1 THEN NULL ELSE actor_id END,reason=NULL,before_state=CASE WHEN before_state IS NULL THEN NULL ELSE jsonb_build_object('status',before_state->'status','due_date',before_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)END,after_state=jsonb_build_object('status',after_state->'status','due_date',after_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)WHERE ctid IN(SELECT ctid FROM ua_task_event WHERE task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(actor_id=$1 OR NOT COALESCE((after_state->>'erased')::boolean,false))LIMIT $2)`, subject, batch-changed)
 	if e != nil {
 		return changed, e
 	}
