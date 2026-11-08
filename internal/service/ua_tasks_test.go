@@ -1,7 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -56,5 +60,39 @@ func TestUATaskSearchBoundaries(t *testing.T) {
 		if _, e := uaSearch(bad); e == nil {
 			t.Fatal("invalid search accepted", bad)
 		}
+	}
+}
+
+type uaBoardCursorStore struct{ UATaskStore }
+
+func (*uaBoardCursorStore) UAAccessState(context.Context, domain.UAScope) (domain.UAAccessState, error) {
+	return domain.UAAccessState{Activation: domain.UAActivation{Generation: 3}}, nil
+}
+func TestUATaskBoardOldCursorFingerprint(t *testing.T) {
+	old := `{"View":"self","EmployeeID":null,"Status":"","Due":"all","Limit":25,"Cursor":"","AfterID":0,"AfterDate":"","Generation":0}`
+	raw, e := json.Marshal(uaTaskListFilter(domain.UATaskQuery{View: "self", Due: "all", Limit: 25}))
+	if e != nil || string(raw) != old {
+		t.Fatalf("legacy fingerprint changed: %s %v", raw, e)
+	}
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	s, e := NewUATasks(&uaBoardCursorStore{}, UAOptions{AuthMode: "local", Now: func() time.Time { return now }, CursorKey: bytes.Repeat([]byte{1}, 32), Policy: domain.UAPolicy{Approved: true, Version: "p1", Purpose: "Работа", ContactText: "Поддержка", NoticeText: "Работа", EmployeeRecipients: []string{"Руководитель"}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := int64(7)
+	ctx := domain.WithRBACMode(domain.WithPrincipal(context.Background(), domain.Principal{Authenticated: true, Mechanism: "session", AccountID: &id, Authorization: &domain.AuthorizationSnapshot{AccountID: id, Active: true, Epoch: 1}}), domain.RBACEnforce)
+	hash := sha256.Sum256([]byte(old))
+	cur := uaTaskCursor{Purpose: "tasks", Fingerprint: hex.EncodeToString(hash[:]), Actor: 7, Epoch: 1, Generation: 3, Expires: now.Add(time.Minute).Unix()}
+	token, e := s.seal(cur, 9, "2026-11-20")
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, decoded, e := s.pageScope(ctx, "tasks", uaTaskListFilter(domain.UATaskQuery{View: "self", Due: "all", Limit: 25}), *token)
+	if e != nil || decoded.ID != 9 {
+		t.Fatal(decoded, e)
+	}
+	zero := int64(0)
+	if _, _, e = s.pageScope(ctx, "tasks", uaTaskListFilter(domain.UATaskQuery{View: "self", Due: "all", Limit: 25, NGDUID: &zero}), *token); e == nil {
+		t.Fatal("changed filter accepted old cursor")
 	}
 }

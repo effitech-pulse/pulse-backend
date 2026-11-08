@@ -221,7 +221,7 @@ func (s *Server) uaTaskList(c *gin.Context) error {
 	if e := s.uaTasksReady(c); e != nil {
 		return e
 	}
-	q, e := uaTaskQuery(c, "view", "employee_id", "status", "due", "limit", "cursor")
+	q, ngdu, search, e := uaTaskBoardQuery(c)
 	if e != nil {
 		return e
 	}
@@ -238,7 +238,7 @@ func (s *Server) uaTaskList(c *gin.Context) error {
 		}
 		employee = uaInt(&id)
 	}
-	out, e := s.UATasks.List(c.Request.Context(), domain.UATaskQuery{View: q.Get("view"), EmployeeID: employee, Status: q.Get("status"), Due: q.Get("due"), Limit: limit, Cursor: q.Get("cursor")})
+	out, e := s.UATasks.List(c.Request.Context(), domain.UATaskQuery{NGDUID: ngdu, WellSearch: search, View: q.Get("view"), EmployeeID: employee, Status: q.Get("status"), Due: q.Get("due"), Limit: limit, Cursor: q.Get("cursor")})
 	return respond(c, 200, out, e)
 }
 func (s *Server) uaTaskHistory(c *gin.Context) error {

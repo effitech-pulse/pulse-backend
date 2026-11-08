@@ -16200,7 +16200,7 @@
         ],
         "operationId": "ua_get__ua_tasks",
         "summary": "Scoped UA tasks · GET /ua/tasks",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback. New ngdu_id/well_search field errors400 only; legacy query/cursor422 even with valid new filters. Whole-task ACL before same-member EXISTS and LIMIT. No new-filter cursor remains byte-compatible.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -16273,6 +16273,28 @@
               "type": "string",
               "maxLength": 2048
             }
+          },
+          {
+            "name": "well_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Trimmed Unicode literal case-insensitive member well number/decimal ID substring. Same member AND with ngdu_id. Controls forbidden; whitespace-only means no filter."
+          },
+          {
+            "name": "ngdu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$",
+              "maxLength": 20,
+              "description": "Canonical signed int64 reference ID; -900 and0 valid, no +/leading zeros/-0; signed range enforced."
+            },
+            "description": "Current member NGDU; same member must also match well_search. Unknown permitted reference yields200 empty."
           }
         ],
         "responses": {
@@ -16357,6 +16379,16 @@
             }
           },
           "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
             "description": "Fixed UA error, no foreign identifiers or source payload",
             "content": {
               "application/json": {
@@ -18436,6 +18468,166 @@
             }
           },
           "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/task-ngdus": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_get__ua_task_ngdus",
+        "summary": "Read-only current task NGDU options",
+        "description": "Distinct signed member NGDU IDs of same fully visible task view/employee, whole-task ACL/retention/erasure before LIMIT. Requires existing read authority only, supports inactive/moved target fallback; no manage/references permission. Nullable names, signed numeric keyset including0, separate task-ngdus purpose/actor/epoch/generation/filter/limit expiry30min. No status/due/well filters/counts; invalid query/cursor400.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            }
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19,
+              "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            },
+            "description": "Forbidden for self; exact existing read grant for manager."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Literal case-insensitive name or signed decimal ID substring; trim/control rules apply."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped current projection; immutable command receipt where applicable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskNGDUPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
             "description": "Fixed UA error, no foreign identifiers or source payload",
             "content": {
               "application/json": {
@@ -31080,6 +31272,14 @@
             "items": {
               "$ref": "#/components/schemas/UATaskWell"
             }
+          },
+          "well_locations": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/UATaskWellLocation"
+            },
+            "description": "Current fully authorized member locations in numeric well_id order; never part of history/snapshot."
           }
         },
         "required": [
@@ -31103,7 +31303,8 @@
           "completion",
           "links",
           "actions",
-          "wells"
+          "wells",
+          "well_locations"
         ],
         "additionalProperties": false
       },
@@ -33067,6 +33268,95 @@
             "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/UATaskWellOption"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "UATaskWellLocation": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "ngdu_id": {
+            "type": "string",
+            "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$",
+            "maxLength": 20,
+            "description": "Canonical signed int64 reference ID; -900 and0 valid, no +/leading zeros/-0; signed range enforced."
+          },
+          "ngdu_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "department_id": {
+            "type": "string",
+            "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$",
+            "maxLength": 20,
+            "description": "Canonical signed int64 reference ID; -900 and0 valid, no +/leading zeros/-0; signed range enforced."
+          },
+          "department_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "well_id",
+          "ngdu_id",
+          "ngdu_name",
+          "department_id",
+          "department_name"
+        ],
+        "additionalProperties": false
+      },
+      "UATaskNGDUOption": {
+        "type": "object",
+        "properties": {
+          "ngdu_id": {
+            "type": "string",
+            "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$",
+            "maxLength": 20,
+            "description": "Canonical signed int64 reference ID; -900 and0 valid, no +/leading zeros/-0; signed range enforced."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ngdu_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "UATaskNGDUPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/UATaskNGDUOption"
             }
           },
           "next_cursor": {

@@ -27,6 +27,7 @@ type UAGrantStore interface {
 }
 
 type UATaskStore interface {
+	ListUATaskNGDUs(context.Context, domain.UAScope, domain.UATaskNGDUQuery) (domain.UATaskNGDUPage, error)
 	ListUATaskWells(context.Context, domain.UAScope, domain.UATaskWellQuery) (domain.UATaskWellPage, error)
 	UAAccessStore
 	CreateTask(context.Context, domain.UAScope, domain.UATaskCreate) (domain.UATaskCommandResult, error)

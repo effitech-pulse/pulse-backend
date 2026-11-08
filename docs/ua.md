@@ -251,3 +251,38 @@ Managed требует `assignee_id`, personal его запрещает. Пои
 при прежнем purpose-specific доступе. Search≤100 Unicode code points без control
 chars; неизвестные/повторённые/пустые query запрещены; URL≤4096, cursor≤2048/30min.
 Cursor привязан к фильтрам и current actor/epoch/generation, не сохраняет authority.
+
+## Фильтры доски и текущая область задания
+
+`GET /ua/tasks` поддерживает optional `ngdu_id` и `well_search`.
+NGDU — текущий справочный ID member well: canonical signed int64 string,
+включая0 и отрицательные значения. Well search — буквальная case-insensitive
+подстрока текущего номера или decimal Pulse ID, trim/≤100 Unicode code points,
+без control chars; `%`, `_`, backslash экранируются. Whitespace-only означает
+отсутствие фильтра. Оба условия должен выполнить **один и тот же** member.
+0-well задания видны без этих фильтров. Whole-task current all-member ACL,
+cohort/retention/erasure и self/manager/employee read scope применяются до LIMIT.
+Неизвестный NGDU возвращает200 empty. Порядок due_date/task_id, лимиты и статусы прежние.
+
+Ошибки новых полей400 `invalid_request`; ошибки прежних view/status/due/employee/
+limit/cursor/unknown query сохраняют422 даже при валидном новом фильтре.
+No-filter cursor сохраняет прежний fingerprint. Новый фильтр, колонка/status,
+view/employee или limit требует первой страницы; cursor не является snapshot.
+
+`GET /ua/task-ngdus?view=self|manager` возвращает distinct
+`{items:[{ngdu_id:string,name:string|null}],next_cursor:string|null}` из полностью
+разрешённых заданий того же view/optional employee_id. Для self employee_id запрещён.
+Нужны прежние read permissions/exact grants, включая pinned fallback inactive/moved
+сотрудника; manage/reference permissions не требуются. Options имеют собственные
+search/limit/cursor и не зависят от task status/due/well filters. Nullable имя не
+скрывает разрешённый ID. Signed numeric keyset, включая0, использует отдельный
+purpose;30min/2048/actor/epoch/generation и fresh scope сохранены. Все invalid query/
+cursor этого нового endpoint400. Ни total, ни counts, ни employee roster не выдаются.
+
+Current `UATask.well_locations` содержит ровно по одному элементу на `wells`:
+`well_id`, signed string `ngdu_id,department_id`, nullable `ngdu_name,department_name`.
+Порядок числовой по well ID. Это «По текущим скважинам задания», а не org исполнителя;
+несколько объектов не заменяются первым названием. Metadata читается тем же flat join
+после полного ACL gate; generic registry/assignment catalogue fallback не используется.
+Current locations не входят в UATaskWell/result/history snapshots, fingerprints или
+revision. Переименование справочника обновляет current labels без task event.

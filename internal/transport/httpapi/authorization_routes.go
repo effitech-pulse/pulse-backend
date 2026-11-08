@@ -25,6 +25,7 @@ var authorizationPolicies = []RoutePolicy{
 	{Method: "GET", Path: "/wells/:well_id/file-check-jobs/:job_id/review/events/:revision", All: []domain.Permission{"filechecks.read"}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/ua/employees", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/task-wells", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/task-ngdus", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "POST", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/tasks/:task_id", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},

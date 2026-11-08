@@ -52,33 +52,34 @@ type UAResultSummary struct {
 	OpenToken        string      `json:"open_token"`
 }
 type UATask struct {
-	ID              int64             `json:"task_id,string"`
-	Revision        int64             `json:"revision,string"`
-	Visibility      string            `json:"visibility"`
-	Title           string            `json:"title"`
-	Description     string            `json:"description"`
-	Creator         *UAEmployee       `json:"creator"`
-	Assignee        *UAEmployee       `json:"assignee"`
-	DueDate         string            `json:"due_date"`
-	Timezone        string            `json:"timezone"`
-	Overdue         bool              `json:"overdue"`
-	Status          string            `json:"status"`
-	Wells           []UATaskWell      `json:"wells"`
-	Well            *UATaskWell       `json:"well"`
-	WellUnavailable bool              `json:"well_unavailable"`
-	CreatedAt       string            `json:"created_at"`
-	UpdatedAt       string            `json:"updated_at"`
-	StartedAt       *string           `json:"started_at"`
-	TerminalAt      *string           `json:"terminal_at"`
-	Completion      *UATaskCompletion `json:"completion"`
-	Links           []UAResultLink    `json:"links"`
-	Actions         UATaskActions     `json:"actions"`
-	CreatorID       int64             `json:"-"`
-	AssigneeID      int64             `json:"-"`
-	WellID          *int64            `json:"-"`
-	Organization    OrganizationScope `json:"-"`
-	AppScope        string            `json:"-"`
-	CohortVersion   string            `json:"-"`
+	ID              int64                `json:"task_id,string"`
+	Revision        int64                `json:"revision,string"`
+	Visibility      string               `json:"visibility"`
+	Title           string               `json:"title"`
+	Description     string               `json:"description"`
+	Creator         *UAEmployee          `json:"creator"`
+	Assignee        *UAEmployee          `json:"assignee"`
+	DueDate         string               `json:"due_date"`
+	Timezone        string               `json:"timezone"`
+	Overdue         bool                 `json:"overdue"`
+	Status          string               `json:"status"`
+	WellLocations   []UATaskWellLocation `json:"well_locations"`
+	Wells           []UATaskWell         `json:"wells"`
+	Well            *UATaskWell          `json:"well"`
+	WellUnavailable bool                 `json:"well_unavailable"`
+	CreatedAt       string               `json:"created_at"`
+	UpdatedAt       string               `json:"updated_at"`
+	StartedAt       *string              `json:"started_at"`
+	TerminalAt      *string              `json:"terminal_at"`
+	Completion      *UATaskCompletion    `json:"completion"`
+	Links           []UAResultLink       `json:"links"`
+	Actions         UATaskActions        `json:"actions"`
+	CreatorID       int64                `json:"-"`
+	AssigneeID      int64                `json:"-"`
+	WellID          *int64               `json:"-"`
+	Organization    OrganizationScope    `json:"-"`
+	AppScope        string               `json:"-"`
+	CohortVersion   string               `json:"-"`
 }
 type UATaskCreate struct {
 	RequestID   string
@@ -139,6 +140,8 @@ type UAPageQuery struct {
 	Generation int64
 }
 type UATaskQuery struct {
+	WellSearch string
+	NGDUID     *int64
 	View       string
 	EmployeeID *int64
 	Status     string
@@ -422,4 +425,31 @@ type UATaskWellPage struct {
 	Items      []UATaskWellOption `json:"items"`
 	NextCursor *string            `json:"next_cursor"`
 	AfterID    int64              `json:"-"`
+}
+
+// UATaskWellLocation описывает только текущие разрешённые объекты, не историю задания.
+type UATaskWellLocation struct {
+	WellID         int64   `json:"well_id,string"`
+	NGDUID         int64   `json:"ngdu_id,string"`
+	NGDUName       *string `json:"ngdu_name"`
+	DepartmentID   int64   `json:"department_id,string"`
+	DepartmentName *string `json:"department_name"`
+}
+type UATaskNGDUQuery struct {
+	View       string
+	EmployeeID *int64
+	Search     string
+	Limit      int
+	Cursor     string
+	AfterID    *int64
+	Generation int64
+}
+type UATaskNGDUOption struct {
+	NGDUID int64   `json:"ngdu_id,string"`
+	Name   *string `json:"name"`
+}
+type UATaskNGDUPage struct {
+	Items      []UATaskNGDUOption `json:"items"`
+	NextCursor *string            `json:"next_cursor"`
+	AfterID    *int64             `json:"-"`
 }

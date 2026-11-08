@@ -181,17 +181,21 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 		return domain.UAErrorf(domain.Missing, "resource_unavailable")
 	}
 	t.Wells = []domain.UATaskWell{}
-	rows, e := tx.Query(ctx, `SELECT m.well_id,w.well_number FROM ua_task_well m JOIN well w ON w.id=m.well_id WHERE m.task_id=$1 ORDER BY m.well_id`, t.ID)
+	t.WellLocations = []domain.UATaskWellLocation{}
+	rows, e := tx.Query(ctx, `SELECT m.well_id,w.well_number,w.ngdu,n.name,w.department,d.name FROM ua_task_well m JOIN well w ON w.id=m.well_id LEFT JOIN ngdu n ON n.id=w.ngdu LEFT JOIN department d ON d.id=w.department WHERE m.task_id=$1 ORDER BY m.well_id`, t.ID)
 	if e != nil {
 		return e
 	}
 	for rows.Next() {
 		var w domain.UATaskWell
-		if e = rows.Scan(&w.WellID, &w.Number); e != nil {
+		var location domain.UATaskWellLocation
+		if e = rows.Scan(&w.WellID, &w.Number, &location.NGDUID, &location.NGDUName, &location.DepartmentID, &location.DepartmentName); e != nil {
 			rows.Close()
 			return e
 		}
 		t.Wells = append(t.Wells, w)
+		location.WellID = w.WellID
+		t.WellLocations = append(t.WellLocations, location)
 	}
 	e = rows.Err()
 	rows.Close()

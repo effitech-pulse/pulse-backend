@@ -208,7 +208,11 @@ func (s *UATasks) List(ctx context.Context, q domain.UATaskQuery) (domain.UATask
 	q.AfterID = 0
 	q.AfterDate = ""
 	q.Generation = 0
-	scope, cur, e := s.pageScope(ctx, "tasks", q, raw)
+	q.WellSearch, e = uaSearch(q.WellSearch)
+	if e != nil {
+		return domain.UATaskPage{}, e
+	}
+	scope, cur, e := s.pageScope(ctx, "tasks", uaTaskListFilter(q), raw)
 	if e != nil {
 		return domain.UATaskPage{}, e
 	}
@@ -323,4 +327,97 @@ func (s *UATasks) Wells(ctx context.Context, q domain.UATaskWellQuery) (domain.U
 	}
 	page.NextCursor, e = s.seal(cur, page.AfterID, "")
 	return page, e
+}
+
+// uaTaskListFilter сохраняет byte-compatible projection прежних no-filter cursors.
+func uaTaskListFilter(q domain.UATaskQuery) any {
+	old := struct {
+		View       string
+		EmployeeID *int64
+		Status     string
+		Due        string
+		Limit      int
+		Cursor     string
+		AfterID    int64
+		AfterDate  string
+		Generation int64
+	}{q.View, q.EmployeeID, q.Status, q.Due, q.Limit, q.Cursor, q.AfterID, q.AfterDate, q.Generation}
+	if q.WellSearch == "" && q.NGDUID == nil {
+		return old
+	}
+	return struct {
+		Version    string
+		Context    any
+		WellSearch string
+		NGDUID     *int64
+	}{"ua-task-filters-v1", old, q.WellSearch, q.NGDUID}
+}
+
+// uaReferenceCursor не меняет encoding/валидацию прежних positive-task cursors.
+type uaReferenceCursor struct {
+	Context     uaTaskCursor
+	ReferenceID *int64
+}
+
+func (s *UATasks) TaskNGDUs(ctx context.Context, q domain.UATaskNGDUQuery) (domain.UATaskNGDUPage, error) {
+	var e error
+	q.Limit, e = uaLimit(q.Limit)
+	if e != nil {
+		return domain.UATaskNGDUPage{}, e
+	}
+	q.Search, e = uaSearch(q.Search)
+	if e != nil {
+		return domain.UATaskNGDUPage{}, e
+	}
+	if q.View != "self" && q.View != "manager" || q.View == "self" && q.EmployeeID != nil || q.EmployeeID != nil && *q.EmployeeID <= 0 {
+		return domain.UATaskNGDUPage{}, domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	raw := q.Cursor
+	q.Cursor = ""
+	q.AfterID = nil
+	q.Generation = 0
+	scope, cur, e := s.pageScope(ctx, "task-ngdus", q, "")
+	if e != nil {
+		return domain.UATaskNGDUPage{}, e
+	}
+	if raw != "" {
+		bad := func() (domain.UATaskNGDUPage, error) {
+			return domain.UATaskNGDUPage{}, domain.UAErrorf(domain.Invalid, "cursor_restart_required")
+		}
+		if len(raw) > 2048 {
+			return bad()
+		}
+		encoded, err := base64.RawURLEncoding.DecodeString(raw)
+		if err != nil || len(encoded) < s.aead.NonceSize() {
+			return bad()
+		}
+		payload, err := s.aead.Open(nil, encoded[:s.aead.NonceSize()], encoded[s.aead.NonceSize():], []byte("ua-task-reference-cursor-v1"))
+		if err != nil {
+			return bad()
+		}
+		var old uaReferenceCursor
+		if json.Unmarshal(payload, &old) != nil || old.ReferenceID == nil || old.Context.Purpose != cur.Purpose || old.Context.Fingerprint != cur.Fingerprint || old.Context.Actor != cur.Actor || old.Context.Epoch != cur.Epoch || old.Context.Generation != cur.Generation || old.Context.Expires <= scope.Now.Unix() {
+			return bad()
+		}
+		q.AfterID = old.ReferenceID
+		cur = old.Context
+	}
+	q.Generation = scope.Generation
+	page, e := s.store.ListUATaskNGDUs(ctx, scope, q)
+	if e != nil {
+		return page, e
+	}
+	if page.AfterID != nil {
+		b, err := json.Marshal(uaReferenceCursor{cur, page.AfterID})
+		if err != nil {
+			return page, err
+		}
+		nonce := make([]byte, s.aead.NonceSize())
+		if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
+			return page, err
+		}
+		sealed := base64.RawURLEncoding.EncodeToString(s.aead.Seal(nonce, nonce, b, []byte("ua-task-reference-cursor-v1")))
+		page.NextCursor = &sealed
+	}
+	return page, nil
 }

@@ -43,26 +43,13 @@ func (r *Repository) ListTasks(ctx context.Context, s domain.UAScope, q domain.U
 		return out, e
 	}
 	defer tx.Rollback(ctx)
-	v, e := r.uaTaskFrame(ctx, tx, s, nil, false)
+	v, e := r.uaTaskReadFrame(ctx, tx, s, q.View, q.EmployeeID)
 	if e != nil {
 		return out, e
 	}
-	if q.View == "self" && v.Authorization.Require(domain.UATasksSelf) != nil || q.View == "manager" && v.Authorization.Require(domain.UAWorkEmployeeRead) != nil {
-		return out, domain.UAErrorf(domain.Forbidden, "permission_required")
-	}
-	if q.View == "manager" && q.EmployeeID != nil {
-		if e = uaTaskEmployeeGrant(ctx, tx, s, v.Authorization, *q.EmployeeID, domain.UAWorkEmployeeRead); e != nil {
-			return out, e
-		}
-	}
-	query := sqlBuilder.Select("t.task_id").From("ua_task t").Where(uaTaskPredicate(v.Authorization, s, "t"))
-	if q.View == "self" {
-		query = query.Where(sq.Eq{"t.assignee_id": *s.Principal.AccountID})
-	} else {
-		query = query.Where(sq.Eq{"t.visibility": "managed"})
-		if q.EmployeeID != nil {
-			query = query.Where(sq.Eq{"t.assignee_id": *q.EmployeeID})
-		}
+	query := sqlBuilder.Select("t.task_id").From("ua_task t").Where(uaTaskViewPredicate(v.Authorization, s, q.View, q.EmployeeID))
+	if q.NGDUID != nil || q.WellSearch != "" {
+		query = query.Where(uaTaskMemberFilter(q.NGDUID, q.WellSearch))
 	}
 	if q.Status != "" {
 		query = query.Where(sq.Eq{"t.status": q.Status})
