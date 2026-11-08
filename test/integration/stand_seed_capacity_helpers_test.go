@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestStandSeedNativeCapacityFences(t *testing.T) {
@@ -27,6 +29,84 @@ func TestStandSeedNativeCapacityFences(t *testing.T) {
 	}
 	if got, e := capacityLoopback("http://127.0.0.1:48123"); e != nil || got != "127.0.0.1:48123" {
 		t.Fatal(got, e)
+	}
+}
+
+func TestStandSeedNativeCapacityRejectsUnsafeDSNEndpoints(t *testing.T) {
+	for name, suffix := range map[string]string{
+		"foreign fallback":      "?host=127.0.0.1,foreign.example&port=56796,56796",
+		"foreign fallback port": "?host=127.0.0.1,127.0.0.1&port=56796,56679",
+		"database override":     "?dbname=pulse_dev",
+		"credential override":   "?user=another_role",
+		"fragment":              "#ignored",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if capacityDSNAllowed("postgres://127.0.0.1:56796/pulse_standseed_capacity_test" + suffix) {
+				t.Fatal("unsafe operator DSN accepted")
+			}
+		})
+	}
+	if capacityDSNAllowed("postgres://localhost:56796/pulse_standseed_capacity_test") {
+		t.Fatal("nonliteral host accepted")
+	}
+}
+
+func TestStandSeedHandoffDSNFences(t *testing.T) {
+	t.Setenv("PGSERVICE", "")
+	t.Setenv("PGSERVICEFILE", "")
+	for _, db := range []string{"/pulse_standseed_data_test", "/pulse_standseed_capacity_test"} {
+		t.Run(db, func(t *testing.T) {
+			base := "postgres://fixture:secret@127.0.0.1:56796" + db
+			for _, suffix := range []string{"", "?sslmode=disable", "?sslmode=prefer", "?sslmode=allow", "?sslmode=require&connect_timeout=5"} {
+				if !standSeedDSNAllowed(base+suffix, db) {
+					t.Fatal("own explicit URI or same-endpoint TLS fallback refused")
+				}
+			}
+			// Prove this positive case exercises actual pgx TLS fallback creation.
+			config, err := pgxpool.ParseConfig(base + "?sslmode=prefer")
+			if err != nil || len(config.ConnConfig.Fallbacks) == 0 {
+				t.Fatal("expected pgx TLS fallback")
+			}
+			for name, raw := range map[string]string{
+				"direct query host":     base + "?host=foreign.example",
+				"foreign fallback host": base + "?host=127.0.0.1,foreign.example&port=56796,56796",
+				"foreign fallback port": base + "?host=127.0.0.1,127.0.0.1&port=56796,56679",
+				"socket override":       base + "?host=%2Ftmp",
+				"query database":        base + "?dbname=pulse_dev",
+				"query user":            base + "?user=foreign_role",
+				"query password":        base + "?password=override",
+				"service":               base + "?service=foreign",
+				"service file":          base + "?servicefile=%2Ftmp%2Fforeign",
+				"runtime override":      base + "?options=-csearch_path%3Dforeign",
+				"duplicate query":       base + "?sslmode=disable&sslmode=prefer",
+				"bad escape":            base + "?sslmode=%zz",
+				"invalid query":         base + "?sslmode=disable;host=foreign",
+				"fragment":              base + "#foreign",
+				"wrong scheme":          "http://127.0.0.1:56796" + db,
+				"nonliteral host":       "postgres://localhost:56796" + db,
+				"foreign host":          "postgres://foreign.example:56796" + db,
+				"foreign port":          "postgres://127.0.0.1:56679" + db,
+				"wrong database":        "postgres://127.0.0.1:56796/pulse_dev",
+				"encoded path":          "postgres://127.0.0.1:56796/%70" + strings.TrimPrefix(db, "/p"),
+			} {
+				t.Run(name, func(t *testing.T) {
+					if standSeedDSNAllowed(raw, db) {
+						t.Fatal("unsafe exporter DSN accepted")
+					}
+				})
+			}
+			for _, env := range []string{"PGSERVICE", "PGSERVICEFILE"} {
+				t.Run(env, func(t *testing.T) {
+					t.Setenv(env, "foreign")
+					if standSeedDSNAllowed(base, db) {
+						t.Fatal("ambient service override accepted")
+					}
+				})
+			}
+		})
+	}
+	if standSeedDSNAllowed("postgres://127.0.0.1:56796/pulse_dev", "/pulse_dev") {
+		t.Fatal("unapproved test database accepted")
 	}
 }
 

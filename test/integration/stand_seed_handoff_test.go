@@ -16,6 +16,46 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
+// standSeedDSNAllowed fences both exporters before any pool or query. Only TLS mode
+// and connection timeout may be supplied in the URI query; endpoint, credentials,
+// service-file and runtime overrides must not survive into exported role locators.
+func standSeedDSNAllowed(raw, expectedDB string) bool {
+	if expectedDB != "/pulse_standseed_data_test" && expectedDB != "/pulse_standseed_capacity_test" {
+		return false
+	}
+	if os.Getenv("PGSERVICE") != "" || os.Getenv("PGSERVICEFILE") != "" {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() != "127.0.0.1" || u.Port() != "56796" || u.Path != expectedDB || u.RawPath != "" || u.Fragment != "" || u.Opaque != "" {
+		return false
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return false
+	}
+	for key, values := range query {
+		if (key != "sslmode" && key != "connect_timeout") || len(values) != 1 || values[0] == "" {
+			return false
+		}
+	}
+	config, err := pgxpool.ParseConfig(raw)
+	if err != nil {
+		return false
+	}
+	conn := config.ConnConfig
+	if conn.Host != "127.0.0.1" || conn.Port != 56796 || conn.Database != strings.TrimPrefix(expectedDB, "/") {
+		return false
+	}
+	// sslmode=prefer/allow may add a plaintext/TLS fallback to the same endpoint.
+	for _, fallback := range conn.Fallbacks {
+		if fallback == nil || fallback.Host != "127.0.0.1" || fallback.Port != 56796 {
+			return false
+		}
+	}
+	return true
+}
+
 // TestStandSeedDataHandoff is an explicit test-only exporter. It never uses a live locator,
 // never replaces existing files or schemas, and leaves only its exact fixture in Data's DB.
 func TestStandSeedDataHandoff(t *testing.T) {
@@ -28,10 +68,11 @@ func exportStandSeedHandoff(t *testing.T, dirEnv, expectedDB string) (*pgxpool.P
 	if dir == "" {
 		t.Skip("explicit private fixture export disabled")
 	}
-	u, e := url.Parse(os.Getenv("TEST_DATABASE_URL"))
-	if e != nil || u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" || u.Port() != "56796" || u.Path != expectedDB {
+	rawDSN := os.Getenv("TEST_DATABASE_URL")
+	if !standSeedDSNAllowed(rawDSN, expectedDB) {
 		t.Fatal("exact own Data fixture database required")
 	}
+	u, _ := url.Parse(rawDSN) // Parsed successfully by the admission guard above.
 	info, e := os.Lstat(dir)
 	if e != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
 		t.Fatal("fresh private0700 handoff directory required")

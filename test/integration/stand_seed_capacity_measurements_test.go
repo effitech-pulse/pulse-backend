@@ -8,18 +8,11 @@ import (
 	"sort"
 	"strconv"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // All capacity helpers are test-only. They do not change application budgets or source identity.
 func capacityDSNAllowed(raw string) bool {
-	u, e := url.Parse(raw)
-	if e != nil || u.Scheme != "postgres" && u.Scheme != "postgresql" || u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" || u.Port() != "56796" || u.Path != "/pulse_standseed_capacity_test" {
-		return false
-	}
-	c, e := pgxpool.ParseConfig(raw)
-	return e == nil && (c.ConnConfig.Host == "localhost" || c.ConnConfig.Host == "127.0.0.1") && c.ConnConfig.Port == 56796 && c.ConnConfig.Database == "pulse_standseed_capacity_test"
+	return standSeedDSNAllowed(raw, "/pulse_standseed_capacity_test")
 }
 func capacityLoopback(raw string) (string, error) {
 	u, e := url.Parse(raw)
