@@ -49,7 +49,7 @@ func standUpstreamBindingTx(ctx context.Context, tx pgx.Tx, source string) (*dom
 		return nil, e
 	}
 	var cursorValid bool
-	if e = tx.QueryRow(ctx, `WITH members AS MATERIALIZED(SELECT * FROM stand_seed_ingress.member WHERE target_id=$1 FOR SHARE) SELECT t.last_measured IS NOT NULL AND t.last_measured>=s.epoch-interval '1 microsecond' AND t.last_measured<=s.committed_until AND (SELECT count(*)=1000 AND bool_and(m.ordinal=(j.value->>'ordinal')::int AND m.unitek_id=(j.value->>'unitek_id')::bigint AND m.armits_id=(j.value->>'armits_id')::bigint) FROM members m JOIN jsonb_array_elements($4::jsonb->'members')j(value) ON m.well_id=(j.value->>'well_id')::bigint) FROM telemetry_source t JOIN stand_seed_ingress.live_state s ON s.target_id=$1 AND s.recipe_hash=$3 WHERE t.id=$2`, b.TargetID, b.SourceID, b.RecipeSHA256, raw).Scan(&cursorValid); e != nil {
+	if e = tx.QueryRow(ctx, `WITH members AS MATERIALIZED(SELECT * FROM stand_seed_ingress.member WHERE target_id=$1) SELECT t.last_measured IS NOT NULL AND t.last_measured>=s.epoch-interval '1 microsecond' AND t.last_measured<=s.committed_until AND (SELECT count(*)=1000 AND bool_and(m.ordinal=(j.value->>'ordinal')::int AND m.unitek_id=(j.value->>'unitek_id')::bigint AND m.armits_id=(j.value->>'armits_id')::bigint) FROM members m JOIN jsonb_array_elements($4::jsonb->'members')j(value) ON m.well_id=(j.value->>'well_id')::bigint) FROM telemetry_source t JOIN stand_seed_ingress.live_state s ON s.target_id=$1 AND s.recipe_hash=$3 WHERE t.id=$2`, b.TargetID, b.SourceID, b.RecipeSHA256, raw).Scan(&cursorValid); e != nil {
 		return nil, e
 	}
 	if !cursorValid {

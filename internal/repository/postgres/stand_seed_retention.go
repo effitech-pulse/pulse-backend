@@ -134,7 +134,7 @@ func standRetentionPointTx(ctx context.Context, tx pgx.Tx, b domain.StandSeedBin
 	if upstream {
 		err = tx.QueryRow(ctx, `SELECT values,quality,content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4 FOR UPDATE`, b.TargetID, b.RecipeSHA256, well, at).Scan(&raw, &p.quality, &p.hash)
 		if err == nil {
-			ackErr := tx.QueryRow(ctx, `SELECT acknowledged_at,encode(acknowledged_content_sha256,'hex') FROM stand_seed_ingress.measurement_ack WHERE target_id=$1 AND well_id=$2 AND measured_at=$3 FOR SHARE`, b.TargetID, well, at).Scan(&p.ack, &p.ackHash)
+			ackErr := tx.QueryRow(ctx, `SELECT acknowledged_at,encode(acknowledged_content_sha256,'hex') FROM stand_seed_ingress.measurement_ack WHERE target_id=$1 AND well_id=$2 AND measured_at=$3`, b.TargetID, well, at).Scan(&p.ack, &p.ackHash)
 			if ackErr != nil && ackErr != pgx.ErrNoRows {
 				return p, ackErr
 			}

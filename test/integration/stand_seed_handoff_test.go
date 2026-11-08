@@ -21,7 +21,7 @@ import (
 // and connection timeout may be supplied in the URI query; endpoint, credentials,
 // service-file and runtime overrides must not survive into exported role locators.
 func standSeedDSNAllowed(raw, expectedDB string) bool {
-	if expectedDB != "/pulse_standseed_storage_data_test" && expectedDB != "/pulse_standseed_data_test" && expectedDB != "/pulse_standseed_capacity_test" {
+	if expectedDB != "/pulse_standseed_app_role_test" && expectedDB != "/pulse_standseed_storage_data_test" && expectedDB != "/pulse_standseed_data_test" && expectedDB != "/pulse_standseed_capacity_test" {
 		return false
 	}
 	if os.Getenv("PGSERVICE") != "" || os.Getenv("PGSERVICEFILE") != "" {

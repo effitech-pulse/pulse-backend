@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
 
@@ -157,6 +158,9 @@ func Load() (Config, error) {
 	}
 	c.AuditRetentionDays = retention
 
+	if err := ValidateStandSeedRetention(c); err != nil {
+		return c, err
+	}
 	if err := ValidateDailyFlow(c); err != nil {
 		return c, err
 	}
@@ -316,6 +320,18 @@ func ValidateDailyFlow(c Config) error {
 	}
 	if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "presentation-v1" {
 		return fmt.Errorf("DAILY_FLOW_MODE synthetic requires local cohort presentation-v1")
+	}
+	return nil
+}
+
+// ValidateStandSeedRetention не включает retention без явного own target и stand runtime.
+func ValidateStandSeedRetention(c Config) error {
+	if c.StandSeedTargetID == "" {
+		return nil
+	}
+	id, e := uuid.Parse(c.StandSeedTargetID)
+	if e != nil || id == uuid.Nil || id.String() != c.StandSeedTargetID || c.DailyFlowMode != "stand_synthetic" || c.AppScope != "cohort" || c.CohortVersion != "stand-fleet-v1" || c.AuthMode != "local" || c.RBACMode != "enforce" {
+		return fmt.Errorf("STAND_SEED_TARGET_ID requires exact local enforced stand_synthetic fleet runtime")
 	}
 	return nil
 }

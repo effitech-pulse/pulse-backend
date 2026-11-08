@@ -82,7 +82,7 @@ func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool
 	if e != nil {
 		t.Fatal(e)
 	}
-	b := domain.StandSeedBinding{TargetID: uuid.NewString(), DatasetVersion: "stand-seed-v1", OwnedCohortVersion: "stand-seed-members-v1", ActiveCohortVersion: "stand-fleet-v1", RecipeSHA256: "0b80cb505c9036aba26142f5c44d1d3b4e5b3581df724d39a7b3b1af1a3f4e35", PlanSHA256: plan.Fingerprint, SourceID: "stand-connector", Epoch: plan.Epoch, T0: config.T0}
+	b := domain.StandSeedBinding{TargetID: uuid.NewString(), DatasetVersion: "stand-seed-v1", OwnedCohortVersion: "stand-seed-v1", ActiveCohortVersion: "stand-fleet-v1", RecipeSHA256: "0b80cb505c9036aba26142f5c44d1d3b4e5b3581df724d39a7b3b1af1a3f4e35", PlanSHA256: plan.Fingerprint, SourceID: "stand-connector", Epoch: plan.Epoch, T0: config.T0}
 	if e = r.RegisterStandSeedManifest(ctx, b.TargetID, plan); e != nil {
 		t.Fatal(e)
 	}

@@ -328,3 +328,62 @@ collection и retention, верните прежние config/image/cohort/BI po
 запускается на ней. Restore — в новый own target из проверенного backup. Не удаляйте
 новые payload/ACK/объекты автоматически после частичного seed; явное разрешение
 runtime apply и принятый capacity gate остаются обязательными.
+
+### Stand seed: separate owner provisioning and ordinary application
+
+`bootstrap.OpenStandSeedOwner(ctx, app, StandSeedOwnerOptions{ProfileFile: path})`
+opens an explicit private owner pool only for an operator command. The personal
+operator context comes from the existing application Login/Identify flow; the
+owner profile never creates an actor. API keeps its ordinary application DSN.
+Owner/maintenance credentials must never be mounted into API.
+
+The protected regular0600 owner JSON has required fields `database_url`,
+`database`, `schema` (`dev_stand`), `owner_role`, `app_role`, `maintenance_role`,
+`ua_profile_file`, `policy_version`, `activation_generation`, `target_id`,
+`plan_sha256`, `recipe_sha256`. The existing protected UA profile supplies the
+expected database/application/maintenance identities. Both actual connections
+must prove the same database using a temporary advisory nonce. No app ownership,
+CREATE, role membership or maintenance execution privilege is introduced.
+
+After explicit apply admission and a fresh runtime lock, migrate to30, open the
+owner handle, and call `ProvisionStandSeedApplication(ctx,target,plan.Fingerprint)`
+**before** ordinary application manifest/catalog writes. This grants only exact
+target/plan RLS and the required columns. Reapply rejects unexpected grants or
+policies. The immutable existing owned1000 capture is `stand-seed-v1`; aggregate
+1100 is `stand-fleet-v1`. No second capture alias is created.
+
+Then `NewStandSeedUpstream(ctx,app,owner,target,plan,options)` takes the same app
+repository, the bounded owner publisher, and `StandSeedUpstreamOptions` with
+`HandoffDirectory`, credential-free `DataEndpointURI`, and `RecipeSHA256`.
+The handoff directory must already be private0700 and fresh empty or contain the
+original complete bundle. `Publish(ctx)` prepares its owned source using ordinary
+application mutations, then atomically publishes through the owner transaction.
+Fresh dedicated credentials are stored in exclusive0600 `reader.dsn`/`writer.dsn`;
+`pending.json` and `binding.json` preserve original identity on retries. Existing
+unowned roles, missing/replaced bundle files and changed identities fail closed;
+passwords are never reset. Publication reports `published_unverified`: the
+operator must still verify Data-side endpoint connectivity, binding/layout and
+same database identity before admitting Data. The URI accepts only explicit
+PostgreSQL endpoint, `sslmode`, and optional `connect_timeout`, never credentials
+or query connection overrides. Close the owner handle after each bounded command.
+
+`Services(ctx)` returns the existing ordinary `StandSeedCollection`, retention
+and handoff ports; it creates no alternate collector. Collect history while the
+binding remains `backfill`, which blocks the existing API scheduler. A caught-up
+collection report does **not** hand off or approve retention. Keep retention
+disabled until all Task6 input captures and completed capture release guards are
+durable, and the correct1100 API activation is complete. Only then explicitly
+call `HandoffStandSeedCollection`, journal `BeginStandSeedOperation` for
+`retention:stand-retention-v1`, and `ApproveStandSeedRetention` with
+`RetentionPolicy()`. The owner-only Task6 installer is injected through
+`WithCaptureGuardInstaller` and invoked by `InstallCaptureGuard`; capture and
+checkpoint operations continue through app.
+
+The optional API retention hook requires `STAND_SEED_TARGET_ID`, local/enforce
+cohort `stand-fleet-v1`, and `DAILY_FLOW_MODE=stand_synthetic`. It uses the app
+repository and existing system-collect principal, one batch of at most1000 per
+minute, only after exact live handoff and approved retention receipts. Shutdown
+cancels and waits before closing the application pool. API receives no owner
+pool. The release startup must call `buildStandSeedRetention` only after successful
+startup and close its callback before the pool; this wiring must be merged with
+the current daily-flow provider rather than replacing startup files.

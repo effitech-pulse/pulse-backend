@@ -13,7 +13,7 @@ import (
 )
 
 func validateStandBinding(b domain.StandSeedBinding) error {
-	if !standSeedUUID(b.TargetID) || b.DatasetVersion != "stand-seed-v1" || b.OwnedCohortVersion != "stand-seed-members-v1" || b.ActiveCohortVersion != "stand-fleet-v1" || len(b.Members) != 1000 || b.SourceID == "" || b.SourceProfileVersion < 2 || b.SourcePreparation.PreviousProfileVersion < 1 || !b.Epoch.Equal(b.T0.Add(-90*24*time.Hour)) || b.T0.Nanosecond() != 0 || b.T0.Second() != 0 {
+	if !standSeedUUID(b.TargetID) || b.DatasetVersion != "stand-seed-v1" || b.OwnedCohortVersion != "stand-seed-v1" || b.ActiveCohortVersion != "stand-fleet-v1" || len(b.Members) != 1000 || b.SourceID == "" || b.SourceProfileVersion < 2 || b.SourcePreparation.PreviousProfileVersion < 1 || !b.Epoch.Equal(b.T0.Add(-90*24*time.Hour)) || b.T0.Nanosecond() != 0 || b.T0.Second() != 0 {
 		return fmt.Errorf("exact stand binding required")
 	}
 	for _, h := range []string{b.RecipeSHA256, b.PlanSHA256, b.OwnedCohortSHA256, b.ActiveCohortSHA256, b.SourceConfigSHA256, b.SourcePreparation.PreviousConfigSHA256} {
@@ -47,6 +47,14 @@ func (r *Repository) PublishStandSeedUpstream(ctx context.Context, target, reade
 		return e
 	}
 	defer tx.Rollback(ctx)
+	if e = publishStandSeedUpstreamTx(ctx, tx, target, reader, writer, b); e != nil {
+		return e
+	}
+	return tx.Commit(ctx)
+}
+
+func publishStandSeedUpstreamTx(ctx context.Context, tx pgx.Tx, target, reader, writer string, b domain.StandSeedBinding) error {
+	var e error
 	var schema string
 	if e = tx.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); e != nil || schema != "dev_stand" {
 		return fmt.Errorf("stand publisher requires dev_stand")
@@ -195,7 +203,7 @@ func (r *Repository) PublishStandSeedUpstream(ctx context.Context, target, reade
 	if e = publishStandViewsTx(ctx, tx, b, reader, writer); e != nil {
 		return e
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 func standMemberIDs(m []domain.StandSeedUpstreamMember) []int64 {
 	ids := make([]int64, len(m))
