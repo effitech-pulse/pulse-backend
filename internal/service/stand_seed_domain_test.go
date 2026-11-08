@@ -185,7 +185,7 @@ func (f *standDailyFixture) ReadStandSeedDailyFlow(_ context.Context, _ string, 
 	return f.capture, nil
 }
 func TestStandSeedDailyProviderOnlyCapturedMembers(t *testing.T) {
-	old := &standDailyFixture{}
+	old := &standDailyFixture{profile: domain.DailyFlowProfile{StartDate: "2026-08-10", EndDate: "2026-11-07"}}
 	reader := &standDailyFixture{fail: true}
 	profile := domain.DailyFlowProfile{DatasetVersion: "stand-seed-daily-v1", RecipeVersion: "stand-physical-v1", Seed: "20261108", Canonicalization: "daily-flow-canonical-v1", CohortVersion: "stand-fleet-v1", CohortManifestSHA256: strings.Repeat("a", 64), StartDate: "2026-08-10", EndDate: "2026-11-07", DatasetSHA256: strings.Repeat("b", 64)}
 	for i := 0; i < 100; i++ {
@@ -248,6 +248,23 @@ func TestStandSeedDomainExistingPhasesPartitionSchedule(t *testing.T) {
 func TestStandDailyPresentationRetainedRange(t *testing.T) {
 	old := &standDailyFixture{profile: domain.DailyFlowProfile{DatasetVersion: "old", StartDate: "2026-07-27", EndDate: "2026-10-24"}}
 	p := &StandDailyFlowProvider{profile: domain.DailyFlowProfile{DatasetVersion: "new", StartDate: "2026-08-10", EndDate: "2026-11-07", Members: []domain.DailyFlowMember{{WellID: 1}, {WellID: 2}}}, owned: map[int64]bool{2: true}, retained: old}
+	for _, bounds := range [][2]string{{"2026-07-27", "2026-07-27"}, {"2026-10-24", "2026-10-24"}, {"2026-07-27", "2026-10-24"}} {
+		if _, e := p.Read(context.Background(), 1, bounds[0], bounds[1]); e != nil {
+			t.Fatalf("retained original boundary rejected: %v %v", bounds, e)
+		}
+	}
+	calls := old.calls
+	for _, bounds := range [][2]string{{"2026-07-26", "2026-07-27"}, {"2026-10-24", "2026-10-25"}, {"2026-07-27", "2026-10-25"}} {
+		if _, e := p.Read(context.Background(), 1, bounds[0], bounds[1]); e == nil {
+			t.Fatalf("retained outside range accepted: %v", bounds)
+		}
+	}
+	if old.calls != calls {
+		t.Fatal("outside retained range reached delegate")
+	}
+	if _, e := p.Read(context.Background(), 2, "2026-07-27", "2026-07-27"); e == nil {
+		t.Fatal("new1000 accepted retained-only date")
+	}
 	a, e := p.PresentationProfile(1)
 	if e != nil || a.EndDate != "2026-10-24" {
 		t.Fatal(a, e)

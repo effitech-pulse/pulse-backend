@@ -303,14 +303,6 @@ func (p *StandDailyFlowProvider) Profile() domain.DailyFlowProfile {
 	return v
 }
 func (p *StandDailyFlowProvider) Read(ctx context.Context, well int64, start, end string) ([]domain.DailyFlowSourceRow, error) {
-	from, e := time.Parse(time.DateOnly, start)
-	if e != nil {
-		return nil, domain.NewError(domain.Invalid, "invalid_daily_range")
-	}
-	to, e := time.Parse(time.DateOnly, end)
-	if e != nil || to.Before(from) || to.Sub(from) > 89*24*time.Hour || start < p.profile.StartDate || end > p.profile.EndDate {
-		return nil, domain.NewError(domain.Invalid, "invalid_daily_range")
-	}
 	bound := false
 	for _, m := range p.profile.Members {
 		if m.WellID == well {
@@ -320,6 +312,18 @@ func (p *StandDailyFlowProvider) Read(ctx context.Context, well int64, start, en
 	}
 	if !bound {
 		return nil, domain.NewError(domain.Unavailable, "daily_flow_unavailable")
+	}
+	selected := p.profile
+	if !p.owned[well] {
+		selected = p.retained.Profile()
+	}
+	from, e := time.Parse(time.DateOnly, start)
+	if e != nil {
+		return nil, domain.NewError(domain.Invalid, "invalid_daily_range")
+	}
+	to, e := time.Parse(time.DateOnly, end)
+	if e != nil || to.Before(from) || to.Sub(from) > 89*24*time.Hour || start < selected.StartDate || end > selected.EndDate {
+		return nil, domain.NewError(domain.Invalid, "invalid_daily_range")
 	}
 	if !p.owned[well] {
 		return p.retained.Read(ctx, well, start, end)
