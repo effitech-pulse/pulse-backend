@@ -57,8 +57,14 @@ func (v uaNoticeDTO) uaFields() []string { return []string{"request_id", "policy
 func decodeUAJSON(c *gin.Context, dest interface {
 	validateUA() error
 	uaFields() []string
-}, limit int) error {
+}, limit int) (err error) {
 	b, e := io.ReadAll(io.LimitReader(c.Request.Body, int64(limit)+1))
+	if _, ok := dest.(*uaTaskMutationDTO); ok {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(b, &fields) == nil && uaTaskWellsInvalid(fields) {
+			defer func() { err = uaBadRequest(err) }()
+		}
+	}
 	if len(b) > limit {
 		return domain.UAErrorf(domain.Invalid, "body_too_large")
 	}

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -51,5 +52,38 @@ func TestUATaskInactiveAssigneeAndNoop(t *testing.T) {
 	change, e := TransitionUATask(task, UATaskCommand{Action: "edit", Title: "T", DueDate: "2026-11-04"}, UATaskAuthority{ActorID: 1, Self: true, AssigneeActive: true}, time.Now())
 	if e != nil || change.Changed || change.Task.Revision != 1 {
 		t.Fatal(change, e)
+	}
+}
+
+func TestUATaskWellsSetTransition(t *testing.T) {
+	task := UATask{ID: 1, Revision: 7, Visibility: "personal", Status: "assigned", AssigneeID: 1, Title: "T", DueDate: "2026-11-20"}
+	// Read a complete wire fixture so the test fails behaviorally before new fields exist.
+	if err := json.Unmarshal([]byte(`{"wells":[{"well_id":"2","number":null},{"well_id":"9007199254740993","number":null}]}`), &task); err != nil {
+		t.Fatal(err)
+	}
+	in := UATaskCommand{Action: "edit", Title: "T", DueDate: "2026-11-20", WellIDs: []int64{9007199254740993, 2}, WellsInput: true}
+	changed, err := TransitionUATask(task, in, UATaskAuthority{ActorID: 1, Self: true, AssigneeActive: true}, time.Now())
+	if err != nil || changed.Changed || changed.Task.Revision != 7 {
+		t.Fatalf("set reorder mutated task: %+v %v", changed, err)
+	}
+	snapshot, _ := json.Marshal(UATaskSnapshot(changed.Task))
+	if !strings.Contains(string(snapshot), `9007199254740993`) {
+		t.Fatal("snapshot lost membership")
+	}
+}
+
+func TestUATaskWellsNormalizationBudget(t *testing.T) {
+	ids := make([]int64, 100)
+	for i := range ids {
+		ids[i] = int64(100 - i)
+	}
+	sorted, e := NormalizeUATaskWellIDs(ids)
+	if e != nil || len(sorted) != 100 || sorted[0] != 1 || sorted[99] != 100 || ids[0] != 100 {
+		t.Fatal(sorted, e)
+	}
+	for _, bad := range [][]int64{append(ids, 101), {1, 1}, {0}, {-1}} {
+		if _, e = NormalizeUATaskWellIDs(bad); e == nil {
+			t.Fatal("invalid set accepted", bad)
+		}
 	}
 }

@@ -11,6 +11,10 @@ import (
 )
 
 func uaHTTPStatus(err error) int {
+	var bad *uaBadRequestError
+	if errors.As(err, &bad) {
+		return 400
+	}
 	var e *domain.UAError
 	if !errors.As(err, &e) {
 		return 503
@@ -51,7 +55,12 @@ func uaWriteError(c *gin.Context, err error) {
 			e = &domain.UAError{Kind: domain.Unavailable, Detail: "ua_unavailable"}
 		}
 	}
-	_ = writeJSON(c, uaHTTPStatus(e), struct {
+	status := uaHTTPStatus(e)
+	var bad *uaBadRequestError
+	if errors.As(err, &bad) {
+		status = 400
+	}
+	_ = writeJSON(c, status, struct {
 		Code    domain.Kind `json:"code"`
 		Message string      `json:"message"`
 		Detail  string      `json:"detail"`

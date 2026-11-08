@@ -48,7 +48,7 @@ func validateUATaskWellsSchema(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("missing task membership check %s", expr)
 		}
 	}
-	if e := tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM ua_task t LEFT JOIN (SELECT task_id,count(*) n,min(well_id) well_id FROM ua_task_well GROUP BY task_id)m USING(task_id) WHERE t.well_id IS DISTINCT FROM CASE WHEN m.n=1 THEN m.well_id END)`).Scan(&valid); e != nil {
+	if e := tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM ua_task t LEFT JOIN (SELECT task_id,count(*) n,min(well_id) well_id FROM ua_task_well GROUP BY task_id)m USING(task_id) WHERE (t.terminal_at IS NULL OR t.terminal_at>=now()-interval '365 days') AND NOT(t.visibility='personal' AND EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=t.creator_id OR e.subject_id=t.assignee_id)) AND t.well_id IS DISTINCT FROM CASE WHEN m.n=1 THEN m.well_id END)`).Scan(&valid); e != nil {
 		return e
 	}
 	if !valid {

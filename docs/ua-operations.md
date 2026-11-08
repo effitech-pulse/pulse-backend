@@ -338,3 +338,36 @@ Linux operator image требует явного включения ACL tool п�
 35 дней автоматически. Не включайте collection до завершения назначенных gates.
 Точный HTTP-контракт остаётся в [OpenAPI](../api/openapi.json),
 границы компонентов — в [редактируемой схеме](ua.drawio).
+
+## Schema29: membership заданий
+
+Явная additive миграция29 создаёт `ua_task_well`, переносит nullable legacy well_id
+в0/1 связей и сохраняет task/history/command fingerprints/receipts и gates.
+Nonpositive legacy ID прерывает preflight и всю migration transaction. Relation
+становится источником истины; `ua_task.well_id` — синхронная singleton projection.
+FK на task использует RESTRICT. TTL365/personal erasure удаляют children явно,
+каждая связь расходует общий batch budget; managed erasure сохраняет текущий состав
+и очищает IDs/номера исторических snapshots. Исходные well/business facts не удаляются.
+
+После миграции оператор проверяет DML права существующих app/maintenance ролей на
+новую таблицу: старый GRANT ON ALL TABLES без DEFAULT PRIVILEGES не покрывает её.
+Grant выполняется отдельно, только для `ua_task_well` и точных существующих ролей;
+миграция не выдаёт новые роли, product permissions, grants или activation.
+
+Не смешивать writers28/29. Основное восстановление — совместимый schema29 binary.
+Аварийный core-only fallback: остановить новые writers/UA maintenance, trusted
+operator закрывает все шесть DB gates(tasks,self_history,collection,manager_usage,
+product,feedback), запускает старый backend с пустыми UA_POLICY_PATH/UA_LEDGER_PATH.
+Это выключает старую UA maintenance; независимый ledger сохраняется на диске.
+Старый migrate на29 не запускают. До rollout проверить fallback на disposable29:
+health/core authorized read доступны, UA read/write закрыты, membership/history/
+receipts/ledger неизменны. Возврат UA только через29-compatible binary с прежними
+ledger/config/reconcile fences и явным operator enable. Автоматических down/drop/
+truncate или восстановления pre29 backup с потерей новых записей нет.
+
+Между bounded пакетами очистки устаревшая singleton projection может временно
+расходиться с оставшейся relation только у уже недоступных заданий. Schema29
+проверяет её согласованность для retained задач; исключены лишь terminal_at
+строго раньше DB now()-365d и personal задачи с creator/assignee erasure tombstone.
+Actor ACL, gates, managed erasure и restore/work markers исключением не являются.
+Структура, положительные IDs, FK/keys/checks проверяются для всех строк.

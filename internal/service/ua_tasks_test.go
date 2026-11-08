@@ -45,3 +45,16 @@ func TestUATaskServiceBoundary(t *testing.T) {
 		t.Fatal("long Unicode title")
 	}
 }
+
+func TestUATaskSearchBoundaries(t *testing.T) {
+	for _, valid := range []string{"", "  имя  ", "%_\\", strings.Repeat("я", 100)} {
+		if _, e := uaSearch(valid); e != nil {
+			t.Fatal(valid, e)
+		}
+	}
+	for _, bad := range []string{strings.Repeat("я", 101), "a\nb", "\tname", string([]byte{0xff})} {
+		if _, e := uaSearch(bad); e == nil {
+			t.Fatal("invalid search accepted", bad)
+		}
+	}
+}

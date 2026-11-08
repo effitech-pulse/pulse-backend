@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -62,6 +63,7 @@ type UATask struct {
 	Timezone        string            `json:"timezone"`
 	Overdue         bool              `json:"overdue"`
 	Status          string            `json:"status"`
+	Wells           []UATaskWell      `json:"wells"`
 	Well            *UATaskWell       `json:"well"`
 	WellUnavailable bool              `json:"well_unavailable"`
 	CreatedAt       string            `json:"created_at"`
@@ -86,6 +88,8 @@ type UATaskCreate struct {
 	Description string
 	DueDate     string
 	WellID      *int64
+	WellIDs     []int64 `json:"-"`
+	WellsInput  bool    `json:"-"`
 }
 type UATaskCommand struct {
 	RequestID        string
@@ -100,6 +104,8 @@ type UATaskCommand struct {
 	Reason           string
 	ResultToken      string
 	LinkID           int64
+	WellIDs          []int64 `json:"-"`
+	WellsInput       bool    `json:"-"`
 }
 type UATaskAuthority struct {
 	ActorID         int64
@@ -150,6 +156,7 @@ type UATaskPage struct {
 	AfterDate  string   `json:"-"`
 }
 type UAEmployeeQuery struct {
+	Search     string
 	Purpose    string
 	Limit      int
 	Cursor     string
@@ -162,14 +169,16 @@ type UAEmployeePage struct {
 	AfterID    int64        `json:"-"`
 }
 type UATaskHistoryState struct {
-	Status      string            `json:"status"`
-	Assignee    *UAEmployee       `json:"assignee"`
-	DueDate     string            `json:"due_date"`
-	Title       string            `json:"title"`
-	Description string            `json:"description"`
-	WellID      *int64            `json:"well_id,string"`
-	Completion  *UATaskCompletion `json:"completion"`
-	Links       []UAResultLink    `json:"links"`
+	Wells            []UATaskWell      `json:"wells"`
+	WellsUnavailable bool              `json:"wells_unavailable"`
+	Status           string            `json:"status"`
+	Assignee         *UAEmployee       `json:"assignee"`
+	DueDate          string            `json:"due_date"`
+	Title            string            `json:"title"`
+	Description      string            `json:"description"`
+	WellID           *int64            `json:"well_id,string"`
+	Completion       *UATaskCompletion `json:"completion"`
+	Links            []UAResultLink    `json:"links"`
 }
 type UATaskHistoryEvent struct {
 	EventID      int64               `json:"event_id,string"`
@@ -192,7 +201,7 @@ func UATaskSnapshot(t UATask) UATaskHistoryState {
 	for i, l := range t.Links {
 		links[i] = UAResultLink{LinkID: l.LinkID, Availability: "unavailable"}
 	}
-	return UATaskHistoryState{t.Status, t.Assignee, t.DueDate, t.Title, t.Description, t.WellID, t.Completion, links}
+	return UATaskHistoryState{Status: t.Status, Assignee: t.Assignee, DueDate: t.DueDate, Title: t.Title, Description: t.Description, WellID: t.WellID, Completion: t.Completion, Links: links, Wells: slices.Clone(t.Wells)}
 }
 func UATaskText(s string, min, max int) bool {
 	if !utf8.ValidString(s) {
@@ -233,6 +242,9 @@ func ValidateUATaskCommand(in UATaskCommand) error {
 			return invalid()
 		}
 	case "edit":
+		if _, e := NormalizeUATaskWellIDs(UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)); e != nil {
+			return e
+		}
 		if !UATaskText(in.Title, 1, 160) || !UATaskText(in.Description, 0, 2000) || !UATaskDate(in.DueDate) {
 			return invalid()
 		}
@@ -315,11 +327,16 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 		t.StartedAt = nil
 		t.TerminalAt = nil
 	case "edit":
-		changed = t.Title != in.Title || t.Description != in.Description || t.DueDate != in.DueDate || !uaSameID(t.WellID, in.WellID)
+		changed = t.Title != in.Title || t.Description != in.Description || t.DueDate != in.DueDate || !slices.Equal(UATaskWellIDs(t), UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput))
 		t.Title = in.Title
 		t.Description = in.Description
 		t.DueDate = in.DueDate
-		t.WellID = in.WellID
+		ids := UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)
+		t.WellID = UATaskSingleton(ids)
+		t.Wells = make([]UATaskWell, len(ids))
+		for i, id := range ids {
+			t.Wells[i] = UATaskWell{WellID: id}
+		}
 	case "reassign":
 		changed = t.AssigneeID != *in.AssigneeID || t.DueDate != in.DueDate
 		if t.AssigneeID != *in.AssigneeID {
@@ -339,3 +356,70 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 	return UATaskChange{t, changed}, nil
 }
 func uaSameID(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+
+// NormalizeUATaskWellIDs проверяет конечное множество и возвращает числовой порядок.
+func NormalizeUATaskWellIDs(ids []int64) ([]int64, error) {
+	if len(ids) > 100 {
+		return nil, UAErrorf(Invalid, "invalid_request")
+	}
+	out := append([]int64{}, ids...)
+	slices.Sort(out)
+	for i, id := range out {
+		if id <= 0 || i > 0 && id == out[i-1] {
+			return nil, UAErrorf(Invalid, "invalid_request")
+		}
+	}
+	return out, nil
+}
+func UATaskInputIDs(legacy *int64, ids []int64, newInput bool) []int64 {
+	if !newInput {
+		if legacy == nil {
+			return []int64{}
+		}
+		return []int64{*legacy}
+	}
+	out := append([]int64{}, ids...)
+	slices.Sort(out)
+	return out
+}
+func UATaskWellIDs(t UATask) []int64 {
+	if t.Wells == nil {
+		return UATaskInputIDs(t.WellID, nil, false)
+	}
+	out := make([]int64, len(t.Wells))
+	for i, w := range t.Wells {
+		out[i] = w.WellID
+	}
+	slices.Sort(out)
+	return out
+}
+func UATaskSingleton(ids []int64) *int64 {
+	if len(ids) != 1 {
+		return nil
+	}
+	id := ids[0]
+	return &id
+}
+
+type UATaskWellQuery struct {
+	Visibility string
+	AssigneeID *int64
+	Search     string
+	Limit      int
+	Cursor     string
+	AfterID    int64
+	Generation int64
+}
+type UATaskWellOption struct {
+	WellID         int64   `json:"well_id,string"`
+	Number         *string `json:"number"`
+	NGDUName       *string `json:"ngdu_name"`
+	DepartmentName *string `json:"department_name"`
+	Active         bool    `json:"active"`
+	Archived       bool    `json:"archived"`
+}
+type UATaskWellPage struct {
+	Items      []UATaskWellOption `json:"items"`
+	NextCursor *string            `json:"next_cursor"`
+	AfterID    int64              `json:"-"`
+}

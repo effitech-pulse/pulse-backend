@@ -73,3 +73,43 @@ func TestUATaskWellsInvalidPreflightAndLineage(t *testing.T) {
 		_ = tx.Rollback(ctx)
 	}
 }
+
+func TestUATaskWellsPartialMaintenanceLineage(t *testing.T) {
+	p, s := uaWOBase26(t)
+	ctx := context.Background()
+	if e := Apply(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	var task int64
+	if e := p.QueryRow(ctx, `INSERT INTO ua_task(creator_id,assignee_id,visibility,status,title,description,due_date,org_kind,app_scope,cohort_version,well_id,terminal_at)VALUES($1,$1,'personal','completed','Expired','','2026-11-20','organization','research','',$2,now()-interval '366 days')RETURNING task_id`, s.Actor, s.Well).Scan(&task); e != nil {
+		t.Fatal(e)
+	}
+	uaWOExec(t, p, `INSERT INTO ua_task_well VALUES($1,$2,1)`, task, s.Well)
+	// A bounded child-only batch leaves an unreadable parent until later batches.
+	uaWOExec(t, p, `DELETE FROM ua_task_well WHERE task_id=$1`, task)
+	if e := Apply(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	// Same malformed projection on a retained active task must still fail.
+	uaWOExec(t, p, `UPDATE ua_task SET status='assigned',terminal_at=NULL WHERE task_id=$1`, task)
+	if e := Apply(ctx, p); e == nil {
+		t.Fatal("active projection mismatch accepted")
+	}
+	// Personal erasure fences keep this task unreadable throughout child-only batches.
+	uaWOExec(t, p, `INSERT INTO ua_subject_erasure(subject_id,requested_at,effective_at,applied_watermark)VALUES($1,now(),now(),1)`, s.Actor)
+	if e := Apply(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	// A managed task is not covered by the personal-erasure exception.
+	uaWOExec(t, p, `UPDATE ua_task SET visibility='managed' WHERE task_id=$1`, task)
+	if e := Apply(ctx, p); e == nil {
+		t.Fatal("managed erasure weakened projection validation")
+	}
+	// Expired multiwell100 -> singleton1 is another legitimate partial batch.
+	uaWOExec(t, p, `UPDATE ua_task SET status='completed',terminal_at=now()-interval '366 days',well_id=NULL WHERE task_id=$1`, task)
+	uaWOExec(t, p, `INSERT INTO ua_task_well SELECT $1,n,n::smallint FROM generate_series(1,100)n`, task)
+	uaWOExec(t, p, `DELETE FROM ua_task_well WHERE task_id=$1 AND position>1`, task)
+	if e := Apply(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+}

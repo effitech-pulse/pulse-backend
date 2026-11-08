@@ -192,11 +192,11 @@ func (r *Repository) TaskHistory(ctx context.Context, s domain.UAScope, id int64
 	for _, row := range events {
 		if row.before != nil {
 			row.event.Before = &domain.UATaskHistoryState{}
-			if e = json.Unmarshal(row.before, row.event.Before); e != nil {
+			if e = uaReadTaskHistoryState(row.before, row.event.Before); e != nil {
 				return out, e
 			}
 		}
-		if e = json.Unmarshal(row.after, &row.event.After); e != nil {
+		if e = uaReadTaskHistoryState(row.after, &row.event.After); e != nil {
 			return out, e
 		}
 		if row.actor != nil {
@@ -215,19 +215,45 @@ func (r *Repository) TaskHistory(ctx context.Context, s domain.UAScope, id int64
 					return out, e
 				}
 			}
-			if state.WellID != nil && v.Authorization.Require("wells.read") != nil {
-				state.WellID = nil
+			if state.Wells == nil {
+				state.Wells = []domain.UATaskWell{}
+				if state.WellID != nil {
+					state.Wells = append(state.Wells, domain.UATaskWell{WellID: *state.WellID})
+				}
 			}
-			if state.WellID != nil {
-				q := sqlBuilder.Select("id").From("well").Where(sq.Eq{"id": *state.WellID}).Where(visibleWellPredicate(v.Authorization, ""))
+			savedIDs := make([]int64, len(state.Wells))
+			for i, w := range state.Wells {
+				savedIDs[i] = w.WellID
+			}
+			allowed := map[int64]bool{}
+			if len(savedIDs) > 0 && v.Authorization.Require("wells.read") == nil {
+				query := sqlBuilder.Select("id").From("well").Where(sq.Eq{"id": savedIDs}).Where(visibleWellPredicate(v.Authorization, ""))
 				if s.AppScope == "cohort" {
-					q = q.Where(sq.Eq{"id": s.WellIDs})
+					query = query.Where(sq.Eq{"id": s.WellIDs})
 				}
-				if _, e = one[struct {
+				found, err := list[struct {
 					ID int64 `json:"id"`
-				}](ctx, tx, q); e != nil {
-					state.WellID = nil
+				}](ctx, tx, query)
+				if err != nil {
+					return out, err
 				}
+				for _, w := range found {
+					allowed[w.ID] = true
+				}
+			}
+			permitted := make([]domain.UATaskWell, 0, len(state.Wells))
+			for _, w := range state.Wells {
+				if allowed[w.WellID] {
+					permitted = append(permitted, w)
+				} else {
+					state.WellsUnavailable = true
+				}
+			}
+			state.Wells = permitted
+			state.WellID = nil
+			if !state.WellsUnavailable && len(permitted) == 1 {
+				id := permitted[0].WellID
+				state.WellID = &id
 			}
 			// History stores local link IDs; source permissions are current for every read.
 			for i := range state.Links {
@@ -314,6 +340,9 @@ func (r *Repository) ListUAEmployees(ctx context.Context, s domain.UAScope, q do
 	if q.Purpose != "work" {
 		query = query.Where(sq.Eq{"u.active": true})
 	}
+	if q.Search != "" {
+		query = query.Where(sq.Expr(`(u.name ILIKE ? ESCAPE '\' OR u.id::text ILIKE ? ESCAPE '\')`, uaLiteralSearch(q.Search), uaLiteralSearch(q.Search)))
+	}
 	query = query.OrderBy("u.id").Limit(uint64(q.Limit + 1))
 	rows, e := list[struct {
 		AccountID   int64  `json:"account_id"`
@@ -331,4 +360,21 @@ func (r *Repository) ListUAEmployees(ctx context.Context, s domain.UAScope, q do
 		out.AfterID = out.Items[len(out.Items)-1].AccountID
 	}
 	return out, tx.Commit(ctx)
+}
+
+// uaReadTaskHistoryState сохраняет redaction старых erased snapshots без восстановления из current task.
+func uaReadTaskHistoryState(raw []byte, state *domain.UATaskHistoryState) error {
+	if e := json.Unmarshal(raw, state); e != nil {
+		return e
+	}
+	var marker struct {
+		Erased bool `json:"erased"`
+	}
+	if e := json.Unmarshal(raw, &marker); e != nil {
+		return e
+	}
+	if marker.Erased {
+		state.WellsUnavailable = true
+	}
+	return nil
 }

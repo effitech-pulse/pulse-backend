@@ -260,3 +260,8 @@ readonly ledger mount, Linux `acl` packaging и backup≤35d требуют от
 операторских свидетельств до включения; синтетическая проверка их не подменяет.
 
 UA: [готовность и проверки](docs/ua-runbook.md), [operator protocol](docs/ua-operations.md).
+
+UA task membership требует явную schema29: одна задача на0..100 скважин,
+scoped server search и legacy0/1 compatibility описаны в [UA](docs/ua.md#одно-задание-на-несколько-скважин--schema29).
+Новый backend не применяет миграции и gates автоматически; bounded maintenance,
+права новой relation и core-only fallback — в [UA operations](docs/ua-operations.md#schema29-membership-заданий).

@@ -20,6 +20,7 @@ type uaTaskMutationDTO struct {
 	Title            *string                    `json:"title"`
 	Description      *string                    `json:"description"`
 	DueDate          *string                    `json:"due_date"`
+	WellIDs          []uaID                     `json:"well_ids"`
 	WellID           *uaID                      `json:"well_id"`
 	CompletionNote   *string                    `json:"completion_note"`
 	Reason           *string                    `json:"reason"`
@@ -38,7 +39,7 @@ func (v *uaTaskMutationDTO) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &v.Fields)
 }
 func (v *uaTaskMutationDTO) uaFields() []string {
-	return []string{"request_id", "expected_revision", "action", "visibility", "assignee_id", "title", "description", "due_date", "well_id", "completion_note", "reason", "result_token", "link_id"}
+	return []string{"request_id", "expected_revision", "action", "visibility", "assignee_id", "title", "description", "due_date", "well_id", "well_ids", "completion_note", "reason", "result_token", "link_id"}
 }
 func (v *uaTaskMutationDTO) validateUA() error {
 	bad := func() error { return domain.UAErrorf(domain.Invalid, "invalid_request") }
@@ -46,12 +47,23 @@ func (v *uaTaskMutationDTO) validateUA() error {
 		return bad()
 	}
 	required := []string{"request_id"}
+	wellField := "well_id"
+	if _, ok := v.Fields["well_ids"]; ok {
+		if _, both := v.Fields["well_id"]; both {
+			return bad()
+		}
+		wellField = "well_ids"
+		ids := v.wellIDs()
+		if _, err := domain.NormalizeUATaskWellIDs(ids); err != nil {
+			return bad()
+		}
+	}
 	nullable := []string{"well_id", "completion_note"}
 	if v.Action == nil {
 		if v.Visibility == nil {
 			return bad()
 		}
-		required = append(required, "visibility", "title", "description", "due_date", "well_id")
+		required = append(required, "visibility", "title", "description", "due_date", wellField)
 		if *v.Visibility == "managed" {
 			required = append(required, "assignee_id")
 		} else if *v.Visibility != "personal" {
@@ -68,7 +80,7 @@ func (v *uaTaskMutationDTO) validateUA() error {
 		case "reopen":
 			required = append(required, "reason", "due_date")
 		case "edit":
-			required = append(required, "title", "description", "due_date", "well_id")
+			required = append(required, "title", "description", "due_date", wellField)
 		case "reassign":
 			required = append(required, "assignee_id", "due_date", "reason")
 		case "link":
@@ -158,7 +170,7 @@ func (s *Server) uaTaskCreate(c *gin.Context) error {
 	if v.Action != nil {
 		return domain.UAErrorf(domain.Invalid, "invalid_request")
 	}
-	out, e := s.UATasks.Create(c.Request.Context(), domain.UATaskCreate{RequestID: uaString(v.RequestID), Visibility: uaString(v.Visibility), AssigneeID: uaInt(v.AssigneeID), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID)})
+	out, e := s.UATasks.Create(c.Request.Context(), domain.UATaskCreate{RequestID: uaString(v.RequestID), Visibility: uaString(v.Visibility), AssigneeID: uaInt(v.AssigneeID), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), WellIDs: v.wellIDs(), WellsInput: v.Fields["well_ids"] != nil})
 	status := 201
 	if out.Replay {
 		status = 200
@@ -188,7 +200,7 @@ func (s *Server) uaTaskCommand(c *gin.Context) error {
 		link = int64(*v.LinkID)
 	}
 	s.uaRequestOrigin(c, domain.UAActionID("ua_tasks."+uaString(v.Action)))
-	out, e := s.UATasks.Command(c.Request.Context(), id, domain.UATaskCommand{RequestID: uaString(v.RequestID), ExpectedRevision: int64(*v.ExpectedRevision), Action: uaString(v.Action), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), AssigneeID: uaInt(v.AssigneeID), CompletionNote: v.CompletionNote, Reason: uaString(v.Reason), ResultToken: uaString(v.ResultToken), LinkID: link})
+	out, e := s.UATasks.Command(c.Request.Context(), id, domain.UATaskCommand{RequestID: uaString(v.RequestID), ExpectedRevision: int64(*v.ExpectedRevision), Action: uaString(v.Action), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), WellIDs: v.wellIDs(), WellsInput: v.Fields["well_ids"] != nil, AssigneeID: uaInt(v.AssigneeID), CompletionNote: v.CompletionNote, Reason: uaString(v.Reason), ResultToken: uaString(v.ResultToken), LinkID: link})
 	return respond(c, 200, out, e)
 }
 func (s *Server) uaTaskGet(c *gin.Context) error {
@@ -248,11 +260,14 @@ func (s *Server) uaTaskHistory(c *gin.Context) error {
 	v, e := s.UATasks.History(c.Request.Context(), id, domain.UAPageQuery{Limit: limit, Cursor: q.Get("cursor")})
 	return respond(c, 200, v, e)
 }
-func (s *Server) uaEmployees(c *gin.Context) error {
+func (s *Server) uaEmployees(c *gin.Context) (err error) {
+	if c.Request.URL.Query().Has("search") {
+		defer func() { err = uaBadRequest(err) }()
+	}
 	if e := s.uaTasksReady(c); e != nil {
 		return e
 	}
-	q, e := uaTaskQuery(c, "purpose", "limit", "cursor")
+	q, e := uaTaskQuery(c, "purpose", "limit", "cursor", "search")
 	if e != nil {
 		return e
 	}
@@ -260,6 +275,42 @@ func (s *Server) uaEmployees(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	v, e := s.UATasks.Employees(c.Request.Context(), domain.UAEmployeeQuery{Purpose: q.Get("purpose"), Limit: limit, Cursor: q.Get("cursor")})
+	v, e := s.UATasks.Employees(c.Request.Context(), domain.UAEmployeeQuery{Search: q.Get("search"), Purpose: q.Get("purpose"), Limit: limit, Cursor: q.Get("cursor")})
 	return respond(c, 200, v, e)
+}
+
+func (v *uaTaskMutationDTO) wellIDs() []int64 {
+	ids := make([]int64, len(v.WellIDs))
+	for i, id := range v.WellIDs {
+		ids[i] = int64(id)
+	}
+	return ids
+}
+
+// uaTaskWellsInvalid ограничивает HTTP400 дефектами нового массива/union;
+// остальные ошибки DTO сохраняют прежний статус422.
+func uaTaskWellsInvalid(fields map[string]json.RawMessage) bool {
+	raw, array := fields["well_ids"]
+	_, legacy := fields["well_id"]
+	var action string
+	actionErr := json.Unmarshal(fields["action"], &action)
+	_, hasAction := fields["action"]
+	composition := !hasAction || actionErr == nil && action == "edit"
+	if array {
+		nonEdit := slices.Contains([]string{"start", "complete", "cancel", "reopen", "reassign", "link", "unlink"}, action)
+		if legacy || actionErr == nil && nonEdit {
+			return true
+		}
+		var ids []uaID
+		if string(raw) == "null" || json.Unmarshal(raw, &ids) != nil {
+			return true
+		}
+		values := make([]int64, len(ids))
+		for i, id := range ids {
+			values[i] = int64(id)
+		}
+		_, e := domain.NormalizeUATaskWellIDs(values)
+		return e != nil
+	}
+	return composition && !legacy
 }

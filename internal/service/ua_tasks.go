@@ -13,6 +13,8 @@ import (
 	"io"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
@@ -56,6 +58,13 @@ func (s *UATasks) scope(ctx context.Context) (domain.UAScope, error) {
 	return v, e
 }
 func (s *UATasks) Create(ctx context.Context, in domain.UATaskCreate) (domain.UATaskCommandResult, error) {
+	if in.WellsInput {
+		ids, e := domain.NormalizeUATaskWellIDs(in.WellIDs)
+		if e != nil {
+			return domain.UATaskCommandResult{}, e
+		}
+		in.WellIDs = ids
+	}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Description = strings.TrimSpace(in.Description)
 	if !uaUUID(in.RequestID) || !domain.UATaskText(in.Title, 1, 160) || !domain.UATaskText(in.Description, 0, 2000) || !domain.UATaskDate(in.DueDate) || in.WellID != nil && *in.WellID <= 0 || in.Visibility != "personal" && in.Visibility != "managed" || in.Visibility == "personal" && in.AssigneeID != nil || in.Visibility == "managed" && (in.AssigneeID == nil || *in.AssigneeID <= 0) {
@@ -68,6 +77,13 @@ func (s *UATasks) Create(ctx context.Context, in domain.UATaskCreate) (domain.UA
 	return s.store.CreateTask(ctx, scope, in)
 }
 func (s *UATasks) Command(ctx context.Context, id int64, in domain.UATaskCommand) (domain.UATaskCommandResult, error) {
+	if in.WellsInput {
+		ids, e := domain.NormalizeUATaskWellIDs(in.WellIDs)
+		if e != nil {
+			return domain.UATaskCommandResult{}, e
+		}
+		in.WellIDs = ids
+	}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Description = strings.TrimSpace(in.Description)
 	in.Reason = strings.TrimSpace(in.Reason)
@@ -237,16 +253,71 @@ func (s *UATasks) Employees(ctx context.Context, q domain.UAEmployeeQuery) (doma
 	if q.Purpose != "assign" && q.Purpose != "work" && q.Purpose != "usage" {
 		return domain.UAEmployeePage{}, domain.UAErrorf(domain.Invalid, "invalid_request")
 	}
-	scope, cur, e := s.pageScope(ctx, "employees", struct {
+	q.Search, e = uaSearch(q.Search)
+	if e != nil {
+		return domain.UAEmployeePage{}, e
+	}
+	var filter any = struct {
 		Purpose string
 		Limit   int
-	}{q.Purpose, q.Limit}, q.Cursor)
+	}{q.Purpose, q.Limit}
+	if q.Search != "" {
+		filter = struct {
+			Purpose string
+			Limit   int
+			Search  string
+		}{q.Purpose, q.Limit, q.Search}
+	}
+	scope, cur, e := s.pageScope(ctx, "employees", filter, q.Cursor)
 	if e != nil {
 		return domain.UAEmployeePage{}, e
 	}
 	q.AfterID = cur.ID
 	q.Generation = scope.Generation
 	page, e := s.store.ListUAEmployees(ctx, scope, q)
+	if e != nil {
+		return page, e
+	}
+	page.NextCursor, e = s.seal(cur, page.AfterID, "")
+	return page, e
+}
+
+func uaSearch(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > 100 {
+		return "", domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	for _, r := range raw {
+		if unicode.IsControl(r) {
+			return "", domain.UAErrorf(domain.Invalid, "invalid_request")
+		}
+	}
+	return s, nil
+}
+func (s *UATasks) Wells(ctx context.Context, q domain.UATaskWellQuery) (domain.UATaskWellPage, error) {
+	var e error
+	q.Limit, e = uaLimit(q.Limit)
+	if e != nil {
+		return domain.UATaskWellPage{}, e
+	}
+	q.Search, e = uaSearch(q.Search)
+	if e != nil {
+		return domain.UATaskWellPage{}, e
+	}
+	if q.Visibility != "personal" && q.Visibility != "managed" || q.Visibility == "personal" && q.AssigneeID != nil || q.Visibility == "managed" && (q.AssigneeID == nil || *q.AssigneeID <= 0) {
+		return domain.UATaskWellPage{}, domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	raw := q.Cursor
+	q.Cursor = ""
+	q.AfterID = 0
+	q.Generation = 0
+	scope, cur, e := s.pageScope(ctx, "task-wells", q, raw)
+	if e != nil {
+		return domain.UATaskWellPage{}, e
+	}
+	q.AfterID = cur.ID
+	q.Generation = scope.Generation
+	page, e := s.store.ListUATaskWells(ctx, scope, q)
 	if e != nil {
 		return page, e
 	}

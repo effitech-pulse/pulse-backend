@@ -16036,7 +16036,7 @@
         ],
         "operationId": "ua_post__ua_tasks",
         "summary": "Scoped UA tasks · POST /ua/tasks",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback. Schema29: exactly one well_ids array(0..100 unique IDs) or legacy nullable well_id. New array/union validation400; legacy validation422. Legacy edit of current multiwell task409 multiwell_client_required. Reorder is no-op; one task/event/receipt/outcome per command.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -16163,6 +16163,16 @@
             }
           },
           "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
             "description": "Fixed UA error, no foreign identifiers or source payload",
             "content": {
               "application/json": {
@@ -16483,7 +16493,7 @@
         ],
         "operationId": "ua_post__ua_tasks_task_id_commands",
         "summary": "Scoped UA tasks · POST /ua/tasks/{task_id}/commands",
-        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback.",
+        "description": "Local personal/enforce only. Current authority before lookup/replay; no totals. Keyset cursor bound to actor/epoch/UA generation/filter expires in30min. Task/source read is reauthorized. Max body16KiB; strict typed union. Task commands and mandatory history/receipt are one transaction. Exact source links are resolved in the task transaction with current reader permissions; no latest fallback. Schema29: exactly one well_ids array(0..100 unique IDs) or legacy nullable well_id. New array/union validation400; legacy validation422. Legacy edit of current multiwell task409 multiwell_client_required. Reorder is no-op; one task/event/receipt/outcome per command.",
         "x-authorization-scope": "CAPABILITY",
         "x-authorization-permissions": [],
         "parameters": [
@@ -16611,6 +16621,16 @@
             }
           },
           "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
             "description": "Fixed UA error, no foreign identifiers or source payload",
             "content": {
               "application/json": {
@@ -16813,6 +16833,16 @@
               "type": "string",
               "maxLength": 2048
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Trimmed Unicode text without control characters. Literal case-insensitive substring; percent, underscore and backslash are escaped."
           }
         ],
         "responses": {
@@ -16897,6 +16927,16 @@
             }
           },
           "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
             "description": "Fixed UA error, no foreign identifiers or source payload",
             "content": {
               "application/json": {
@@ -18262,6 +18302,176 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UAFeedbackCloseInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/task-wells": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "ua_get__ua_task_wells",
+        "summary": "Scoped task assignment well search",
+        "description": "Current personal local/enforce session and task policy/gates. Personal self or managed exact active assignee grant; actor and assignee wells.read, organization/fund/cohort intersection before LIMIT. No totals. Cursor binds actor/epoch/generation/visibility/assignee/search/limit for30min. Unknown/repeated/empty query and URL>4096 rejected400. Archived/inactive wells retain existing assignment eligibility.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "visibility",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "personal",
+                "managed"
+              ]
+            }
+          },
+          {
+            "name": "assignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19,
+              "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            },
+            "description": "Required for managed; forbidden for personal."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Trimmed Unicode text without control characters. Literal case-insensitive substring; percent, underscore and backslash are escaped."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped current projection; immutable command receipt where applicable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskWellPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fixed UA error, no foreign identifiers or source payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UAError"
+                }
               }
             }
           }
@@ -30469,7 +30679,8 @@
               "cursor_restart_required",
               "unsupported_catalog",
               "quota_exceeded",
-              "ua_unavailable"
+              "ua_unavailable",
+              "multiwell_client_required"
             ]
           }
         },
@@ -30862,6 +31073,13 @@
           },
           "actions": {
             "$ref": "#/components/schemas/UATaskActions"
+          },
+          "wells": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/UATaskWell"
+            }
           }
         },
         "required": [
@@ -30884,7 +31102,8 @@
           "terminal_at",
           "completion",
           "links",
-          "actions"
+          "actions",
+          "wells"
         ],
         "additionalProperties": false
       },
@@ -31062,6 +31281,111 @@
               "description",
               "due_date",
               "well_id",
+              "assignee_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "visibility": {
+                "type": "string",
+                "const": "personal"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date",
+                "description": "2000-01-01..2100-12-31, Europe/Moscow calendar date"
+              },
+              "well_ids": {
+                "type": "array",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 19,
+                  "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                },
+                "description": "Unordered well membership, canonical positive int64 strings; numeric order in responses."
+              }
+            },
+            "required": [
+              "request_id",
+              "visibility",
+              "title",
+              "description",
+              "due_date",
+              "well_ids"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "visibility": {
+                "type": "string",
+                "const": "managed"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date",
+                "description": "2000-01-01..2100-12-31, Europe/Moscow calendar date"
+              },
+              "assignee_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19,
+                "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+              },
+              "well_ids": {
+                "type": "array",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 19,
+                  "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                },
+                "description": "Unordered well membership, canonical positive int64 strings; numeric order in responses."
+              }
+            },
+            "required": [
+              "request_id",
+              "visibility",
+              "title",
+              "description",
+              "due_date",
+              "well_ids",
               "assignee_id"
             ],
             "additionalProperties": false
@@ -31377,6 +31701,62 @@
               "reason"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19,
+                "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+              },
+              "action": {
+                "type": "string",
+                "const": "edit"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date",
+                "description": "2000-01-01..2100-12-31, Europe/Moscow calendar date"
+              },
+              "well_ids": {
+                "type": "array",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 19,
+                  "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                },
+                "description": "Unordered well membership, canonical positive int64 strings; numeric order in responses."
+              }
+            },
+            "required": [
+              "request_id",
+              "expected_revision",
+              "action",
+              "title",
+              "description",
+              "due_date",
+              "well_ids"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -31441,6 +31821,16 @@
             "items": {
               "$ref": "#/components/schemas/UAResultLink"
             }
+          },
+          "wells": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/UATaskWell"
+            }
+          },
+          "wells_unavailable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -31451,7 +31841,9 @@
           "description",
           "well_id",
           "completion",
-          "links"
+          "links",
+          "wells",
+          "wells_unavailable"
         ],
         "additionalProperties": false
       },
@@ -32620,6 +33012,74 @@
           "feedback_id",
           "state",
           "closed_at"
+        ],
+        "additionalProperties": false
+      },
+      "UATaskWellOption": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ngdu_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "department_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "well_id",
+          "number",
+          "ngdu_name",
+          "department_name",
+          "active",
+          "archived"
+        ],
+        "additionalProperties": false
+      },
+      "UATaskWellPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/UATaskWellOption"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
         ],
         "additionalProperties": false
       }

@@ -224,3 +224,30 @@ UTC-дня с учётом порогов и покрытия; `new_feature` н�
 [Редактируемая C4-схема](ua.drawio) разделяет историческую Current и Proposed UA;
 страница Proposed сверяется с текущим source; разрешение на пилот определяется
 [runbook](ua-runbook.md) и отдельными runtime evidence.
+
+## Одно задание на несколько скважин · schema29
+
+`POST /ua/tasks` и `action=edit` принимают `well_ids` — полный состав из0..100
+уникальных положительных int64 decimal **строк**. Порядок не имеет значения:
+перестановка не меняет revision и повторяет receipt при том же request_id.
+Один task имеет одного исполнителя, срок, статус и явное завершение всего задания;
+membership не создаёт отдельных задач, outcomes или процентов выполнения.
+Legacy `well_id:null|string` сохраняется для0/1; edit текущего состава>1 старым
+клиентом возвращает409 `multiwell_client_required`. Новая array/union валидация
+возвращает400 `invalid_request`, прежняя legacy валидация сохраняет422.
+
+Ответ содержит `wells:[{well_id,number}]` в числовом порядке, а `well` остаётся
+singleton projection. Текущий viewer должен иметь доступ ко всем member wells;
+при одном запрещённом/missing объекте всё задание недоступно, список фильтрует
+его до LIMIT. Create/edit/reassign проверяют полный состав у автора и исполнителя.
+История хранит номера на момент события; текущая ACL удаляет исторические ID/номер
+из ответа и ставит `wells_unavailable:true`, не меняя сохранённый JSON.
+
+`GET /ua/task-wells?visibility=personal|managed` — scoped каталог для формы.
+Managed требует `assignee_id`, personal его запрещает. Поиск `search` ищет буквальную
+подстроку номера или Pulse ID; default limit25/max100, без totals. Ответ содержит
+только `well_id,number,ngdu_name,department_name,active,archived`.
+`GET /ua/employees` поддерживает тот же optional `search` по имени и account ID
+при прежнем purpose-specific доступе. Search≤100 Unicode code points без control
+chars; неизвестные/повторённые/пустые query запрещены; URL≤4096, cursor≤2048/30min.
+Cursor привязан к фильтрам и current actor/epoch/generation, не сохраняет authority.

@@ -51,14 +51,15 @@ func uaTaskPredicate(a domain.AuthorizationSnapshot, s domain.UAScope, alias str
 	if a.Require(domain.UAWorkEmployeeRead) == nil {
 		terms = append(terms, sq.And{sq.Eq{alias + ".visibility": "managed"}, uaOrgPredicate(a.Organization, alias), uaGrantPredicate(actor, domain.UAWorkEmployeeRead, s, alias)})
 	}
-	well := sqlBuilder.Select("uw.id").From("well uw").Where(sq.Expr("uw.id=" + alias + ".well_id")).Where(visibleWellPredicate(a, "uw"))
+	well := sqlBuilder.Select("uw.id").From("well uw").Where(sq.Expr("uw.id=tm.well_id")).Where(visibleWellPredicate(a, "uw"))
 	if s.AppScope == "cohort" {
 		well = well.Where(sq.Eq{"uw.id": s.WellIDs})
 	}
-	var wellAccess sq.Sqlizer = sq.Eq{alias + ".well_id": nil}
+	denied := sqlBuilder.Select("1").From("ua_task_well tm").Where(sq.Expr("tm.task_id=" + alias + ".task_id"))
 	if a.Require("wells.read") == nil {
-		wellAccess = sq.Or{sq.Eq{alias + ".well_id": nil}, sq.Expr("EXISTS(?)", well)}
+		denied = denied.Where(sq.Expr("NOT EXISTS(?)", well))
 	}
+	wellAccess := sq.Expr("NOT EXISTS(?)", denied)
 	return sq.And{terms, sq.Eq{alias + ".app_scope": s.AppScope, alias + ".cohort_version": s.CohortVersion}, sq.Expr(`(`+alias+`.terminal_at IS NULL OR `+alias+`.terminal_at>=?::timestamptz-interval '365 days')`, uaNow(s)), wellAccess, sq.Expr(`NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=` + alias + `.assignee_id) AND NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=` + alias + `.creator_id AND ` + alias + `.visibility='personal')`)}
 }
 func (r *Repository) uaTaskFrame(ctx context.Context, tx pgx.Tx, s domain.UAScope, ids []int64, write bool) (domain.UAAccessState, error) {
@@ -90,7 +91,9 @@ func uaTaskColumns() string {
 func (r *Repository) uaLoadTask(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, id int64, lock bool) (domain.UATask, error) {
 	q := sqlBuilder.Select(uaTaskColumns()).From("ua_task t").Where(sq.Eq{"t.task_id": id}).Where(uaTaskPredicate(a, s, "t"))
 	if lock {
-		q = q.Suffix("FOR UPDATE")
+		q = q.Suffix("FOR UPDATE OF t")
+	} else {
+		q = q.Suffix("FOR SHARE OF t")
 	}
 	raw, args, e := build(q)
 	if e != nil {
@@ -156,18 +159,50 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if e != nil {
 		return e
 	}
-	if t.WellID != nil {
-		var well domain.UATaskWell
-		well.WellID = *t.WellID
-		e = tx.QueryRow(ctx, `SELECT well_number FROM well WHERE id=$1`, *t.WellID).Scan(&well.Number)
-		if e == nil {
-			t.Well = &well
-		} else if !errors.Is(e, pgx.ErrNoRows) {
+	idsQuery := sqlBuilder.Select("well.id").From("well").Join("ua_task_well m ON m.well_id=well.id").Where(sq.Eq{"m.task_id": t.ID}).Where(visibleWellPredicate(a, ""))
+	if a.Require("wells.read") != nil {
+		idsQuery = idsQuery.Where(sq.Expr("FALSE"))
+	}
+	if s.AppScope == "cohort" {
+		idsQuery = idsQuery.Where(sq.Eq{"well.id": s.WellIDs})
+	}
+	idsQuery = idsQuery.OrderBy("well.id").Suffix("FOR SHARE OF well")
+	found, e := list[struct {
+		ID int64 `json:"id"`
+	}](ctx, tx, idsQuery)
+	if e != nil {
+		return e
+	}
+	var members int
+	if e = tx.QueryRow(ctx, `SELECT count(*) FROM ua_task_well WHERE task_id=$1`, t.ID).Scan(&members); e != nil {
+		return e
+	}
+	if len(found) != members {
+		return domain.UAErrorf(domain.Missing, "resource_unavailable")
+	}
+	t.Wells = []domain.UATaskWell{}
+	rows, e := tx.Query(ctx, `SELECT m.well_id,w.well_number FROM ua_task_well m JOIN well w ON w.id=m.well_id WHERE m.task_id=$1 ORDER BY m.well_id`, t.ID)
+	if e != nil {
+		return e
+	}
+	for rows.Next() {
+		var w domain.UATaskWell
+		if e = rows.Scan(&w.WellID, &w.Number); e != nil {
+			rows.Close()
 			return e
-		} else {
-			t.WellUnavailable = true
-			t.Well = nil
 		}
+		t.Wells = append(t.Wells, w)
+	}
+	e = rows.Err()
+	rows.Close()
+	if e != nil {
+		return e
+	}
+	t.Well = nil
+	t.WellUnavailable = false
+	if len(t.Wells) == 1 {
+		w := t.Wells[0]
+		t.Well = &w
 	}
 	auth, e := r.uaTaskActions(ctx, tx, s, a, *t)
 	if e != nil {
@@ -237,6 +272,24 @@ func uaCommandLock(ctx context.Context, tx pgx.Tx, actor int64, request string) 
 	return e
 }
 func uaTaskFingerprint(kind string, id int64, input any) []byte {
+	switch v := input.(type) {
+	case domain.UATaskCreate:
+		if v.WellsInput {
+			input = struct {
+				Version string
+				Legacy  domain.UATaskCreate
+				WellIDs []int64
+			}{"task-wells-v1", v, domain.UATaskInputIDs(nil, v.WellIDs, true)}
+		}
+	case domain.UATaskCommand:
+		if v.WellsInput {
+			input = struct {
+				Version string
+				Legacy  domain.UATaskCommand
+				WellIDs []int64
+			}{"task-wells-v1", v, domain.UATaskInputIDs(nil, v.WellIDs, true)}
+		}
+	}
 	b, _ := json.Marshal(struct {
 		Kind  string
 		ID    int64
@@ -274,7 +327,7 @@ func (r *Repository) uaSaveTaskReceipt(ctx context.Context, tx pgx.Tx, actor int
 	}
 	return v, e
 }
-func (r *Repository) uaAssignment(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, subjectID int64, wellID *int64) (domain.OrganizationScope, error) {
+func (r *Repository) uaAssignment(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, subjectID int64, wellIDs []int64) (domain.OrganizationScope, error) {
 	subject, e := authorization(ctx, tx, subjectID)
 	if e != nil || !subject.Active || subject.Organization == nil {
 		return domain.OrganizationScope{}, domain.UAErrorf(domain.Missing, "resource_unavailable")
@@ -286,15 +339,21 @@ func (r *Repository) uaAssignment(ctx context.Context, tx pgx.Tx, s domain.UASco
 	if erased {
 		return domain.OrganizationScope{}, domain.UAErrorf(domain.Missing, "resource_unavailable")
 	}
-	if wellID != nil {
+	if len(wellIDs) > 0 {
 		if a.Require("wells.read") != nil || subject.Require("wells.read") != nil {
 			return domain.OrganizationScope{}, domain.UAErrorf(domain.Missing, "resource_unavailable")
 		}
-		q := sqlBuilder.Select(wellColumns).From("well").Where(sq.Eq{"id": *wellID}).Where(visibleWellPredicate(a, "")).Where(visibleWellPredicate(subject, "")).Suffix("FOR SHARE")
+		q := sqlBuilder.Select("id").From("well").Where(sq.Eq{"id": wellIDs}).Where(visibleWellPredicate(a, "")).Where(visibleWellPredicate(subject, "")).OrderBy("id").Suffix("FOR SHARE")
 		if s.AppScope == "cohort" {
 			q = q.Where(sq.Eq{"id": s.WellIDs})
 		}
-		if _, e = one[domain.Well](ctx, tx, q); e != nil {
+		found, e := list[struct {
+			ID int64 `json:"id"`
+		}](ctx, tx, q)
+		if e != nil {
+			return domain.OrganizationScope{}, e
+		}
+		if len(found) != len(wellIDs) {
 			return domain.OrganizationScope{}, domain.UAErrorf(domain.Missing, "resource_unavailable")
 		}
 	}
@@ -351,7 +410,7 @@ func (r *Repository) CreateTask(ctx context.Context, s domain.UAScope, in domain
 			return out, e
 		}
 	}
-	org, e := r.uaAssignment(ctx, tx, s, v.Authorization, assignee, in.WellID)
+	org, e := r.uaAssignment(ctx, tx, s, v.Authorization, assignee, domain.UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput))
 	if e != nil {
 		return out, e
 	}
@@ -372,8 +431,11 @@ func (r *Repository) CreateTask(ctx context.Context, s domain.UAScope, in domain
 	}
 	now := uaNow(s)
 	var id int64
-	e = tx.QueryRow(ctx, `INSERT INTO ua_task(creator_id,assignee_id,visibility,title,description,due_date,org_kind,ngdu_id,department_id,app_scope,cohort_version,well_id,created_at,updated_at)VALUES($1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12,$13,$13) RETURNING task_id`, actor, assignee, in.Visibility, in.Title, in.Description, in.DueDate, org.Kind, org.NGDUID, org.DepartmentID, s.AppScope, s.CohortVersion, in.WellID, now).Scan(&id)
+	e = tx.QueryRow(ctx, `INSERT INTO ua_task(creator_id,assignee_id,visibility,title,description,due_date,org_kind,ngdu_id,department_id,app_scope,cohort_version,well_id,created_at,updated_at)VALUES($1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12,$13,$13) RETURNING task_id`, actor, assignee, in.Visibility, in.Title, in.Description, in.DueDate, org.Kind, org.NGDUID, org.DepartmentID, s.AppScope, s.CohortVersion, domain.UATaskSingleton(domain.UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)), now).Scan(&id)
 	if e != nil {
+		return out, e
+	}
+	if e = uaWriteTaskWells(ctx, tx, id, domain.UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)); e != nil {
 		return out, e
 	}
 	t, e := r.uaLoadTask(ctx, tx, s, v.Authorization, id, false)
@@ -442,14 +504,17 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 		if e = uaRequireGrantTx(ctx, tx, s, v.Authorization, *in.AssigneeID, domain.UATasksEmployeeManage); e != nil {
 			return out, e
 		}
-		o, e := r.uaAssignment(ctx, tx, s, v.Authorization, *in.AssigneeID, t.WellID)
+		o, e := r.uaAssignment(ctx, tx, s, v.Authorization, *in.AssigneeID, domain.UATaskWellIDs(t))
 		if e != nil {
 			return out, e
 		}
 		org = &o
 	}
 	if in.Action == "edit" {
-		if _, e = r.uaAssignment(ctx, tx, s, v.Authorization, t.AssigneeID, in.WellID); e != nil {
+		if !in.WellsInput && len(t.Wells) > 1 {
+			return out, domain.UAErrorf(domain.Duplicate, "multiwell_client_required")
+		}
+		if _, e = r.uaAssignment(ctx, tx, s, v.Authorization, t.AssigneeID, domain.UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)); e != nil {
 			return out, e
 		}
 	}
@@ -485,6 +550,11 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 		_, e = tx.Exec(ctx, `UPDATE ua_task SET revision=$2,status=$3,title=$4,description=$5,due_date=$6::date,assignee_id=$7,well_id=$8,started_at=$9::timestamptz,terminal_at=$10::timestamptz,updated_at=$11,completion_kind=$12,completion_note=$13,org_kind=$14,ngdu_id=$15,department_id=$16 WHERE task_id=$1`, next.ID, next.Revision, next.Status, next.Title, next.Description, next.DueDate, next.AssigneeID, next.WellID, next.StartedAt, next.TerminalAt, uaNow(s), kind, note, next.Organization.Kind, next.Organization.NGDUID, next.Organization.DepartmentID)
 		if e != nil {
 			return out, e
+		}
+		if in.Action == "edit" {
+			if e = uaWriteTaskWells(ctx, tx, next.ID, domain.UATaskWellIDs(next)); e != nil {
+				return out, e
+			}
 		}
 		if e = r.uaProjectTask(ctx, tx, s, v.Authorization, &next); e != nil {
 			return out, e
@@ -529,4 +599,23 @@ func (r *Repository) GetTask(ctx context.Context, s domain.UAScope, id int64) (o
 		return out, e
 	}
 	return out, tx.Commit(ctx)
+}
+
+func uaWriteTaskWells(ctx context.Context, tx pgx.Tx, id int64, ids []int64) error {
+	if _, e := tx.Exec(ctx, `DELETE FROM ua_task_well WHERE task_id=$1`, id); e != nil {
+		return e
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	q := sqlBuilder.Insert("ua_task_well").Columns("task_id", "well_id", "position")
+	for i, well := range ids {
+		q = q.Values(id, well, i+1)
+	}
+	raw, args, e := build(q)
+	if e != nil {
+		return e
+	}
+	_, e = tx.Exec(ctx, raw, args...)
+	return e
 }
