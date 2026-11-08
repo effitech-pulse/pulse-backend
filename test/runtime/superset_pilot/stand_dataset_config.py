@@ -166,7 +166,7 @@ def dataset_payload(key: str, database_id: int) -> dict[str, Any]:
 LABELS = {
     "well_id": "ID Pulse", "well_number": "Скважина", "ngdu_name": "НГДУ", "department_name": "Цех",
     "snapshot_id": "Снимок", "as_of": "Дата среза UTC", "provenance": "Происхождение", "active": "Активна", "archived_at": "Архивирована",
-    "verdict": "Сохранённый ML-вердикт / статус", "last_check_at": "Последняя проверка UTC", "check_id": "ID проверки",
+    "verdict": "Результат последней сохранённой проверки", "last_check_at": "Сохранение результата UTC", "check_id": "ID проверки / снимка фонда",
     "day": "Сутки", "channel": "Канал", "unit": "Единица", "valid_observed": "Валидные измерения, шт.",
     "expected_grid": "Ожидаемые измерения, шт.", "missing_count": "Пропуски, шт.", "invalid_marker_count": "Маркеры сбоя, шт.",
     "last_measured_at": "Последнее измерение UTC", "source_lag_minutes": "Задержка источника на дату среза, мин",
@@ -226,8 +226,8 @@ def stand_charts(manifest: ReportManifest) -> list[dict[str, Any]]:
     line = dict(viz_type="echarts_timeseries_line", x_axis="day", granularity_sqla="day", time_grain_sqla="P1D", time_range=period, connect_nulls=False)
     specs = [
         ("registry", "Доступные активные скважины, шт.", dict(viz_type="big_number_total", metric="well_count", subheader="Активные, без архивных", y_axis_format=",d")),
-        ("risk", "Сохранённые ML-вердикты по НГДУ, шт.", dict(bar, metrics=["well_count"], groupby=["verdict"], x_axis_title="НГДУ", y_axis_title="Скважины, шт.", stack=True)),
-        ("checks", "Скважины, требующие внимания · последняя проверка", dict(raw, all_columns=["well_number", "ngdu_name", "department_name", "verdict", "last_check_at", "check_id", "as_of"],
+        ("risk", "Результаты последних сохранённых проверок по НГДУ, шт.", dict(bar, metrics=["well_count"], groupby=["verdict"], x_axis_title="НГДУ", y_axis_title="Скважины, шт.", stack=True)),
+        ("checks", "Последние сохранённые проверки · требуется внимание", dict(raw, all_columns=["well_number", "ngdu_name", "department_name", "verdict", "last_check_at", "check_id", "provenance", "as_of"],
             adhoc_filters=[dict(expressionType="SIMPLE", subject="verdict", operator="IN", comparator=["watch", "alert", "unscored", "insufficient", "error"], clause="WHERE", sqlExpression=None, isExtra=False, isNew=False)])),
         ("checks", "Полнота и актуальность проверок по цехам", dict(aggregate, groupby=["ngdu_name", "department_name"], metrics=["all_wells", "scored_wells", "latest_check"])),
         ("coverage", "Покрытие валидными измерениями по НГДУ, %", dict(aggregate, groupby=["ngdu_name"], metrics=["valid", "expected", "coverage"])),
@@ -283,7 +283,7 @@ def dashboard_payload(manifest: ReportManifest, key: str, charts: list[dict[str,
     """Собирает native v2 layout, описание показателей и обычные native filters."""
     title, _ = DASHBOARDS[key]
     semantics = {
-        "fleet": "Только последний сохранённый ML-ответ: norm — норма, watch — наблюдение, alert — тревога; unscored — не проверено, insufficient — недостаточно данных, error — ошибка. История и вероятность отказа не выводятся.",
+        "fleet": "Результат последней сохранённой проверки (ручная или проверка фонда, по времени сохранения), не накопленный эксплуатационный ярус риска: norm — норма, watch — наблюдение, alert — тревога; unscored — не проверено, insufficient — недостаточно данных, error — ошибка. ID, время и происхождение относятся к одному показанному результату; ручная проверка не меняет эксплуатационный ярус или тревоги. История и вероятность отказа не выводятся.",
         "quality": "Покрытие = сумма валидных / сумма ожидаемых. Нулевой знаменатель недоступен; валидные нули остановок сохранены. Задержки измерены на дату среза; публикация и источник различаются.",
         "production": "Сутки Europe/Moscow; м³/сут. Объёмы и отклонения только на попарно доступных сутках. Ожидание — базовый режим рецепта, не ML-прогноз. Нулевой знаменатель недоступен; состояния взяты из журнала.",
         "maintenance": "Только текущие установки и действительные работы. Возраст — от даты установки до среза, сут. Оборудование и работы считаются раздельно, без умножающего JOIN.",

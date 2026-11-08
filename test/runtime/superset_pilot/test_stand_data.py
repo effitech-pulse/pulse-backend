@@ -13,6 +13,15 @@ class StandRowTests(unittest.TestCase):
         with self.assertRaises(ValueError):validate_row('telemetry_coverage_daily',dict(row,valid_observed=1441),manifest)
         with self.assertRaises(ValueError):validate_row('telemetry_coverage_daily',dict(row,truth='healthy'),manifest)
 
+    def test_saved_result_requires_bound_id_time_and_explicit_origin(self):
+        row=dict(self.base(),verdict='alert',check_id='actual-check',last_check_at='2026-11-07T22:30:00Z',provenance='saved_manual_check')
+        manifest=dict(snapshot_id='a',as_of='2026-11-08T00:00:00Z',members=[dict(well_id=1)])
+        for source in ('saved_manual_check','saved_cohort_snapshot'):
+            validate_row('well_risk_latest',dict(row,provenance=source),manifest)
+        for broken in (dict(row,provenance='saved_operational'),dict(row,check_id=None),dict(row,last_check_at=None),dict(row,last_check_at='2026-11-09T00:00:00Z')):
+            with self.subTest(row=broken),self.assertRaises(ValueError):validate_row('well_risk_latest',broken,manifest)
+        validate_row('well_risk_latest',dict(row,verdict='unscored',check_id=None,last_check_at=None,provenance='saved_operational'),manifest)
+
 class StandSourcePolicyTests(unittest.TestCase):
     def test_every_source_rejects_missing_source_right_including_protected_check_fields(self):
         from stand_policy import query_sources_allowed,allowed_dataset

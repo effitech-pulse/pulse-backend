@@ -21,12 +21,12 @@ CURATED = ({"stand_v1_"+key for key in __import__("stand_dataset_config").DATASE
 class PulseSecurityManager(SupersetSecurityManager):
     """Применяет текущий список Pulse well IDs во всех native SQLA запросах."""
 
-    def can_access_datasource(self, datasource: Any, user: Any = None) -> bool:
+    def can_access_datasource(self, datasource: Any) -> bool:
         if data_mode()=="stand_test":
             from stand_policy import allowed_dataset
             if getattr(datasource,"schema",None)!="curated" or not allowed_dataset(getattr(datasource,"table_name",""),getattr(datasource,"sql",None),getattr(g,"pulse_identity",{})):
                 return False
-        return super().can_access_datasource(datasource,user=user)
+        return super().can_access_datasource(datasource)
 
     def get_rls_filters(self, table: Any) -> list[ScopeFilter]:
         if (getattr(table, "schema", None) != "curated"

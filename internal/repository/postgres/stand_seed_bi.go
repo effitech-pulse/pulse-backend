@@ -167,22 +167,7 @@ func (r *Repository) ReadStandSeedBISnapshot(ctx context.Context, in StandBISnap
 	if e != nil {
 		return out, e
 	}
-	verdicts := map[int64]string{}
-	vr, e := tx.Query(ctx, `SELECT (o->>'app_well_id')::bigint,CASE WHEN o->>'status'='scored' THEN o->'result'->>'verdict' ELSE o->>'status' END FROM (SELECT snapshot FROM ml_run_snapshot WHERE cohort_version='stand-fleet-v1' ORDER BY run_id DESC LIMIT 1) s CROSS JOIN LATERAL jsonb_array_elements(s.snapshot->'outcomes') o`)
-	if e != nil {
-		return out, e
-	}
-	for vr.Next() {
-		var id int64
-		var verdict string
-		if e = vr.Scan(&id, &verdict); e != nil {
-			vr.Close()
-			return out, e
-		}
-		verdicts[id] = verdict
-	}
-	e = vr.Err()
-	vr.Close()
+	results, e := readStandBIResultsTx(ctx, tx, out.AsOf)
 	if e != nil {
 		return out, e
 	}
@@ -199,7 +184,9 @@ func (r *Repository) ReadStandSeedBISnapshot(ctx context.Context, in StandBISnap
 			fields["department_name"] = department
 			fields["snapshot_id"] = out.SnapshotID
 			fields["as_of"] = out.AsOf
-			fields["provenance"] = "saved_operational"
+			if _, ok := fields["provenance"]; !ok {
+				fields["provenance"] = "saved_operational"
+			}
 			b, e := json.Marshal(fields)
 			if e != nil {
 				return e
@@ -213,18 +200,12 @@ func (r *Repository) ReadStandSeedBISnapshot(ctx context.Context, in StandBISnap
 			return e
 		}
 
-		// Current saved outcome is not historical prediction. No result -> explicit unscored.
-		status := "unscored"
-		var checked *time.Time
-		var checkID *string
-		if saved, ok := verdicts[w.ID]; ok {
-			status = saved
+		// ID, timestamp and verdict always describe the same saved result.
+		result, ok := results[w.ID]
+		if !ok {
+			result = standBIResult{Verdict: "unscored", Provenance: "saved_operational"}
 		}
-		e = tx.QueryRow(ctx, `SELECT id,created_at FROM manual_check WHERE well_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, w.ID).Scan(&checkID, &checked)
-		if e != nil && e != pgx.ErrNoRows {
-			return out, e
-		}
-		if e = put("well_risk_latest", map[string]any{"verdict": status, "last_check_at": checked, "check_id": checkID}); e != nil {
+		if e = put("well_risk_latest", map[string]any{"verdict": result.Verdict, "last_check_at": result.CreatedAt, "check_id": result.ID, "provenance": result.Provenance}); e != nil {
 			return out, e
 		}
 		counts := map[string]*standBICount{}
@@ -444,4 +425,47 @@ func standBIDayGrid(start, end, epoch, cutoff time.Time) map[string]int {
 		}
 	}
 	return result
+}
+
+// standBILatestResultsSQL chooses one actual persisted record, never a cohort
+// verdict combined with an unrelated manual-check timestamp. Manual checks do
+// not mutate operational tier/alerts; this BI source is latest saved result only.
+const standBILatestResultsSQL = `WITH cohort AS (
+ SELECT (o->>'app_well_id')::bigint AS well_id,
+ CASE WHEN o->>'status'='scored' THEN o->'result'->>'verdict' ELSE o->>'status' END AS verdict,
+ s.snapshot_id AS result_id,s.created_at,'saved_cohort_snapshot'::text AS provenance,0 AS priority
+ FROM (SELECT snapshot_id,snapshot,created_at FROM ml_run_snapshot
+ WHERE cohort_version='stand-fleet-v1' AND created_at<=$1 ORDER BY created_at DESC,run_id DESC LIMIT 1) s
+ CROSS JOIN LATERAL jsonb_array_elements(s.snapshot->'outcomes') o
+), manual AS (
+ SELECT DISTINCT ON (well_id) well_id,result->>'verdict' AS verdict,id AS result_id,
+ created_at,'saved_manual_check'::text AS provenance,1 AS priority
+ FROM manual_check WHERE created_at<=$1 ORDER BY well_id,created_at DESC,id DESC
+), candidates AS (SELECT * FROM cohort UNION ALL SELECT * FROM manual)
+SELECT DISTINCT ON (well_id) well_id,verdict,result_id,created_at,provenance
+FROM candidates ORDER BY well_id,created_at DESC,priority DESC,result_id DESC`
+
+type standBIResult struct {
+	Verdict    string
+	ID         *string
+	CreatedAt  *time.Time
+	Provenance string
+}
+
+func readStandBIResultsTx(ctx context.Context, tx pgx.Tx, asOf time.Time) (map[int64]standBIResult, error) {
+	rows, err := tx.Query(ctx, standBILatestResultsSQL, asOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]standBIResult{}
+	for rows.Next() {
+		var id int64
+		var result standBIResult
+		if err = rows.Scan(&id, &result.Verdict, &result.ID, &result.CreatedAt, &result.Provenance); err != nil {
+			return nil, err
+		}
+		out[id] = result
+	}
+	return out, rows.Err()
 }

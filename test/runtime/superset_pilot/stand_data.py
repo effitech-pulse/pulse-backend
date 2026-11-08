@@ -48,7 +48,7 @@ def validate_row(name: str, row: dict[str,Any], manifest: dict[str,Any]) -> None
     if set(row)!=set(FIELDS[name]) or row['snapshot_id']!=manifest['snapshot_id'] or utc(row['as_of'])!=utc(manifest['as_of']):
         raise ValueError('mixed or unknown stand columns')
     ids=manifest.get('_well_ids') or {m['well_id'] for m in manifest['members']}
-    if type(row['well_id']) is not int or row['well_id'] not in ids or row['provenance']!='saved_operational':raise ValueError('invalid stand identity')
+    if type(row['well_id']) is not int or row['well_id'] not in ids or row['provenance'] not in ({'saved_operational','saved_manual_check','saved_cohort_snapshot'} if name=='well_risk_latest' else {'saved_operational'}):raise ValueError('invalid stand identity')
     for key,value in row.items():
         if value is None:continue
         if key in INTS and type(value) is not int:raise ValueError('integer required')
@@ -87,7 +87,11 @@ def validate_row(name: str, row: dict[str,Any], manifest: dict[str,Any]) -> None
             if row['value'] is None or row['param']=='R_izol' and row['value']==9999:raise ValueError('observed marker')
         elif row['value'] is not None:raise ValueError('nonobserved numeric value')
         if row['quality'] not in {'observed','null_value','invalid_marker','nonfinite','missing_sample'}:raise ValueError('invalid quality')
-    if name=='well_risk_latest' and row['verdict'] not in {'norm','watch','alert','unscored','insufficient','error','inactive','archived'}:raise ValueError('unknown saved status')
+    if name=='well_risk_latest':
+        if row['verdict'] not in {'norm','watch','alert','unscored','insufficient','error','inactive','archived'}:raise ValueError('unknown saved status')
+        if row['provenance']=='saved_operational':
+            if row['verdict']!='unscored' or row['check_id'] is not None or row['last_check_at'] is not None:raise ValueError('unbound saved result')
+        elif not row['check_id'] or row['last_check_at'] is None or utc(row['last_check_at'])>asof:raise ValueError('saved result identity/time required')
     if name=='equipment_current' and (row['is_current'] is not True or row['age_days'] is not None and row['age_days']<0):raise ValueError('not current installation')
     if name=='work_history' and (row['is_voided'] is not False or row['performed_at'] is None or not closed-timedelta(days=90)<=utc(row['performed_at'])<closed):raise ValueError('voided or out of period work')
     if name=='operating_daily' and (row['duration_hours'] is None or not 0<row['duration_hours']<=24):raise ValueError('invalid duration')

@@ -8,6 +8,32 @@ from stand_dataset_config import (DATASETS, CHART_KEYS, DASHBOARDS, OWNER, Repor
     content_hash, stable_uuid, stand_charts, dashboard_payload, dataset_payload)
 
 
+def stage_datasource_permissions(session: Any, manager: Any, datasets: list[Any]) -> None:
+    """Готовит FAB grants общей transaction без helpers с внутренним commit.
+
+    Advisory lock вызывающего seed сериализует StandCurated; flush разрешает
+    foreign keys, а commit/rollback остаются единственной ответственностью seed.
+    """
+    def row(model: Any, **values: Any) -> Any:
+        obj=session.query(model).filter_by(**values).with_for_update().one_or_none()
+        if obj is None:
+            obj=model(**values);session.add(obj);session.flush()
+        return obj
+    role=row(manager.role_model,name='StandCurated')
+    permission=row(manager.permission_model,name='datasource_access')
+    grants=[]
+    for dataset in datasets:
+        view=row(manager.viewmenu_model,name=dataset.get_perm())
+        grant=session.query(manager.permissionview_model).filter_by(
+            permission_id=permission.id,view_menu_id=view.id).with_for_update().one_or_none()
+        if grant is None:
+            grant=manager.permissionview_model(permission=permission,view_menu=view)
+            session.add(grant);session.flush()
+        if grant not in grants:grants.append(grant)
+    role.permissions=grants
+    session.flush()
+
+
 def seed_native_reports(mode: str, snapshot: dict[str,Any]) -> dict[str,str]:
     """Применяет definitions только к owned неизменённым native objects.
 
@@ -131,13 +157,9 @@ def seed_native_reports(mode: str, snapshot: dict[str,Any]) -> dict[str,str]:
                 changed=session.execute(text('UPDATE pulse_stand_report_receipt SET content_sha256=:hash WHERE object_uuid=:uid AND content_sha256=:previous'),dict(uid=uid,hash=digest,previous=receipt[3]))
                 if changed.rowcount!=1:raise ValueError('concurrent seed receipt change')
         if 'conflict' in actions.values() or mode=='dry-run':session.rollback();return actions
-        role=security_manager.add_role('StandCurated')
         # Only explicit datasource grants, never database/SQLLab/Admin permissions.
         allowed=list(datasets.values())+session.query(SqlaTable).filter(SqlaTable.schema=='curated',SqlaTable.table_name.in_(['wells_registry','telemetry_hourly','incidents_journal'])).all()
-        role.permissions=[]
-        for dataset in allowed:
-            permission=security_manager.add_permission_view_menu('datasource_access',dataset.get_perm())
-            security_manager.add_permission_role(role,permission)
+        stage_datasource_permissions(session,security_manager,allowed)
         session.commit();return actions
     except BaseException:
         session.rollback();raise
