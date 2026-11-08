@@ -15,11 +15,18 @@ from gateway import AccessDenied, verify_identity, data_mode
 from policy import ScopeFilter, scope_filter
 from session_binding import bind_authority
 
-CURATED = {"wells_registry", "telemetry_hourly", "incidents_journal"} if data_mode() in {"prep_test", "dev_test"} else {"telemetry_hourly", "incidents_aggregate"}
+CURATED = ({"stand_v1_"+key for key in __import__("stand_dataset_config").DATASETS} | {"wells_registry","telemetry_hourly","incidents_journal"}) if data_mode()=="stand_test" else {"wells_registry", "telemetry_hourly", "incidents_journal"} if data_mode() in {"prep_test", "dev_test"} else {"telemetry_hourly", "incidents_aggregate"}
 
 
 class PulseSecurityManager(SupersetSecurityManager):
     """Применяет текущий список Pulse well IDs во всех native SQLA запросах."""
+
+    def can_access_datasource(self, datasource: Any, user: Any = None) -> bool:
+        if data_mode()=="stand_test":
+            from stand_policy import allowed_dataset
+            if getattr(datasource,"schema",None)!="curated" or not allowed_dataset(getattr(datasource,"table_name",""),getattr(datasource,"sql",None),getattr(g,"pulse_identity",{})):
+                return False
+        return super().can_access_datasource(datasource,user=user)
 
     def get_rls_filters(self, table: Any) -> list[ScopeFilter]:
         if (getattr(table, "schema", None) != "curated"
@@ -28,6 +35,13 @@ class PulseSecurityManager(SupersetSecurityManager):
         identity = getattr(g, "pulse_identity", None)
         if identity is None:
             return [ScopeFilter(-1, "pulse-deny", "1=0")]
+        if data_mode()=="stand_test":
+            from stand_policy import allowed_dataset
+            if not allowed_dataset(table.table_name,getattr(table,"sql",None),identity):
+                return [ScopeFilter(-1,"pulse-source-deny","1=0")]
+        if data_mode()=="stand_test":
+            from stand_policy import stand_scope_filter
+            return [stand_scope_filter(identity)]
         return [scope_filter(identity)]
 
 
@@ -49,6 +63,8 @@ def configure_app(app: Flask) -> None:
                 raise AccessDenied("PREP realm required")
             if data_mode() == "dev_test" and (identity.get("realm") != "dev-stand" or not identity.get("snapshot_id") or not identity.get("catalog_hash")):
                 raise AccessDenied("DEV realm required")
+            if data_mode()=="stand_test" and (identity.get("realm")!="dev-stand-seed" or not identity.get("snapshot_id") or not identity.get("catalog_hash")):
+                raise AccessDenied("Stand realm required")
             fingerprint = scope_filter(identity).group_key
         except (AccessDenied, UnicodeError):
             logout_user()
@@ -61,8 +77,8 @@ def configure_app(app: Flask) -> None:
             abort(409, description="Pulse account or scope changed; reload Analytics")
         from superset import security_manager
         manager = security_manager
-        role_name = "DevCurated" if data_mode() == "dev_test" else "PrepCurated" if data_mode() == "prep_test" else "PilotCurated"
-        username = ("pulse:dev-stand:" if data_mode() == "dev_test" else "pulse:ana03-prep:" if data_mode() == "prep_test" else "pulse:") + str(identity["account_id"])
+        role_name = "StandCurated" if data_mode()=="stand_test" else "DevCurated" if data_mode() == "dev_test" else "PrepCurated" if data_mode() == "prep_test" else "PilotCurated"
+        username = ("pulse:stand-seed:" if data_mode()=="stand_test" else "pulse:dev-stand:" if data_mode() == "dev_test" else "pulse:ana03-prep:" if data_mode() == "prep_test" else "pulse:") + str(identity["account_id"])
         roles = [manager.find_role("Gamma"), manager.find_role(role_name)]
         if any(role is None for role in roles):
             abort(503, description="Pilot bootstrap required")

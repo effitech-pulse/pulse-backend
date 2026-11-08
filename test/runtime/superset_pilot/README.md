@@ -159,3 +159,6 @@ Modern `principal.access_model=rbac_v1` допускается только с J
 unknown/null model и malformed permissions закрывают доступ. Fresh personal
 local/session и auth→scope→auth проверяются на каждом BI запросе; native RLS hook
 повторно использует тот же validator. Все пользователи сохраняют Gamma+curated.
+
+Новый фонд: [stand-bi-v1 экспорт, публикация и native отчёты](STAND.md).
+Профиль `stand_test` включается явно; старый `dev_test` не меняется автоматически.

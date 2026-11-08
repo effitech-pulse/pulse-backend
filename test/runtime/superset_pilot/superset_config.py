@@ -23,7 +23,7 @@ FLASK_APP_MUTATOR = configure_app
 SQL_QUERY_MUTATOR = validate_sql
 ENABLE_PROXY_FIX = True
 PROXY_FIX_CONFIG = {"x_for": 0, "x_proto": 1, "x_host": 1, "x_port": 0, "x_prefix": 0}
-SESSION_COOKIE_NAME = "pulse_dev_bi_session" if data_mode() == "dev_test" else "pulse_ana03_bi_session" if data_mode() == "prep_test" else "pulse_bi_session"
+SESSION_COOKIE_NAME = "pulse_dev_bi_session" if data_mode() in {"dev_test","stand_test"} else "pulse_ana03_bi_session" if data_mode() == "prep_test" else "pulse_bi_session"
 SESSION_COOKIE_PATH = "/bi"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Strict"
@@ -78,4 +78,4 @@ TALISMAN_CONFIG["frame_options"] = "SAMEORIGIN"
 TALISMAN_CONFIG["content_security_policy"]["frame-ancestors"] = ["'self'"]
 
 # Install before the first PREP authoring session. Synthetic default is preserved.
-EXTRA_CATEGORICAL_COLOR_SCHEMES = [{'id': 'pulse_v1', 'label': 'Пульс', 'description': 'Палитра Pulse для новых диаграмм; подписи и легенда обязательны. Цвет ряда не обозначает риск.', 'isDefault': data_mode() in {'prep_test', 'dev_test'}, 'colors': ['#2f6fed', '#986714', '#287c55', '#287f8e', '#8f5f8a', '#a15b32', '#a34d6b', '#657487']}]
+EXTRA_CATEGORICAL_COLOR_SCHEMES = [{'id': 'pulse_v1', 'label': 'Пульс', 'description': 'Палитра Pulse для новых диаграмм; подписи и легенда обязательны. Цвет ряда не обозначает риск.', 'isDefault': data_mode() in {'prep_test', 'dev_test','stand_test'}, 'colors': ['#2f6fed', '#986714', '#287c55', '#287f8e', '#8f5f8a', '#a15b32', '#a34d6b', '#657487']}]

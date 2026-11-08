@@ -82,6 +82,15 @@ def create_prep_dashboard(db: Any, datasets: dict[str, Any]) -> None:
 
 def main() -> None:
     """Идемпотентно подготавливает metadata отдельного пилота."""
+    if data_mode()=="stand_test":
+        from stand_data import current_stand_snapshot
+        from stand_report_ownership import seed_native_reports
+        app=create_app()
+        with app.app_context():
+            actions=seed_native_reports("apply",current_stand_snapshot())
+            if "conflict" in actions.values():raise ValueError("Manual stand metadata conflict; preserved")
+            logging.info("Stand native objects reconciled: %s",actions)
+        return
     app = create_app()
     with app.app_context():
         from superset import db, security_manager

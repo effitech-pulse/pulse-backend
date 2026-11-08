@@ -61,6 +61,10 @@ def refresh(runtime: Runtime, private: Path) -> str:
 
 CURRENT_CODE='''
 import os,json
+if os.environ.get('PULSE_BI_MODE')=='stand_test':
+ from stand_data import current_publication_id
+ print(json.dumps(current_publication_id()))
+ raise SystemExit(0)
 from dev_data import connect,current_dev_snapshot
 bi=connect(os.environ['PULSE_BI_OWNER_DSN'],'pulse_dev_bi',True)
 try:
@@ -75,6 +79,10 @@ print(json.dumps(current_dev_snapshot()['snapshot_id'] if exists else None))
 '''
 RESTORE_CODE='''
 import os,sys
+if os.environ.get('PULSE_BI_MODE')=='stand_test':
+ from stand_data import restore_publication
+ restore_publication(sys.argv[1] or None)
+ raise SystemExit(0)
 from uuid import UUID
 from dev_data import connect,app_binding,publish
 sid=sys.argv[1]
@@ -105,6 +113,7 @@ class DockerRuntime:
     """Управляет только two BI services собственного project; raw output private0600."""
     def __init__(self,private: Path) -> None:
         here=Path(__file__).resolve().parent
+        self.previous_mode=os.environ.get("PULSE_BI_MODE_OVERRIDE","dev_test")
         self.private=private
         self.here=here
         self.base=['docker','compose','--env-file',os.environ['PULSE_DEV_ENV'],'--project-name',os.environ['COMPOSE_PROJECT_NAME'],
@@ -112,10 +121,10 @@ class DockerRuntime:
         self.user=str(os.getuid())+':'+str(os.getgid())
         self.log=private/('bi-refresh-'+str(uuid4())+'.log')
 
-    def call(self,args: list[str], *, source: Path | None=None, timeout: int=300) -> str:
+    def call(self,args: list[str], *, source: Path | None=None, timeout: int=300, profile: str | None=None) -> str:
         """Результат протокола возвращается вызывающему; ошибки без secret argv/output."""
         with (source.open('rb') if source else open(os.devnull,'rb')) as stream:
-            done=subprocess.run(self.base+args,stdin=stream,capture_output=True,timeout=timeout)
+            done=subprocess.run(self.base+args,stdin=stream,capture_output=True,timeout=timeout,env=dict(os.environ,**({"PULSE_BI_MODE_OVERRIDE":profile} if profile else {})))
         fd=os.open(self.log,os.O_WRONLY|os.O_CREAT|os.O_APPEND,0o600)
         with os.fdopen(fd,'ab') as log:log.write(done.stdout+done.stderr)
         if done.returncode:raise RuntimeError('own BI lifecycle command failed; private log retained')
@@ -125,7 +134,10 @@ class DockerRuntime:
         return self.call(['run','--rm','--no-deps','--user',self.user,'superset','/app/.venv/bin/python','-c',code,*args])
 
     def current(self) -> str | None:
-        return json.loads(self.python(CURRENT_CODE))
+        sid=json.loads(self.python(CURRENT_CODE))
+        if os.environ.get("PULSE_BI_MODE_OVERRIDE")=="stand_test":
+            self.previous_mode=self.python("import sys; from stand_data import publication_mode; print(publication_mode(sys.argv[1] or None))",sid or "")
+        return sid
 
     def running(self) -> set[str]:
         return set(self.call(['ps','--services','--status','running']).split()) & BI_SERVICES
@@ -134,12 +146,19 @@ class DockerRuntime:
         self.call(['stop','bi-gateway','superset'])
 
     def export(self) -> str:
+        if os.environ.get('PULSE_BI_MODE_OVERRIDE')=='stand_test':
+            path=os.environ.get('PULSE_STAND_BI_MANIFEST','')
+            if not path.startswith('/private/') or '..' in Path(path).parts or not path.endswith('/manifest.json'):
+                raise ValueError('Explicit private stand BI manifest required')
+            return path
         snapshot='snapshot-'+str(uuid4())
         self.call(['run','--rm','--no-deps','--user',self.user,'-v',str(self.private)+':/private','data','python','-m','scripts.export_dev_bi_snapshot','--output','/private/'+snapshot])
         return '/private/'+snapshot+'/manifest.json'
 
     def load(self,path: str) -> str:
         self.call(['exec','-T','postgres','psql','-X','-v','ON_ERROR_STOP=1','-U','pulse_dev','-d','pulse_dev_bi'],source=self.here/'provision-bi.sql')
+        if os.environ.get('PULSE_BI_MODE_OVERRIDE')=='stand_test':
+            return self.python("import os,sys; from pathlib import Path; from stand_data import load_stand_snapshot; print(load_stand_snapshot(Path(sys.argv[1]),os.environ['PULSE_BI_OWNER_DSN'],os.environ['PULSE_BI_APP_DSN']))",path)
         return self.python("import os,sys; from pathlib import Path; from dev_data import load_dev_snapshot; print(load_dev_snapshot(Path(sys.argv[1]),os.environ['PULSE_BI_OWNER_DSN'],os.environ['PULSE_BI_APP_DSN']))",path)
 
     def initialize(self) -> None:
@@ -148,6 +167,8 @@ class DockerRuntime:
         self.call(['run','--rm','--no-deps','superset','/app/.venv/bin/python','/app/pilot/bootstrap.py'])
 
     def start(self) -> None:
+        if os.environ.get('PULSE_BI_MODE_OVERRIDE')=='stand_test':
+            self.call(['run','--rm','--no-deps','superset','/app/.venv/bin/python','/app/pilot/bootstrap.py'])
         self.call(['up','-d','superset','bi-gateway'])
         # Native hooks must be loaded, not only a bound TCP listener. No identity
         # is supplied:403/401 confirms the deliberate fail-closed auth surfaces.
@@ -165,7 +186,10 @@ class DockerRuntime:
         self.python(RESTORE_CODE,previous or '')
 
     def resume(self,services: set[str]) -> None:
-        if services:self.call(['start',*sorted(services)])
+        if services:
+            if self.previous_mode!=os.environ.get("PULSE_BI_MODE_OVERRIDE","dev_test"):
+                self.call(["up","-d",*sorted(services)],profile=self.previous_mode)
+            else:self.call(["start",*sorted(services)])
 
 
 def main() -> None:

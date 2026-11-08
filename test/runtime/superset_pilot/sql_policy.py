@@ -26,4 +26,19 @@ def validate_sql(sql: str, **kwargs: Any) -> str:
         name = function.name if isinstance(function, exp.Anonymous) else function.sql_name()
         if name.lower() in denied:
             raise ValueError("SQL function is not allowed in the curated pilot")
+    from gateway import data_mode
+    if data_mode()=="stand_test":
+        from flask import g
+        from stand_policy import query_sources_allowed
+        tree=statements[0]
+        if not isinstance(tree,(exp.Select,exp.Union)):raise ValueError("Stand accepts only SELECT queries")
+        tables=list(tree.find_all(exp.Table))
+        if any(table.db!="curated" or table.catalog for table in tables):raise ValueError("Foreign stand source")
+        # Composite rows/stars cannot bypass protected check columns.
+        if any(not isinstance(star.parent,exp.Count) for star in tree.find_all(exp.Star)):raise ValueError("Explicit stand columns required")
+        aliases={alias.alias for alias in tree.find_all(exp.Alias)}
+        protected={"check_id","last_check_at","telemetry_loaded"}
+        columns={column.name for column in tree.find_all(exp.Column) if column.name in protected or column.name not in aliases or not isinstance(column.parent,(exp.Ordered,exp.Group))}
+        if not query_sources_allowed({table.name for table in tables},columns,getattr(g,"pulse_identity",{})):
+            raise ValueError("Stand source permission required")
     return sql

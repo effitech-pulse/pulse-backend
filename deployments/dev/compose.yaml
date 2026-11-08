@@ -172,7 +172,7 @@ services:
       SUPERSET_APP_ROOT: /bi
       SUPERSET_CONFIG_PATH: /app/pilot/superset_config.py
       PYTHONPATH: /app/pilot
-      PULSE_BI_MODE: dev_test
+      PULSE_BI_MODE: ${PULSE_BI_MODE_OVERRIDE:-dev_test}
       SUPERSET_SECRET_KEY: ${PULSE_BI_SECRET:?required}
       SUPERSET_DATABASE_URI: postgresql+psycopg2://pulse_dev_meta:${PULSE_META_PASSWORD:?required}@postgres:5432/pulse_dev_meta
       PULSE_BI_DATA_URI: postgresql+psycopg2://pulse_bi_reader:${PULSE_READER_PASSWORD:?required}@postgres:5432/pulse_dev_bi
