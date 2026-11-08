@@ -82,8 +82,11 @@ func (r *Repository) PublishDevLiveViews(ctx context.Context, target, reader, wr
 	if writer != "" {
 		name := pgx.Identifier{writer}.Sanitize()
 		var safe bool
-		e = tx.QueryRow(ctx, `SELECT NOT has_table_privilege($1,'dev_ingress.live_measurement','UPDATE,TRUNCATE,REFERENCES,TRIGGER') AND NOT has_any_column_privilege($1,'dev_ingress.live_measurement','UPDATE,REFERENCES') AND NOT has_table_privilege($1,'dev_ingress.live_state','INSERT,DELETE,TRUNCATE,REFERENCES,TRIGGER') AND NOT has_any_column_privilege($1,'dev_ingress.live_state','INSERT,REFERENCES') AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='dev_ingress' AND table_name='live_state' AND column_name NOT IN ('committed_until','last_tick_at','status','error_code','skipped_until') AND has_column_privilege($1,'dev_ingress.live_state',column_name,'UPDATE'))`, writer).Scan(&safe)
-		if e != nil || !safe {
+		e = tx.QueryRow(ctx, `SELECT NOT has_table_privilege($1,'dev_ingress.live_measurement','UPDATE,TRUNCATE,REFERENCES,TRIGGER') AND NOT has_any_column_privilege($1,'dev_ingress.live_measurement','UPDATE,REFERENCES') AND NOT has_table_privilege($1,'dev_ingress.live_state','INSERT,DELETE,TRUNCATE,REFERENCES,TRIGGER') AND NOT has_any_column_privilege($1,'dev_ingress.live_state','INSERT,REFERENCES') AND NOT EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid='dev_ingress.live_state'::regclass AND a.attnum>0 AND NOT a.attisdropped AND a.attname NOT IN ('committed_until','last_tick_at','status','error_code','skipped_until') AND has_column_privilege($1,a.attrelid,a.attnum,'UPDATE'))`, writer).Scan(&safe)
+		if e != nil {
+			return fmt.Errorf("check legacy writer privileges: %w", e)
+		}
+		if !safe {
 			return fmt.Errorf("writer has broader upstream rights")
 		}
 

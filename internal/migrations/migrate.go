@@ -347,7 +347,7 @@ func validateLineage(ctx context.Context, tx pgx.Tx) error {
 
 func validateStandSeedSchema(ctx context.Context, tx pgx.Tx) error {
 	var valid bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='app_cohort' AND column_name='expected_count' AND is_nullable='NO') AND to_regclass('stand_seed_manifest') IS NOT NULL AND to_regclass('stand_seed_object') IS NOT NULL AND to_regclass('stand_seed_operation') IS NOT NULL AND to_regclass('stand_seed_context_binding') IS NOT NULL AND to_regclass('stand_seed_source_binding') IS NOT NULL AND to_regclass('stand_seed_model_checkpoint') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='app_cohort'::regclass AND tgname='app_cohort_immutable' AND tgenabled='O')`).Scan(&valid)
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='app_cohort' AND column_name='expected_count' AND is_nullable='NO') AND to_regclass('stand_seed_manifest') IS NOT NULL AND to_regclass('stand_seed_object') IS NOT NULL AND to_regclass('stand_seed_operation') IS NOT NULL AND to_regclass('stand_seed_context_binding') IS NOT NULL AND to_regclass('stand_seed_source_binding') IS NOT NULL AND to_regclass('stand_seed_model_checkpoint') IS NOT NULL AND to_regclass('stand_seed_upstream_binding') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='app_cohort'::regclass AND tgname='app_cohort_immutable' AND tgenabled='O')`).Scan(&valid)
 	if err != nil {
 		return err
 	}
@@ -363,6 +363,8 @@ func validateStandSeedSchema(ctx context.Context, tx pgx.Tx) error {
 		{"stand_seed_object", "p", []string{"target_id", "kind", "object_key"}},
 		{"stand_seed_object", "u", []string{"kind", "object_id"}},
 		{"stand_seed_context_binding", "p", []string{"active_version", "actor_id"}},
+		{"stand_seed_upstream_binding", "p", []string{"target_id"}},
+		{"stand_seed_upstream_binding", "u", []string{"source_id"}},
 	} {
 		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass($1) AND c.contype::text=$2 AND ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.num ORDER BY k.ord)=$3::text[])`, key.table, key.kind, key.columns).Scan(&valid); err != nil {
 			return err
@@ -377,13 +379,19 @@ func validateStandSeedSchema(ctx context.Context, tx pgx.Tx) error {
 	if !valid {
 		return fmt.Errorf("invalid stand seed expected count constraint")
 	}
-	for _, table := range []string{"stand_seed_manifest", "stand_seed_object", "stand_seed_source_binding", "stand_seed_context_binding", "stand_seed_operation"} {
+	for _, table := range []string{"stand_seed_manifest", "stand_seed_object", "stand_seed_source_binding", "stand_seed_context_binding", "stand_seed_operation", "stand_seed_upstream_binding"} {
 		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass($1) AND NOT tgisinternal AND tgenabled='O')`, table).Scan(&valid); err != nil {
 			return err
 		}
 		if !valid {
 			return fmt.Errorf("missing stand seed mutation guard %s", table)
 		}
+	}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='telemetry_measurement'::regclass AND conname='telemetry_stand_seed_attribution' AND contype='c' AND convalidated) AND (current_schema()<>'dev_stand' OR (to_regclass('stand_seed_ingress.member') IS NOT NULL AND to_regclass('stand_seed_ingress.live_state') IS NOT NULL AND to_regclass('stand_seed_ingress.live_measurement') IS NOT NULL AND to_regclass('stand_seed_ingress.input_hold') IS NOT NULL))`).Scan(&valid); err != nil {
+		return err
+	}
+	if !valid {
+		return fmt.Errorf("invalid stand seed upstream lineage")
 	}
 	return nil
 }

@@ -41,7 +41,7 @@ func devLiveFixture(t *testing.T) (*pgxpool.Pool, *postgres.Repository, string) 
 	}
 	t.Cleanup(func() {
 		p.Close()
-		_, _ = admin.Exec(ctx, "DROP SCHEMA IF EXISTS dev_dataset CASCADE;DROP SCHEMA IF EXISTS dev_ingress CASCADE;DROP SCHEMA dev_stand CASCADE")
+		_, _ = admin.Exec(ctx, "DROP SCHEMA IF EXISTS stand_seed_dataset CASCADE;DROP SCHEMA IF EXISTS stand_seed_ingress CASCADE;DROP SCHEMA IF EXISTS dev_dataset CASCADE;DROP SCHEMA IF EXISTS dev_ingress CASCADE;DROP SCHEMA dev_stand CASCADE")
 		admin.Close()
 	})
 	if e = migrations.Apply(ctx, p); e != nil {

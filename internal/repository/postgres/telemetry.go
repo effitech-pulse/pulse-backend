@@ -229,7 +229,7 @@ func (r *Repository) ClaimSource(ctx context.Context, id string, due bool) (*dom
 	}
 	q := sqlBuilder.Update("telemetry_source").Set("writer_execution_actor", kind).Set("writer_authorization", auth).Set("lease_until", sq.Expr("clock_timestamp()+interval '60 seconds'")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", telemetryTokenSHA(token)).Set("writer_profile_version", sq.Expr("(config->>'profile_version')::int")).Where(sq.Eq{"id": id}).Where("config->>'status'='running'").Where("lease_until<clock_timestamp()").Where("NOT EXISTS(SELECT 1 FROM collection_job_source_hold WHERE source_id=telemetry_source.id)")
 	if due {
-		q = q.Where("next_poll<=clock_timestamp()")
+		q = q.Where("next_poll<=clock_timestamp()").Where("NOT EXISTS(SELECT 1 FROM stand_seed_upstream_binding b WHERE b.source_id=telemetry_source.id AND b.collection_mode='backfill')")
 	}
 	sql, args, e := build(q.Suffix("RETURNING writer_generation,writer_profile_version,lease_until"))
 	if e != nil {
