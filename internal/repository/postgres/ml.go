@@ -121,6 +121,9 @@ func (l *lease) Enqueue(ctx context.Context, trigger, profile, version string) (
 	return l.insertRun(ctx, trigger, profile, v, true)
 }
 func (l *lease) insertRun(ctx context.Context, trigger, profile string, version *string, queued bool) (int64, error) {
+	return l.insertRunWithReceipt(ctx, trigger, profile, version, queued, nil)
+}
+func (l *lease) insertRunWithReceipt(ctx context.Context, trigger, profile string, version *string, queued bool, receipt runAdmissionReceiptHook) (int64, error) {
 	tx, err := l.conn.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -136,6 +139,15 @@ func (l *lease) insertRun(ctx context.Context, trigger, profile string, version 
 	}
 	if !current.FullApplicationScope() {
 		return 0, domain.NewError(domain.Forbidden, "access_revoked")
+	}
+	if receipt != nil {
+		id, found, e := receipt.Existing(ctx, tx)
+		if e != nil {
+			return 0, e
+		}
+		if found {
+			return id, tx.Commit(ctx)
+		}
 	}
 	if err = interruptRunsTx(ctx, tx); err != nil {
 		return 0, err
@@ -154,6 +166,11 @@ func (l *lease) insertRun(ctx context.Context, trigger, profile string, version 
 	var id int64
 	if err = tx.QueryRow(ctx, query, args...).Scan(&id); err != nil {
 		return 0, err
+	}
+	if receipt != nil {
+		if err = receipt.Record(ctx, tx, id); err != nil {
+			return 0, err
+		}
 	}
 	return id, tx.Commit(ctx)
 }

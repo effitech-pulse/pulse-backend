@@ -78,7 +78,16 @@ func checkPeriod(v domain.ManualCheck, in domain.CheckInput) (domain.ManualCheck
 }
 
 // Create сохраняет результат до ответа клиенту. Повтор запроса возвращает сохранённый расчёт.
-func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckInput) (out domain.ManualCheck, err error) {
+func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckInput) (domain.ManualCheck, error) {
+	return s.create(ctx, well, in, nil, nil)
+}
+
+// CreateCaptured executes the normal checks.run/current-well/save path over a
+// verified immutable input. A saved original request is returned before any RPC.
+func (s *Checks) CreateCaptured(ctx context.Context, well domain.Well, in domain.CheckInput, capture domain.StandSeedCheckCapture, scorer CohortPinnedScorer) (domain.ManualCheck, error) {
+	return s.create(ctx, well, in, &capture, scorer)
+}
+func (s *Checks) create(ctx context.Context, well domain.Well, in domain.CheckInput, capture *domain.StandSeedCheckCapture, scorer CohortPinnedScorer) (out domain.ManualCheck, err error) {
 	if domain.RBACEnforced(ctx) {
 		store, ok := s.store.(Store)
 		if !ok {
@@ -102,9 +111,29 @@ func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckIn
 	if !checkRequestID.MatchString(in.RequestID) || in.Start.IsZero() || !in.Start.Before(in.End) || in.End.Sub(in.Start) > 366*24*time.Hour {
 		return domain.ManualCheck{}, domain.NewError(domain.Invalid, "Нужны request_id (16–80 символов) и период до 366 дней")
 	}
+	if capture != nil {
+		if e := capture.Validate(well.ID, in); e != nil {
+			return domain.ManualCheck{}, e
+		}
+	}
+	validateSaved := func(v domain.ManualCheck) (domain.ManualCheck, error) {
+		v, e := checkPeriod(v, in)
+		if e != nil {
+			return v, e
+		}
+		if capture != nil {
+			if v.InputSHA256 != strings.TrimPrefix(capture.Input.Identity.CanonicalSHA256, "sha256:") {
+				return domain.ManualCheck{}, domain.NewError(domain.Duplicate, "captured_request_identity_conflict")
+			}
+			if e = domain.ValidateCohortPinnedResult(capture.Input, capture.Pin, v.Result); e != nil {
+				return domain.ManualCheck{}, domain.NewError(domain.Duplicate, "captured_request_identity_conflict")
+			}
+		}
+		return v, nil
+	}
 	previous, err := s.store.ManualCheckRequest(ctx, well.ID, in.RequestID)
 	if err == nil {
-		return checkPeriod(previous, in)
+		return validateSaved(previous)
 	}
 	var de *domain.Error
 	if !errors.As(err, &de) || de.Kind != domain.Missing {
@@ -114,23 +143,46 @@ func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckIn
 	operationStart := time.Now()
 	operation, span := observability.Detached(ctx, "check.execute")
 	defer func() { observability.Complete(operation, span, "operation completed", operationStart, err) }()
-	work, cancel := context.WithTimeout(operation, 5*time.Minute)
+	workBase := operation
+	if capture != nil {
+		workBase = ctx
+	}
+	work, cancel := context.WithTimeout(workBase, 5*time.Minute)
 	defer cancel()
-	if s.telemetry.scorer == nil {
-		return domain.ManualCheck{}, domain.NewError(domain.Unavailable, "ML-сервис не подключён")
+	var content string
+	var result domain.UploadResult
+	var points int
+	var resolution string
+	if capture != nil {
+		if scorer == nil {
+			return domain.ManualCheck{}, domain.NewError(domain.Unavailable, "pinned_protocol_unavailable")
+		}
+		content = string(capture.Input.Canonical)
+		points = capture.Input.Rows
+		resolution = capture.Input.Resolution
+		result, err = scorer.UploadCohortPinned(work, capture.Pin, capture.Input.Identity, strings.NewReader(content))
+		if err == nil {
+			err = domain.ValidateCohortPinnedResult(capture.Input, capture.Pin, result)
+		}
+	} else {
+		if s.telemetry == nil || s.telemetry.scorer == nil {
+			return domain.ManualCheck{}, domain.NewError(domain.Unavailable, "ML-сервис не подключён")
+		}
+		var data domain.TelemetryResult
+		data, err = s.telemetry.ReadApp(work, well, in.Start, in.End)
+		if err == nil {
+			content, err = telemetryCSV(data)
+		}
+		if err == nil {
+			result, err = s.telemetry.scorer.Upload(work, "telemetry.csv", strings.NewReader(content))
+		}
+		points = len(data.Points)
+		resolution = data.Resolution
 	}
-	data, err := s.telemetry.ReadApp(work, well, in.Start, in.End)
 	if err != nil {
 		return domain.ManualCheck{}, err
 	}
-	content, err := telemetryCSV(data)
-	if err != nil {
-		return domain.ManualCheck{}, err
-	}
-	result, err := s.telemetry.scorer.Upload(work, "telemetry.csv", strings.NewReader(content))
-	if err != nil {
-		return domain.ManualCheck{}, err
-	}
+
 	token := make([]byte, 16)
 	if _, err = rand.Read(token); err != nil {
 		return domain.ManualCheck{}, err
@@ -144,8 +196,8 @@ func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckIn
 		End:         in.End.UTC(),
 		CreatedAt:   time.Now().UTC(),
 		InputSHA256: hex.EncodeToString(digest[:]),
-		PointsCount: len(data.Points),
-		Resolution:  data.Resolution,
+		PointsCount: points,
+		Resolution:  resolution,
 		Result:      result,
 	}
 	// Для записи выделяется отдельный срок, даже если лимит расчёта истёк на последнем шаге.
@@ -155,5 +207,5 @@ func (s *Checks) Create(ctx context.Context, well domain.Well, in domain.CheckIn
 	if err != nil {
 		return domain.ManualCheck{}, err
 	}
-	return checkPeriod(saved, in)
+	return validateSaved(saved)
 }

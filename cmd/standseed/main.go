@@ -109,6 +109,13 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 	uaOperatorProfile := flags.String("ua-operator-profile", "", "protected existing UA maintenance profile")
 	uaPolicy := flags.String("ua-policy", os.Getenv("UA_POLICY_PATH"), "existing approved UA policy JSON")
 	uaLedger := flags.String("ua-ledger", os.Getenv("UA_LEDGER_PATH"), "existing UA ledger path; no implicit activation")
+	modelStage := flags.String("model-stage", "", "capture, batch or publish; no training")
+	batchSize := flags.Int("batch-size", 25, "sequential model members,1..25")
+	executionPin := flags.String("execution-pin", "", "private actual ExecutionPin JSON")
+	executionPinSHA := flags.String("execution-pin-sha256", "", "exact immutable pin bytes SHA256")
+	preparationPython := flags.String("preparation-python", "", "absolute Python with official Data package installed")
+	preparationSources := flags.String("preparation-sources", "", "private exact five-file Data source SHA map")
+	installCaptureGuard := flags.Bool("install-capture-guard", false, "explicit Task6 durable capture guard installation")
 	deadline := flags.Duration("deadline", 0, "bounded operator duration")
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 {
 		return fmt.Errorf("invalid standseed flags")
@@ -120,6 +127,12 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 	p, err := service.PlanStandSeed(c)
 	if err != nil {
 		return err
+	}
+	if *batchSize < 1 || *batchSize > 25 {
+		return fmt.Errorf("batch-size must be1..25")
+	}
+	if mode == "model" {
+		*phase = "model"
 	}
 	if *cycles < 0 || *cycles > c.Limits.MaxCycles || *deadline < 0 || *deadline > time.Duration(c.Limits.DeadlineSeconds)*time.Second {
 		return fmt.Errorf("operator limits exceed recipe")
@@ -188,7 +201,16 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 			return err
 		}
 	}
-	operator, err := open(ctx, p, bootstrap.StandSeedOperatorOptions{DatabaseURL: os.Getenv("STAND_SEED_DATABASE_URL"), TargetID: *targetID, RuntimeEvidencePath: *runtimeEvidence, OperatorCredentialsPath: *operatorCredentials, CredentialsOut: *credentialsOut, RecipeDirectory: *recipeDirectory, RecipeManifestSHA256: *recipeManifestSHA, UAOperatorProfile: *uaOperatorProfile, Application: appconfig.Config{UAPolicyPath: *uaPolicy, UALedgerPath: *uaLedger, FileCheckMode: os.Getenv("FILE_CHECK_MODE")}})
+	application := appconfig.Config{UAPolicyPath: *uaPolicy, UALedgerPath: *uaLedger, FileCheckMode: os.Getenv("FILE_CHECK_MODE")}
+	if *phase == "model" {
+		application.MLTarget = os.Getenv("ML_SERVICE_TARGET")
+		application.MLKey = os.Getenv("ML_SERVICE_API_KEY")
+		application.MLTimeout = 5 * time.Minute
+		if application.MLTarget == "" {
+			return fmt.Errorf("explicit ML_SERVICE_TARGET required for model stages")
+		}
+	}
+	operator, err := open(ctx, p, bootstrap.StandSeedOperatorOptions{Model: bootstrap.StandSeedModelOptions{Stage: *modelStage, BatchSize: *batchSize, ArchiveDirectory: filepath.Join(*stateDir, "model-inputs"), ExecutionPinPath: *executionPin, ExecutionPinSHA256: *executionPinSHA, PreparationPython: *preparationPython, PreparationSourcesPath: *preparationSources, InstallCaptureGuard: *installCaptureGuard, OwnerDatabaseURL: os.Getenv("STAND_SEED_OWNER_DATABASE_URL")}, DatabaseURL: os.Getenv("STAND_SEED_DATABASE_URL"), TargetID: *targetID, RuntimeEvidencePath: *runtimeEvidence, OperatorCredentialsPath: *operatorCredentials, CredentialsOut: *credentialsOut, RecipeDirectory: *recipeDirectory, RecipeManifestSHA256: *recipeManifestSHA, UAOperatorProfile: *uaOperatorProfile, Application: application})
 	if err != nil {
 		return err
 	}

@@ -58,6 +58,7 @@ func validateStandExternal(v StandSeedExternalEvidence, p domain.StandSeedPlan, 
 }
 
 type StandSeedOperatorOptions struct {
+	Model                   StandSeedModelOptions
 	DatabaseURL             string
 	TargetID                string
 	RuntimeEvidencePath     string
@@ -91,6 +92,9 @@ func OpenStandSeedOperator(ctx context.Context, p domain.StandSeedPlan, o StandS
 		return nil, fmt.Errorf("invalid isolated stand DSN")
 	}
 	cfg.MaxConns = 2
+	if o.Model.Stage != "" {
+		cfg.MaxConns = 3
+	}
 	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
 	cfg.ConnConfig.RuntimeParams["search_path"] = "dev_stand"
 	pool, e := pgxpool.NewWithConfig(ctx, cfg)
@@ -251,7 +255,10 @@ func (s *StandSeedOperator) verify(ctx context.Context, phase string) error {
 }
 func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, phase string, p domain.StandSeedPlan) (domain.StandSeedReport, error) {
 	out := domain.StandSeedReport{Fingerprint: p.Fingerprint, Mode: mode, Phase: phase, Status: "pending"}
-	if p.Fingerprint != s.plan.Fingerprint || (phase != "catalog" && phase != "people" && phase != "domain" && phase != "tasks") || (mode != "apply" && mode != "resume" && mode != "verify") {
+	if mode == "model" {
+		mode = "apply"
+	}
+	if p.Fingerprint != s.plan.Fingerprint || (phase != "catalog" && phase != "people" && phase != "domain" && phase != "tasks" && phase != "model") || (mode != "apply" && mode != "resume" && mode != "verify") {
 		return out, fmt.Errorf("unconnected full-stand/model/storage port; explicit owned domain phase required")
 	}
 	if s.observed == nil {
@@ -272,6 +279,18 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 		actor, e := s.actor(ctx)
 		if e != nil {
 			return e
+		}
+		if phase == "model" {
+			if mode == "verify" {
+				return fmt.Errorf("use model publish readback for actual outcomes")
+			}
+			status, e := s.executeModelStage(actor)
+			if e != nil {
+				return e
+			}
+			out.Status = status
+			out.Completed = s.options.Model.Stage == "publish"
+			return nil
 		}
 		if mode == "verify" {
 			if e = s.verify(actor, phase); e != nil {

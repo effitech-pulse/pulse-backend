@@ -175,7 +175,7 @@ func (s *StandSeed) RunStandSeed(ctx context.Context, mode, phase string, p doma
 	}
 	if mode == "apply" || mode == "resume" {
 		switch phase {
-		case "catalog", "people", "upstream", "domain", "tasks":
+		case "catalog", "people", "upstream", "domain", "tasks", "model":
 		default:
 			return r, fmt.Errorf("invalid stand seed phase")
 		}
