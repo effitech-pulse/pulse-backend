@@ -150,6 +150,10 @@ func (c capacityCollector) Collect(ctx context.Context, id string, due bool) (ou
 }
 
 type capacityReceipt struct {
+	NewRowsAvailable          bool                             `json:"new_rows_available"`
+	ThroughputAvailable       bool                             `json:"throughput_available"`
+	ProgressAvailable         bool                             `json:"progress_available"`
+	ForecastAvailable         bool                             `json:"forecast_available"`
 	SchemaVersion             int                              `json:"schema_version"`
 	Status                    string                           `json:"status"`
 	ErrorCode                 string                           `json:"error_code,omitempty"`
@@ -189,12 +193,45 @@ func (r capacityReceipt) MarshalJSON() ([]byte, error) {
 	if e = json.Unmarshal(raw, &fields); e != nil {
 		return nil, e
 	}
-	if !r.After.CountsAvailable {
-		for _, k := range []string{"new_accepted_rows", "collection_unique_per_second", "persisted_progress_accounted", "forecast"} {
-			delete(fields, k)
+	for _, stage := range []struct {
+		available bool
+		field     string
+	}{
+		{r.NewRowsAvailable, "new_accepted_rows"},
+		{r.ThroughputAvailable, "collection_unique_per_second"},
+		{r.ProgressAvailable, "persisted_progress_accounted"},
+		{r.ForecastAvailable, "forecast"},
+	} {
+		if !stage.available {
+			delete(fields, stage.field)
 		}
 	}
 	return json.Marshal(fields)
+}
+
+// Readback can fail after counts succeed. Only a complete successful snapshot
+// makes these derived values available, independently of raw snapshot flags.
+func (r *capacityReceipt) recordReadback(after capacitySnapshot, readErr error) error {
+	r.After = after
+	r.NewRowsAvailable = false
+	r.ThroughputAvailable = false
+	r.ProgressAvailable = false
+	r.ForecastAvailable = false
+	if readErr != nil {
+		return readErr
+	}
+	if !r.Before.CountsAvailable || !after.CountsAvailable || !after.SizesAvailable {
+		return fmt.Errorf("complete readback required for derived metrics")
+	}
+	r.NewAcceptedRows = after.OperationalRows - r.Before.OperationalRows
+	r.NewRowsAvailable = true
+	r.ProgressAccounted = capacityProgressAccounted(r.Before, after, r.Pages)
+	r.ProgressAvailable = true
+	if r.CollectionSeconds > 0 {
+		r.CollectionUniquePerSecond = float64(r.NewAcceptedRows) / r.CollectionSeconds
+		r.ThroughputAvailable = true
+	}
+	return nil
 }
 
 // Explicit native operator: the only HTTP responder is the root-owned Python Data server.
@@ -235,7 +272,11 @@ func TestStandSeedNativeCapacityCollect(t *testing.T) {
 	if e = capacityWritePrivate(output, receipt); e != nil {
 		t.Fatal("cannot persist private native receipt")
 	}
-	t.Logf("native mode=%s status=%s new=%d duplicates=%d collection_seconds=%.3f receipt=%s", mode, receipt.Status, receipt.NewAcceptedRows, receipt.OverlapDuplicates, receipt.CollectionSeconds, output)
+	newRows := "unavailable"
+	if receipt.NewRowsAvailable {
+		newRows = strconv.FormatInt(receipt.NewAcceptedRows, 10)
+	}
+	t.Logf("native mode=%s status=%s new=%s duplicates=%d collection_seconds=%.3f receipt=%s", mode, receipt.Status, newRows, receipt.OverlapDuplicates, receipt.CollectionSeconds, output)
 	if runErr != nil {
 		t.Fatal("native operator failed; safe metrics receipt records phase and partial progress")
 	}
@@ -337,15 +378,9 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 	proofCtx, cancelProof := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelProof()
 	after, readErr := capacitySnapshotRead(proofCtx, p, b)
-	out.After = after
-	if readErr != nil {
+	if readErr = out.recordReadback(after, readErr); readErr != nil {
 		phase = "final_readback"
 		return out, readErr
-	}
-	out.NewAcceptedRows = after.OperationalRows - before.OperationalRows
-	out.ProgressAccounted = capacityProgressAccounted(before, after, out.Pages)
-	if out.CollectionSeconds > 0 {
-		out.CollectionUniquePerSecond = float64(out.NewAcceptedRows) / out.CollectionSeconds
 	}
 
 	if e != nil {
@@ -389,6 +424,7 @@ func runNativeCapacity(dsn, address, mode string, h capacityHandoff, baseline ca
 	out.Forecast.UpstreamProjectedBytes += baseline.Snapshot.Upstream.Total
 	out.Forecast.CopiesWithinCap = out.Forecast.OperationalProjectedBytes <= 6*(1<<30) && out.Forecast.UpstreamProjectedBytes <= 6*(1<<30)
 	out.Forecast.Fits = out.Forecast.Fits && out.Forecast.CopiesWithinCap
+	out.ForecastAvailable = true
 	if !out.Forecast.CopiesWithinCap {
 		out.Violations = append(out.Violations, "projected_copy_cap")
 	}
