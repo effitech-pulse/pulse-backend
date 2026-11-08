@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
@@ -18,12 +19,17 @@ import (
 // TestStandSeedDataHandoff is an explicit test-only exporter. It never uses a live locator,
 // never replaces existing files or schemas, and leaves only its exact fixture in Data's DB.
 func TestStandSeedDataHandoff(t *testing.T) {
-	dir := os.Getenv("STAND_SEED_TEST_HANDOFF_DIR")
+	exportStandSeedHandoff(t, "STAND_SEED_TEST_HANDOFF_DIR", "/pulse_standseed_data_test")
+}
+
+func exportStandSeedHandoff(t *testing.T, dirEnv, expectedDB string) (*pgxpool.Pool, domain.StandSeedBinding) {
+	t.Helper()
+	dir := os.Getenv(dirEnv)
 	if dir == "" {
 		t.Skip("explicit private fixture export disabled")
 	}
 	u, e := url.Parse(os.Getenv("TEST_DATABASE_URL"))
-	if e != nil || u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" || u.Port() != "56796" || u.Path != "/pulse_standseed_data_test" {
+	if e != nil || u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" || u.Port() != "56796" || u.Path != expectedDB {
 		t.Fatal("exact own Data fixture database required")
 	}
 	info, e := os.Lstat(dir)
@@ -90,4 +96,5 @@ func TestStandSeedDataHandoff(t *testing.T) {
 			t.Fatal("unsafe fixture role")
 		}
 	}
+	return p, b
 }

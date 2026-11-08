@@ -32,7 +32,7 @@ func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool
 		t.Fatal(e)
 	}
 	keep := len(preserve) == 1 && preserve[0]
-	if keep && t.Name() != "TestStandSeedDataHandoff" {
+	if keep && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
 		t.Fatal("only explicit Data handoff can persist fixture")
 	}
 	var occupied bool
