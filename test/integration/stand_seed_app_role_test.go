@@ -59,6 +59,7 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 		p.Close()
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA IF EXISTS stand_seed_dataset CASCADE;DROP SCHEMA IF EXISTS stand_seed_ingress CASCADE;DROP SCHEMA IF EXISTS dev_dataset CASCADE;DROP SCHEMA IF EXISTS dev_ingress CASCADE;DROP SCHEMA dev_stand CASCADE`)
 		for _, role := range []string{appRole, maintRole} {
+			_, _ = admin.Exec(context.Background(), `REVOKE CONNECT ON DATABASE `+pgx.Identifier{cfg.ConnConfig.Database}.Sanitize()+` FROM `+pgx.Identifier{role}.Sanitize())
 			_, _ = admin.Exec(context.Background(), `DROP ROLE `+pgx.Identifier{role}.Sanitize())
 		}
 	})
@@ -69,11 +70,29 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	if e = p.QueryRow(ctx, `SELECT session_user::text,current_database()`).Scan(&ownerRole, &db); e != nil {
 		t.Fatal(e)
 	}
+
+	// Actual dev revokes PUBLIC CONNECT; fixture must not hide missing dedicated-role grants.
+	var publicConnect bool
+	if e = p.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) a WHERE d.datname=current_database() AND a.grantee=0 AND a.privilege_type='CONNECT')`).Scan(&publicConnect); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Exec(ctx, `REVOKE CONNECT ON DATABASE `+pgx.Identifier{db}.Sanitize()+` FROM PUBLIC`); e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() {
+		if publicConnect {
+			_, _ = admin.Exec(context.Background(), `GRANT CONNECT ON DATABASE `+pgx.Identifier{cfg.ConnConfig.Database}.Sanitize()+` TO PUBLIC`)
+		}
+	})
 	var ddl string
 	if e = p.QueryRow(ctx, `SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT PASSWORD %L', $1::text,$2::text)`, appRole, password).Scan(&ddl); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = p.Exec(ctx, ddl+`;CREATE ROLE `+pgx.Identifier{maintRole}.Sanitize()+` NOLOGIN`); e != nil {
+		t.Fatal(e)
+	}
+	// Existing production app admission is independent of the new dedicated roles.
+	if _, e = p.Exec(ctx, `GRANT CONNECT ON DATABASE `+pgx.Identifier{db}.Sanitize()+` TO `+pgx.Identifier{appRole}.Sanitize()); e != nil {
 		t.Fatal(e)
 	}
 	// Existing pre30 application permissions are fixture-only setup. New30 objects are deliberately absent.
@@ -368,6 +387,52 @@ func TestStandSeedActualApplicationRole(t *testing.T) {
 	for range 2 {
 		if e = owner.PublishStandSeedUpstreamCredentials(actor, b, reader, writer); e != nil {
 			t.Fatal("owner atomic publish/replay", e)
+		}
+	}
+
+	for _, credential := range []postgres.StandSeedCredential{reader, writer} {
+		fresh := cfg.Copy()
+		fresh.ConnConfig.User = credential.Role
+		fresh.ConnConfig.Password = credential.Password
+		connection, err := pgx.ConnectConfig(ctx, fresh.ConnConfig)
+		if err != nil {
+			t.Fatal("dedicated role lacks actual database CONNECT", err)
+		}
+		if err = connection.Close(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Reconcile only the missing owned CONNECT grant on original-receipt replay.
+	var beforeSource, beforeBinding string
+	if e = p.QueryRow(ctx, `SELECT row_to_json(s)::text,row_to_json(u)::text FROM telemetry_source s JOIN stand_seed_upstream_binding u ON u.source_id=s.id WHERE u.target_id=$1`, target).Scan(&beforeSource, &beforeBinding); e != nil {
+		t.Fatal(e)
+	}
+	for _, credential := range []postgres.StandSeedCredential{reader, writer} {
+		if _, e = p.Exec(ctx, `REVOKE CONNECT ON DATABASE `+pgx.Identifier{cfg.ConnConfig.Database}.Sanitize()+` FROM `+pgx.Identifier{credential.Role}.Sanitize()); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e = owner.PublishStandSeedUpstreamCredentials(actor, b, reader, writer); e != nil {
+		t.Fatal("original receipt missing CONNECT reconciliation", e)
+	}
+	var afterSource, afterBinding string
+	if e = p.QueryRow(ctx, `SELECT row_to_json(s)::text,row_to_json(u)::text FROM telemetry_source s JOIN stand_seed_upstream_binding u ON u.source_id=s.id WHERE u.target_id=$1`, target).Scan(&afterSource, &afterBinding); e != nil || beforeSource != afterSource || beforeBinding != afterBinding {
+		t.Fatal("CONNECT replay changed source/cursor/binding/receipts", e)
+	}
+	for _, credential := range []postgres.StandSeedCredential{reader, writer} {
+		var connectOnly bool
+		if e = p.QueryRow(ctx, `SELECT count(*)=1 AND bool_and(a.privilege_type='CONNECT' AND NOT a.is_grantable) FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE d.datname=current_database() AND r.rolname=$1`, credential.Role).Scan(&connectOnly); e != nil || !connectOnly {
+			t.Fatal("dedicated database ACL expanded beyond CONNECT", e)
+		}
+		fresh := cfg.Copy()
+		fresh.ConnConfig.User = credential.Role
+		fresh.ConnConfig.Password = credential.Password
+		connection, err := pgx.ConnectConfig(ctx, fresh.ConnConfig)
+		if err != nil {
+			t.Fatal("original credential no longer connects after replay", err)
+		}
+		if err = connection.Close(ctx); err != nil {
+			t.Fatal(err)
 		}
 	}
 	readerCfg := cfg.Copy()

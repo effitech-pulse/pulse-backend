@@ -203,6 +203,20 @@ func publishStandSeedUpstreamTx(ctx context.Context, tx pgx.Tx, target, reader, 
 	if e = publishStandViewsTx(ctx, tx, b, reader, writer); e != nil {
 		return e
 	}
+	// Dev revokes PUBLIC CONNECT. The validated dedicated roles need an explicit
+	// grant on this actual database, including exact original-receipt replay.
+	var database string
+	if e = tx.QueryRow(ctx, `SELECT current_database()`).Scan(&database); e != nil {
+		return e
+	}
+	for _, role := range []string{reader, writer} {
+		if role == "" {
+			continue
+		}
+		if _, e = tx.Exec(ctx, `GRANT CONNECT ON DATABASE `+pgx.Identifier{database}.Sanitize()+` TO `+pgx.Identifier{role}.Sanitize()); e != nil {
+			return e
+		}
+	}
 	return nil
 }
 func standMemberIDs(m []domain.StandSeedUpstreamMember) []int64 {
