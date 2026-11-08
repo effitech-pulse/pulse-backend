@@ -241,3 +241,117 @@ func TestStandSeedApplyDefaultsToDryRun(t *testing.T) {
 		}
 	}
 }
+
+// Catches a flat technologist list replacing the approved staff counts and manager tree.
+func TestStandSeedPeopleHierarchy(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"plan", "--config", "../../configs/stand-seed-v1.json"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var p domain.StandSeedPlan
+	if err := json.Unmarshal(out.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	byLogin := map[string]domain.StandSeedPersona{}
+	directors := map[string]string{}
+	heads := map[string]string{}
+	roleCounts := map[string]int{}
+	departmentCounts := map[string]int{}
+	engineers := map[string]int{}
+	for _, a := range p.Personas {
+		if _, exists := byLogin[a.Login]; exists {
+			t.Fatal("duplicate login")
+		}
+		byLogin[a.Login] = a
+		roleCounts[a.Role]++
+		if a.Role == "ngdu_director" {
+			if directors[a.NGDUKey] != "" {
+				t.Fatal("duplicate director")
+			}
+			directors[a.NGDUKey] = a.Login
+		}
+		if a.Role == "department_head" {
+			if heads[a.DepartmentKey] != "" {
+				t.Fatal("duplicate head")
+			}
+			heads[a.DepartmentKey] = a.Login
+		}
+		if a.DepartmentKey != "" {
+			departmentCounts[a.DepartmentKey]++
+		}
+		if a.Role == "equipment_engineer" {
+			engineers[a.DepartmentKey]++
+		}
+	}
+	if roleCounts["admin"] != 1 || roleCounts["ngdu_director"] != 4 || roleCounts["chief_technologist"] != 4 || roleCounts["department_head"] != 16 {
+		t.Fatalf("wrong roles: %+v", roleCounts)
+	}
+	if len(p.Personas) != 81 {
+		t.Fatal("account count changed")
+	}
+	wantCounts := []int{3, 4, 5, 6, 3, 4, 5, 6, 3, 4, 5, 6, 3, 4, 5, 6}
+	departmentOrgs := map[string]string{}
+	for i, d := range p.Departments {
+		departmentOrgs[d.Key] = d.NGDUKey
+		if departmentCounts[d.Key] != wantCounts[i] || heads[d.Key] == "" || engineers[d.Key] < 1 {
+			t.Fatalf("wrong department staffing: %s count%d head%s engineers%d", d.Key, departmentCounts[d.Key], heads[d.Key], engineers[d.Key])
+		}
+	}
+	for _, a := range p.Personas {
+		if a.DepartmentKey != "" && departmentOrgs[a.DepartmentKey] != a.NGDUKey {
+			t.Fatal("department scope crosses NGDU")
+		}
+		switch a.Role {
+		case "admin":
+			if a.NGDUKey != "" || a.DepartmentKey != "" || a.ManagerLogin != "" {
+				t.Fatal("admin scope")
+			}
+		case "ngdu_director":
+			if a.DepartmentKey != "" || a.NGDUKey == "" || a.ManagerLogin != "" {
+				t.Fatal("director scope")
+			}
+		case "chief_technologist":
+			if a.DepartmentKey != "" || a.NGDUKey == "" || a.ManagerLogin != directors[a.NGDUKey] {
+				t.Fatal("chief manager/scope")
+			}
+		case "department_head":
+			if a.DepartmentKey == "" || a.ManagerLogin != directors[a.NGDUKey] {
+				t.Fatal("head manager/scope")
+			}
+		case "technologist", "equipment_engineer":
+			if a.DepartmentKey == "" || a.ManagerLogin != heads[a.DepartmentKey] {
+				t.Fatal("staff manager/scope")
+			}
+		default:
+			t.Fatalf("unapproved role %s", a.Role)
+		}
+		if a.ManagerLogin != "" {
+			manager, ok := byLogin[a.ManagerLogin]
+			if !ok || manager.NGDUKey != a.NGDUKey {
+				t.Fatal("foreign or missing manager")
+			}
+		}
+		visited := map[string]bool{}
+		current := a
+		for current.ManagerLogin != "" {
+			if visited[current.Login] {
+				t.Fatal("manager cycle")
+			}
+			visited[current.Login] = true
+			current = byLogin[current.ManagerLogin]
+		}
+	}
+	var wire struct {
+		Personas []struct {
+			JobTitle string `json:"job_title"`
+		}
+	}
+	if err := json.Unmarshal(out.Bytes(), &wire); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range wire.Personas {
+		if a.JobTitle == "" || !strings.ContainsAny(a.JobTitle, "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯабвгдежзиклмнопрстуфхцчшщэюя") {
+			t.Fatal("missing Russian job title")
+		}
+	}
+}

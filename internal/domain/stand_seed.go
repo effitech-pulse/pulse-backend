@@ -47,6 +47,7 @@ type StandSeedPersona struct {
 	Login         string `json:"login"`
 	Name          string `json:"name"`
 	Role          string `json:"role"`
+	JobTitle      string `json:"job_title"`
 	NGDUKey       string `json:"ngdu_key"`
 	DepartmentKey string `json:"department_key"`
 	ManagerLogin  string `json:"manager_login"`

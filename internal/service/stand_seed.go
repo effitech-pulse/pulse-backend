@@ -47,29 +47,46 @@ func PlanStandSeed(c domain.StandSeedConfig) (domain.StandSeedPlan, error) {
 		d := offsets[n] + (i%250)*counts[n]/250 + 1
 		p.Members = append(p.Members, domain.StandSeedMember{Ordinal: i, Number: fmt.Sprintf("SKW-%04d", i+1), UnitekID: int64(-920000 - i), ArmitsID: int64(-920000 - i), NGDUKey: fmt.Sprintf("ngdu-%d", n+1), DepartmentKey: fmt.Sprintf("department-%d", d)})
 	}
-	p.Personas = append(p.Personas, domain.StandSeedPersona{Login: "sokolov.av", Name: "Соколов Александр Викторович", Role: "admin"})
+	p.Personas = append(p.Personas, domain.StandSeedPersona{Login: "sokolov.av", Name: "Соколов Александр Викторович", Role: "admin", JobTitle: "Администратор системы"})
 	first := [9]string{"Александр", "Михаил", "Дмитрий", "Сергей", "Андрей", "Алексей", "Иван", "Николай", "Владимир"}
 	firstLatin := [9]string{"alexander", "mikhail", "dmitry", "sergey", "andrey", "alexey", "ivan", "nikolay", "vladimir"}
 	last := [9]string{"Иванов", "Петров", "Смирнов", "Кузнецов", "Попов", "Васильев", "Павлов", "Семёнов", "Фёдоров"}
 	lastLatin := [9]string{"ivanov", "petrov", "smirnov", "kuznetsov", "popov", "vasilyev", "pavlov", "semenov", "fedorov"}
-	for i := 0; i < 80; i++ {
-		login := lastLatin[i%9] + "." + firstLatin[i/9]
-		a := domain.StandSeedPersona{Login: login, Name: last[i%9] + " " + first[i/9], Role: "technologist"}
-		if i < 8 {
-			a.NGDUKey = fmt.Sprintf("ngdu-%d", i/2+1)
-		} else {
-			j := i - 8
-			d := j % 16
-			a.NGDUKey = p.Departments[d].NGDUKey
-			a.DepartmentKey = p.Departments[d].Key
-			// Каждый цех подчинён первому из двух руководителей своего НГДУ.
-			for n := 0; n < 4; n++ {
-				if a.NGDUKey == fmt.Sprintf("ngdu-%d", n+1) {
-					a.ManagerLogin = lastLatin[(n*2)%9] + "." + firstLatin[(n*2)/9]
-				}
+	// Индекс персоны фиксирует имя/login; роль — внутренний ключ будущего RBAC adapter.
+	persona := func(i int, role, title, ngdu, department, manager string) domain.StandSeedPersona {
+		return domain.StandSeedPersona{
+			Login: lastLatin[i%9] + "." + firstLatin[i/9], Name: last[i%9] + " " + first[i/9],
+			Role: role, JobTitle: title, NGDUKey: ngdu, DepartmentKey: department, ManagerLogin: manager,
+		}
+	}
+	directors := [4]string{}
+	for n := 0; n < 4; n++ {
+		ngdu := p.Organizations[n].Key
+		director := persona(n*2, "ngdu_director", "Начальник НГДУ", ngdu, "", "")
+		directors[n] = director.Login
+		chief := persona(n*2+1, "chief_technologist", "Главный технолог НГДУ", ngdu, "", director.Login)
+		p.Personas = append(p.Personas, director, chief)
+	}
+	index := 8
+	for d, department := range p.Departments {
+		director := ""
+		for n, ngdu := range p.Organizations {
+			if ngdu.Key == department.NGDUKey {
+				director = directors[n]
+				break
 			}
 		}
-		p.Personas = append(p.Personas, a)
+		head := persona(index, "department_head", "Начальник цеха", department.NGDUKey, department.Key, director)
+		p.Personas = append(p.Personas, head)
+		index++
+		for position := 1; position < 3+d%4; position++ {
+			role, title := "technologist", "Технолог цеха"
+			if position == 1 {
+				role, title = "equipment_engineer", "Инженер по оборудованию"
+			}
+			p.Personas = append(p.Personas, persona(index, role, title, department.NGDUKey, department.Key, head.Login))
+			index++
+		}
 	}
 	p.Channels = []string{"F_out", "Ia", "Ib", "Ic", "Ped_load", "CosF", "R_izol", "Motor_winding_temperature", "Pump_intake_pressure_kgs", "Annulus_pressure", "Vibration_X", "Vibration_Y", "Vibration_Z", "I_disbalance", "U_disbalance", "DHS_state", "Pump_discharge_pressure", "Pump_intake_temperature", "Pump_discharge_flow"}
 	raw, err := json.Marshal(p)
