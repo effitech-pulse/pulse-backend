@@ -7,3 +7,8 @@ import "github.com/effitech-pulse/pulse-backend/internal/service"
 func NewStandSeed(runtime service.StandSeedRuntimePort, phases service.StandSeedPhasePort) *service.StandSeed {
 	return service.NewStandSeed(runtime, phases)
 }
+
+// NewStandSeedCollection wires existing Integrations; it creates no alternate ingest path.
+func NewStandSeedCollection(store service.StandSeedCollectionStore, integrations *service.Integrations) *service.StandSeedCollection {
+	return service.NewStandSeedCollection(store, integrations)
+}

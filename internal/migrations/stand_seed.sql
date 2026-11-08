@@ -179,3 +179,4 @@ BEGIN
  $ddl$;
  END IF;
 END $stand_ddl$;
+CREATE INDEX telemetry_stand_seed_owned ON telemetry_measurement(stand_seed_target_id,measured_at,well_id) WHERE stand_seed_target_id IS NOT NULL;

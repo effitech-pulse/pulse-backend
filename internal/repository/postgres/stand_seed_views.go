@@ -27,7 +27,7 @@ func publishStandViewsTx(ctx context.Context, tx pgx.Tx, b domain.StandSeedBindi
  (u.binding->>'epoch')::timestamptz AS epoch,(u.binding->>'t0')::timestamptz AS seed_cutoff,1000::integer AS expected_count,u.source_id,(u.binding->>'source_profile_version')::integer AS source_profile_version,u.binding->>'source_config_sha256' AS source_config_sha256
  FROM dev_stand.stand_seed_upstream_binding u JOIN dev_stand.telemetry_source s ON s.id=u.source_id
  JOIN dev_stand.app_cohort c ON c.version=u.binding->>'owned_cohort_version' JOIN dev_stand.app_cohort a ON a.version=u.binding->>'active_cohort_version'
- WHERE u.target_id=` + literal + `::uuid AND s.archived_at IS NULL AND s.config=u.source_config AND s.error='' AND s.config->>'status'='running'
+ WHERE u.target_id=` + literal + `::uuid AND s.archived_at IS NULL AND s.config=u.source_config AND s.config->>'status'='running'
  AND c.expected_count=1000 AND c.manifest_sha256=u.binding->>'owned_cohort_sha256' AND a.expected_count=1100 AND a.manifest_sha256=u.binding->>'active_cohort_sha256'
  AND (SELECT count(*)=1000 AND bool_and(w.unitek_id=m.unitek_id AND w.armits_id=m.armits_id AND cm.unitek_id=m.unitek_id AND cm.armits_id=m.armits_id AND am.unitek_id=m.unitek_id AND am.armits_id=m.armits_id) FROM stand_seed_ingress.member m JOIN dev_stand.well w ON w.id=m.well_id JOIN dev_stand.app_cohort_member cm ON cm.version=c.version AND cm.well_id=m.well_id JOIN dev_stand.app_cohort_member am ON am.version=a.version AND am.well_id=m.well_id WHERE m.target_id=u.target_id);
  CREATE OR REPLACE VIEW stand_seed_dataset.registry WITH(security_barrier=true) AS

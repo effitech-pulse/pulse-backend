@@ -304,11 +304,24 @@ func (r *Repository) CommitTelemetry(ctx context.Context, w domain.TelemetryWrit
 	if err = r.telemetryWriteAuthority(ctx, tx, w); err != nil {
 		return log, err
 	}
-	log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, w.Points, nil)
+	seed, e := standUpstreamBindingTx(ctx, tx, w.SourceID)
+	if e != nil {
+		return log, e
+	}
+	if seed != nil {
+		log.Accepted, log.Duplicates, err = insertStandTelemetryRows(ctx, tx, w, *seed)
+	} else {
+		log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, w.Points, nil)
+	}
 	if err != nil {
 		return log, err
 	}
-	if err = checkTelemetryWriter(ctx, tx, w); err != nil {
+	if seed != nil {
+		err = r.telemetryWriteAuthority(ctx, tx, w)
+	} else {
+		err = checkTelemetryWriter(ctx, tx, w)
+	}
+	if err != nil {
 		return log, err
 	}
 	receipt := sqlBuilder.Insert("telemetry_collection_log").Columns("timestamp", "source_id", "accepted", "duplicates", "rejected", "message", "outcome", "attempt_profile_version", "attempt_generation", "attempt_token_sha256")

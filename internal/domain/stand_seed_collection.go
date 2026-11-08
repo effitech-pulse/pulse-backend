@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+var standSeedUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var standSeedSHAPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 // StandSeedChannels задаёт канонический порядок binary digest; значения — реальные SDK units.
 func StandSeedChannels() []string {
 	return []string{"F_out", "Ia", "Ib", "Ic", "Ped_load", "CosF", "R_izol", "Motor_winding_temperature", "Pump_intake_pressure_kgs", "Annulus_pressure", "Vibration_X", "Vibration_Y", "Vibration_Z", "I_disbalance", "U_disbalance", "DHS_state", "Pump_discharge_pressure", "Pump_intake_temperature", "Pump_discharge_flow"}
@@ -87,7 +90,7 @@ func CleanStandSeedValues(values map[string]*float64, quality string) (map[strin
 	return clean, nil
 }
 func standSeedContentBytes(target, recipe string, well int64, at time.Time, values map[string]*float64, quality string) ([]byte, error) {
-	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).MatchString(target) || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(recipe) || at.Nanosecond()%1000 != 0 || !time.UnixMicro(at.UnixMicro()).Equal(at) {
+	if !standSeedUUIDPattern.MatchString(target) || !standSeedSHAPattern.MatchString(recipe) || at.Nanosecond()%1000 != 0 || !time.UnixMicro(at.UnixMicro()).Equal(at) {
 		return nil, fmt.Errorf("invalid stand content identity")
 	}
 	clean, e := CleanStandSeedValues(values, quality)
@@ -202,4 +205,15 @@ func PreviewStandSeedSource(s TelemetrySource) (StandSeedSourcePreview, error) {
 	p.Preparation = StandSeedSourcePreparation{PreviousProfileVersion: s.ProfileVersion, PreviousConfigSHA256: before}
 	p.ConfigSHA256, e = StandSeedSourceConfigSHA256(p.After)
 	return p, e
+}
+
+// StandSeedCollectionProgress is persisted evidence, not an HTTP has_more promise.
+type StandSeedCollectionProgress struct {
+	SourceID       string     `json:"source_id"`
+	Cursor         *time.Time `json:"cursor"`
+	AvailableUntil time.Time  `json:"available_until"`
+	Accepted       int64      `json:"accepted"`
+	Backlog        bool       `json:"backlog"`
+	HistoryReady   bool       `json:"history_ready"`
+	CollectionMode string     `json:"collection_mode"`
 }
