@@ -1,0 +1,31 @@
+{
+  "method": "POST",
+  "path": "/api/v1/table-exports/alerts",
+  "body": {
+    "view": "default",
+    "schema_version": 1,
+    "format": "csv",
+    "columns": [
+      "well",
+      "diagnostics",
+      "model",
+      "reason"
+    ],
+    "context": {
+      "run_id": "7"
+    },
+    "table_query": {
+      "version": 1,
+      "filters": [
+        {
+          "field": "diagnostics",
+          "op": "in",
+          "values": [
+            "attention"
+          ]
+        }
+      ],
+      "sort": []
+    }
+  }
+}

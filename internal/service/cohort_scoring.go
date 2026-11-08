@@ -88,7 +88,7 @@ func ScoreCohort(ctx context.Context, scope FundScope, source CohortTelemetry, c
 	}
 	if changed {
 		for i := range out.Outcomes {
-			if out.Outcomes[i].Status == "scored" {
+			if out.Outcomes[i].Status == "scored" || out.Outcomes[i].Result != nil {
 				out.Outcomes[i].Status = "error"
 				out.Outcomes[i].ReasonCode = "bundle_changed"
 				out.Outcomes[i].Result = nil
@@ -158,8 +158,10 @@ func scoreCohortMember(ctx context.Context, o domain.CohortOutcome, w domain.Wel
 	if result.DecisionRule != nil {
 		identity.rule = result.DecisionRule.RuleSHA256
 	}
+	domain.SanitizeEquipmentDiagnostics(&result)
 	switch result.Verdict {
 	case "insufficient":
+		o.Result = &result
 		o.Status = "insufficient"
 		o.ReasonCode = "insufficient_running_windows"
 	case "norm", "watch", "alert":

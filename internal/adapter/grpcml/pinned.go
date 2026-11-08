@@ -137,5 +137,7 @@ func (c *GRPCClient) uploadPinned(ctx context.Context, pin domain.ExecutionPin, 
 	if err != nil {
 		return out, mapRPCError(err)
 	}
-	return uploadFromProto(result), nil
+	out = uploadFromProto(result)
+	c.admitEquipment(ctx, &out, input.CanonicalSHA256, "canonical_csv", input.SourceKind, &input.InputSnapshotID, pin.SourceManifestSHA256)
+	return out, nil
 }

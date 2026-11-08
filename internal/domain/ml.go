@@ -80,28 +80,29 @@ type TimelinePoint struct {
 }
 
 type UploadResult struct {
-	LastWindowDataOk       *bool           `json:"last_window_data_ok"`
-	LastWindowRuleFindings []string        `json:"last_window_rule_findings"`
-	Provenance             *Provenance     `json:"provenance"`
-	DecisionRule           *DecisionRule   `json:"decision_rule"`
-	ModelName              *string         `json:"model_name"`
-	ModelVersion           *string         `json:"model_version"`
-	ModelSavedAt           *string         `json:"model_saved_at"`
-	Verdict                string          `json:"verdict"`
-	NWindows               int64           `json:"n_windows"`
-	ChannelsUsed           int64           `json:"channels_used"`
-	FeaturesTotal          int64           `json:"features_total"`
-	WindowsRunning         int64           `json:"windows_running"`
-	FeaturesUnavailable    int64           `json:"features_unavailable"`
-	WindowsAboveWatch      int64           `json:"windows_above_watch"`
-	WindowsAboveAlert      int64           `json:"windows_above_alert"`
-	LatestRisk             float64         `json:"latest_risk"`
-	PeakRisk               float64         `json:"peak_risk"`
-	PeakWindowEnd          string          `json:"peak_window_end"`
-	Timeline               []TimelinePoint `json:"timeline"`
-	Contributions          []Contribution  `json:"contributions"`
-	Filename               string          `json:"filename"`
-	SpanDays               int64           `json:"span_days"`
+	EquipmentDiagnostics   *EquipmentDiagnostics `json:"equipment_diagnostics,omitempty"`
+	LastWindowDataOk       *bool                 `json:"last_window_data_ok"`
+	LastWindowRuleFindings []string              `json:"last_window_rule_findings"`
+	Provenance             *Provenance           `json:"provenance"`
+	DecisionRule           *DecisionRule         `json:"decision_rule"`
+	ModelName              *string               `json:"model_name"`
+	ModelVersion           *string               `json:"model_version"`
+	ModelSavedAt           *string               `json:"model_saved_at"`
+	Verdict                string                `json:"verdict"`
+	NWindows               int64                 `json:"n_windows"`
+	ChannelsUsed           int64                 `json:"channels_used"`
+	FeaturesTotal          int64                 `json:"features_total"`
+	WindowsRunning         int64                 `json:"windows_running"`
+	FeaturesUnavailable    int64                 `json:"features_unavailable"`
+	WindowsAboveWatch      int64                 `json:"windows_above_watch"`
+	WindowsAboveAlert      int64                 `json:"windows_above_alert"`
+	LatestRisk             float64               `json:"latest_risk"`
+	PeakRisk               float64               `json:"peak_risk"`
+	PeakWindowEnd          string                `json:"peak_window_end"`
+	Timeline               []TimelinePoint       `json:"timeline"`
+	Contributions          []Contribution        `json:"contributions"`
+	Filename               string                `json:"filename"`
+	SpanDays               int64                 `json:"span_days"`
 }
 
 type ModelState struct {

@@ -126,7 +126,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 			return domain.NewError(domain.Invalid, "Отсутствует причина terminal outcome")
 		}
 		if o.Status != "scored" {
-			if o.Result != nil {
+			if o.Result != nil && !(o.Status == "insufficient" && o.ReasonCode == "insufficient_running_windows" && o.Result.Verdict == "insufficient") {
 				return domain.NewError(domain.Invalid, "Неоценённый outcome содержит риск")
 			}
 			continue

@@ -330,23 +330,7 @@ func (s *Server) fileJobResult(c *gin.Context) error {
 	if e != nil {
 		return writeFileJobError(c, e)
 	}
-	type saved struct {
-		ID          string              `json:"id"`
-		JobID       string              `json:"job_id"`
-		WellID      string              `json:"well_id"`
-		SourceKind  string              `json:"source_kind"`
-		Start       time.Time           `json:"start"`
-		End         time.Time           `json:"end"`
-		CreatedAt   time.Time           `json:"created_at"`
-		InputSHA256 string              `json:"input_sha256"`
-		PointsCount int                 `json:"points_count"`
-		Resolution  string              `json:"resolution"`
-		Result      domain.UploadResult `json:"result"`
-	}
-	return writeJSON(c, 200, struct {
-		JobID string `json:"job_id"`
-		Check saved  `json:"check"`
-	}{v.JobID, saved{v.ID, v.JobID, strconv.FormatInt(v.WellID, 10), v.SourceKind, v.Start, v.End, v.CreatedAt, v.InputSHA256, v.PointsCount, v.Resolution, v.Result}})
+	return writeJSON(c, 200, fileResultDTO(v))
 }
 func (s *Server) cancelFileJob(c *gin.Context) error {
 	if e := s.fileJobReady(c); e != nil {

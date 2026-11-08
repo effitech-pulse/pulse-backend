@@ -1,6 +1,8 @@
 package grpcml
 
 import (
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/effitech-pulse/pulse-contracts/gen/go/pulse/ml/v1"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -105,7 +107,8 @@ func uploadFromProto(message *pb.UploadResponse) domain.UploadResult {
 			Risk:      row.GetRisk(),
 		})
 	}
-	return domain.UploadResult{
+	out := domain.UploadResult{
+		EquipmentDiagnostics:   boundedEquipmentFromProto(message.EquipmentDiagnostics),
 		LastWindowDataOk:       message.LastWindowDataOk,
 		LastWindowRuleFindings: append([]string{}, message.LastWindowRuleFindings...),
 		Provenance:             provenanceFromProto(message.Provenance), DecisionRule: ruleFromProto(message.DecisionRule),
@@ -128,6 +131,8 @@ func uploadFromProto(message *pb.UploadResponse) domain.UploadResult {
 		Filename:            message.GetFilename(),
 		SpanDays:            int64(message.GetSpanDays()),
 	}
+	domain.SanitizeEquipmentDiagnostics(&out)
+	return out
 }
 
 func healthFromProto(message *pb.ModelHealthResponse) domain.ModelHealth {
@@ -173,4 +178,11 @@ func provenanceFromProto(v *pb.Provenance) *domain.Provenance {
 		return nil
 	}
 	return &domain.Provenance{EnvelopeVersion: v.EnvelopeVersion, SnapshotID: v.SnapshotId, ComputedAt: v.ComputedAt, ModelName: v.ModelName, ModelVersion: v.ModelVersion, ModelSavedAt: v.ModelSavedAt, ContextVersion: v.ContextVersion, InputSHA256: v.InputSha256, InputSnapshotID: v.InputSnapshotId, AsOf: v.AsOf, FeatureRecipeSHA256: v.FeatureRecipeSha256, FeatureSchemaSHA256: v.FeatureSchemaSha256, RuntimeManifestSHA256: v.RuntimeManifestSha256, SourceManifestSHA256: v.SourceManifestSha256, RuntimeManifest: manifestFromProto(v.RuntimeManifest), SourceManifest: manifestFromProto(v.SourceManifest), InputKind: v.InputKind, ContextCompleteness: v.ContextCompleteness, ProvenanceStatus: v.ProvenanceStatus}
+}
+
+func boundedEquipmentFromProto(m *pb.EquipmentDiagnostics) *domain.EquipmentDiagnostics {
+	if m == nil || proto.Size(m) > domain.EquipmentMaxBytes {
+		return nil
+	}
+	return mapEquipmentDiagnostics(m)
 }

@@ -368,7 +368,13 @@ func ValidateCohortOutcome(member CohortFrozenMember, pin ExecutionPin, o Cohort
 		}
 		return nil
 	}
-	if o.Status == "insufficient" && o.ReasonCode == "insufficient_running_windows" && o.Result == nil && o.Diagnostics != nil && o.Diagnostics.Verdict == "insufficient" && cohortProvenance(input, pin, o.Provenance, o.DecisionRule) {
+	if o.Status == "insufficient" && o.ReasonCode == "insufficient_running_windows" && o.Diagnostics != nil && o.Diagnostics.Verdict == "insufficient" && cohortProvenance(input, pin, o.Provenance, o.DecisionRule) {
+		if o.Result != nil {
+			if o.Result.Verdict != "insufficient" || !cohortEqual(o.Provenance, o.Result.Provenance) || !cohortEqual(o.DecisionRule, o.Result.DecisionRule) {
+				return cohortInvalid()
+			}
+			return ValidateCohortPinnedResult(input, pin, *o.Result)
+		}
 		return nil
 	}
 	return cohortInvalid()

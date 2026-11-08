@@ -122,7 +122,7 @@ func TestCohortInsufficientAndUnsupportedRemainNullable(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o, identity := scoreCohortMember(internalFixtureContext(), domain.CohortOutcome{AppWellID: 1, Status: "error"}, domain.Well{ID: 1}, &cohortTelemetryFixture{}, &cohortMLFixture{result: tc.result, failure: tc.failure}, time.Now().Add(-24*time.Hour), time.Now())
-			if o.Status != tc.status || o.ReasonCode != tc.reason || o.Result != nil {
+			if o.Status != tc.status || o.ReasonCode != tc.reason || (tc.name == "running") != (o.Result != nil) {
 				t.Fatal(o)
 			}
 			if tc.name == "running" && (identity == nil || o.Diagnostics == nil || o.Diagnostics.NWindows != 12 || o.InputWatermark == nil) {

@@ -2,6 +2,8 @@ package grpcml
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"log/slog"
 	"net/http"
@@ -168,10 +170,12 @@ func (c *GRPCClient) Upload(ctx context.Context, name string, input io.Reader) (
 		return domain.UploadResult{}, err
 	}
 	buf := make([]byte, 1024*1024)
+	hash := sha256.New()
 	total := 0
 	for {
 		n, readErr := input.Read(buf)
 		if n > 0 {
+			_, _ = hash.Write(buf[:n])
 			total += n
 			if total > 50*1024*1024 {
 				return domain.UploadResult{}, &domain.Error{Kind: domain.Invalid, Message: "Файл больше 50 МБ", Plain: true}
@@ -191,7 +195,9 @@ func (c *GRPCClient) Upload(ctx context.Context, name string, input io.Reader) (
 	if err != nil {
 		return domain.UploadResult{}, rpcError(err)
 	}
-	return uploadFromProto(result), nil
+	out = uploadFromProto(result)
+	c.admitEquipment(ctx, &out, "sha256:"+hex.EncodeToString(hash.Sum(nil)), "raw_csv", "uploaded_file", nil, "")
+	return out, nil
 }
 
 // begin окружает фактический unary/stream вызов, не создание stream.

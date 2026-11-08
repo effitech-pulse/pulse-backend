@@ -16,6 +16,7 @@ type tableExportSnapshotStore interface {
 type exportMLRow struct {
 	Well                       domain.Well
 	Status, Reason, Tier       string
+	Diagnostics                string
 	Risk                       *float64
 	DataOK                     *bool
 	WindowEnd                  *string
@@ -63,7 +64,7 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 	var sourceAsOf *time.Time
 	if captured.Snapshot != nil {
 		for _, o := range captured.Snapshot.Outcomes {
-			r := exportMLRow{Well: o.Metadata, Status: o.Status, Reason: o.ReasonCode, AlertID: o.AlertID, AlertStatus: o.AlertStatus}
+			r := exportMLRow{Diagnostics: domain.EquipmentDiagnosticsState(o.Result), Well: o.Metadata, Status: o.Status, Reason: o.ReasonCode, AlertID: o.AlertID, AlertStatus: o.AlertStatus}
 			if o.Status == "scored" && o.Result != nil && o.Result.Verdict != "insufficient" {
 				v := o.Result
 				r.Risk = &v.LatestRisk
@@ -155,7 +156,10 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 				continue
 			}
 		}
-		fields := map[string]exportQueryValue{"id": exportInteger(w.ID), "app_well_id": exportInteger(w.ID), "well_number": exportOptionalText(w.WellNumber), "number": exportOptionalText(r.Well.WellNumber), "ngdu": exportInteger(r.Well.NGDU), "department": exportInteger(r.Well.Department), "archive": exportBoolean(w.ArchivedAt != nil), "active": exportBoolean(w.Active), "responsible": exportOptionalText(w.Responsible), "owner": exportOptionalText(exportNormalizedOwner(r.Well.Responsible)), "reason": exportText(strings.Join(r.Findings, " · ")), "status": exportText(r.Status), "reason_code": exportText(r.Reason), "processing": {}, "assessment": {}, "data_ok": {}, "window_end": {}, "well": exportText(optionalString(w.WellNumber) + " " + strconv.FormatInt(w.ID, 10))}
+		if r.Diagnostics == "" {
+			r.Diagnostics = "unavailable"
+		}
+		fields := map[string]exportQueryValue{"diagnostics": exportText(r.Diagnostics), "id": exportInteger(w.ID), "app_well_id": exportInteger(w.ID), "well_number": exportOptionalText(w.WellNumber), "number": exportOptionalText(r.Well.WellNumber), "ngdu": exportInteger(r.Well.NGDU), "department": exportInteger(r.Well.Department), "archive": exportBoolean(w.ArchivedAt != nil), "active": exportBoolean(w.Active), "responsible": exportOptionalText(w.Responsible), "owner": exportOptionalText(exportNormalizedOwner(r.Well.Responsible)), "reason": exportText(strings.Join(r.Findings, " · ")), "status": exportText(r.Status), "reason_code": exportText(r.Reason), "processing": {}, "assessment": {}, "data_ok": {}, "window_end": {}, "well": exportText(optionalString(w.WellNumber) + " " + strconv.FormatInt(w.ID, 10))}
 		fields["unitek_id"] = exportOptionalExternalID(w.UnitekID)
 		fields["armits_id"] = exportOptionalExternalID(w.ArmitsID)
 		if len(r.Findings) == 0 {
@@ -235,6 +239,7 @@ func (s *TableExports) readMLExport(ctx context.Context, in domain.TableExportSe
 			}
 			return exportString("В фонде")
 		},
+		"diagnostics": func(r exportMLRow) domain.ExportCell { return exportString(r.Diagnostics) },
 		"assessment": func(r exportMLRow) domain.ExportCell {
 			if r.Status == "" {
 				return exportString("Без оценки")

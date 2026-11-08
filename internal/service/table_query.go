@@ -55,7 +55,7 @@ func init() {
 	tableFields["connections"] = map[string]tableField{"id": {"decimal", "contains"}, "well_number": {"text", "contains"}, "unitek_id": {"text", "contains"}, "armits_id": {"text", "contains"}}
 	tableFields["wells"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "responsible": {"text", "contains"}}
 	tableFields["fund"] = map[string]tableField{"id": {"decimal", "contains range in"}, "well_number": {"text", "contains"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "archive": {"bool", "in"}, "active": {"bool", "in"}, "assessment": {"number", "in"}, "data_ok": {"bool", "in"}, "window_end": {"time", "range"}}
-	tableFields["alerts"] = map[string]tableField{"id": {"decimal", "contains range in"}, "number": {"text", "contains"}, "assessment": {"number", "in"}, "processing": {"text", "in"}, "reason": {"text", "contains"}, "window_end": {"time", "range"}, "owner": {"text", "in"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "app_well_id": {"decimal", "contains in"}, "status": {"text", "contains in"}, "well": {"text", "contains"}, "reason_code": {"text", "contains"}}
+	tableFields["alerts"] = map[string]tableField{"id": {"decimal", "contains range in"}, "number": {"text", "contains"}, "diagnostics": {"diagnostics", "in"}, "assessment": {"number", "in"}, "processing": {"text", "in"}, "reason": {"text", "contains"}, "window_end": {"time", "range"}, "owner": {"text", "in"}, "ngdu": {"decimal", "in"}, "department": {"decimal", "in"}, "app_well_id": {"decimal", "contains in"}, "status": {"text", "contains in"}, "well": {"text", "contains"}, "reason_code": {"text", "contains"}}
 	tableFields["calculation-runs"] = map[string]tableField{"id": {"decimal", "range"}, "state": {"text", "in"}, "started_at": {"time", "range"}, "duration": {"number", "range"}, "result": {"text", "contains"}}
 	tableFields["telemetry"] = map[string]tableField{"timestamp": {"time", "range"}, "quality": {"text", "in contains"}}
 	if schema, ok := exportschema.Get("telemetry", "default", 1); ok {
@@ -81,7 +81,7 @@ func tableInvalid() error  { return domain.NewError(domain.Invalid, "invalid_tab
 func cursorInvalid() error { return domain.NewError(domain.Invalid, "invalid_table_cursor") }
 
 func tableValue(raw json.RawMessage, kind string) (json.RawMessage, error) {
-	if bytes.Equal(raw, []byte("null")) {
+	if bytes.Equal(raw, []byte("null")) && kind != "diagnostics" {
 		return raw, nil
 	}
 	var v any
@@ -121,6 +121,11 @@ func tableValue(raw json.RawMessage, kind string) (json.RawMessage, error) {
 		}
 		v = stamp.Format("2006-01-02T15:04:05.999999")
 
+	case "diagnostics":
+		text, ok := v.(string)
+		if !ok || !slices.Contains(exportschema.DiagnosticsValues(), text) {
+			return nil, tableInvalid()
+		}
 	case "text":
 		s, ok := v.(string)
 		if !ok || utf8.RuneCountInString(s) > 120 {
