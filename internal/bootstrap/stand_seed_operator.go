@@ -324,24 +324,20 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 			return fmt.Errorf("retained source allowlist must include actual existing operator")
 		}
 		if phase == "catalog" {
-			if e = s.repository.ValidateStandRetainedActors(actor, s.evidence.RetainedActorIDs); e != nil {
+			if e = s.admitStandSeedCatalog(actor, p, func(ctx context.Context) error {
+				owner, e := s.openOwner(ctx)
+				if e != nil {
+					return e
+				}
+				defer owner.Close()
+				return owner.ProvisionStandSeedApplication(ctx, s.options.TargetID, p.Fingerprint)
+			}); e != nil {
 				return e
 			}
-		}
-		if phase == "catalog" {
-			owner, e := s.openOwner(actor)
-			if e != nil {
-				return e
-			}
-			e = owner.ProvisionStandSeedApplication(actor, s.options.TargetID, p.Fingerprint)
-			owner.Close()
-			if e != nil {
-				return e
-			}
-		}
-		if e = s.repository.RegisterStandSeedManifest(actor, s.options.TargetID, p); e != nil {
+		} else if e = s.repository.RegisterStandSeedManifest(actor, s.options.TargetID, p); e != nil {
 			return e
 		}
+
 		credentials, e := StandSeedCredentials(s.options.CredentialsOut, p)
 		if e != nil {
 			return e
@@ -440,4 +436,18 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 func mustOperatorAccount(ctx context.Context) *int64 {
 	p, _ := domain.CurrentPrincipal(ctx)
 	return p.AccountID
+}
+
+// admitStandSeedCatalog is called only after fresh observation/schema/actor
+// admission inside the target lock. Provision is the protected owner adapter.
+func (s *StandSeedOperator) admitStandSeedCatalog(ctx context.Context, p domain.StandSeedPlan, provision func(context.Context) error) error {
+	// First-run app roles intentionally have no schema30 journal privileges.
+	// The explicit owner adapter must provision them before retained ownership reads.
+	if e := provision(ctx); e != nil {
+		return e
+	}
+	if e := s.repository.ValidateStandRetainedActors(ctx, s.evidence.RetainedActorIDs); e != nil {
+		return e
+	}
+	return s.repository.RegisterStandSeedManifest(ctx, s.options.TargetID, p)
 }
