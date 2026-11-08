@@ -188,11 +188,16 @@ func insertStandTelemetryRows(ctx context.Context, tx pgx.Tx, w domain.Telemetry
 		if matches != len(chunk) {
 			return 0, 0, standSeedConflict()
 		}
-		tag, e = tx.Exec(ctx, `UPDATE stand_seed_ingress.live_measurement u SET acknowledged_at=coalesce(u.acknowledged_at,clock_timestamp()),acknowledged_content_sha256=p.sha256 FROM jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.well_id=p.well_id AND u.measured_at=p.measured_at AND u.content_sha256=p.sha256`, b.TargetID, b.RecipeSHA256, raw)
-		if e != nil {
+		// Already acknowledged keys retain their physical tuple as well as their receipt.
+		// Every exact upstream row is still locked above; update only pending ACKs.
+		if _, e = tx.Exec(ctx, `UPDATE stand_seed_ingress.live_measurement u SET acknowledged_at=clock_timestamp(),acknowledged_content_sha256=p.sha256 FROM jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.well_id=p.well_id AND u.measured_at=p.measured_at AND u.content_sha256=p.sha256 AND u.acknowledged_at IS NULL AND u.acknowledged_content_sha256 IS NULL`, b.TargetID, b.RecipeSHA256, raw); e != nil {
 			return 0, 0, e
 		}
-		if tag.RowsAffected() != int64(len(chunk)) {
+		// A duplicate needs no UPDATE, but every new or existing receipt must be exact.
+		if e = tx.QueryRow(ctx, `SELECT count(*) FROM stand_seed_ingress.live_measurement u JOIN jsonb_to_recordset($3::jsonb) p(well_id bigint,measured_at timestamptz,sha256 text) ON u.well_id=p.well_id AND u.measured_at=p.measured_at WHERE u.target_id=$1 AND u.recipe_hash=$2 AND u.content_sha256=p.sha256 AND u.acknowledged_at IS NOT NULL AND u.acknowledged_content_sha256=p.sha256`, b.TargetID, b.RecipeSHA256, raw).Scan(&matches); e != nil {
+			return 0, 0, e
+		}
+		if matches != len(chunk) {
 			return 0, 0, standSeedConflict()
 		}
 	}

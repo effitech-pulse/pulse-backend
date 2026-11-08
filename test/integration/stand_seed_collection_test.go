@@ -102,6 +102,111 @@ func TestStandSeedCollectionAtomicAttributionAndAck(t *testing.T) {
 	}
 }
 
+func TestStandSeedCollectionAckReplayPreservesTupleVersions(t *testing.T) {
+	p, r, b := standUpstreamFixture(t)
+	ctx := legacyResearchFixtureContext()
+	if err := r.PublishStandSeedUpstream(ctx, b.TargetID, "", "", b); err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]*float64{}
+	zero := 0.
+	for _, key := range domain.StandSeedChannels() {
+		values[key] = &zero
+	}
+	well := b.Members[0].WellID
+	points := []domain.Measurement{}
+	for _, at := range []time.Time{b.Epoch, b.Epoch.Add(time.Hour)} {
+		hash, err := domain.StandSeedContentSHA256(b.TargetID, b.RecipeSHA256, well, at, values, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = p.Exec(ctx, `INSERT INTO stand_seed_ingress.live_measurement(target_id,recipe_hash,well_id,measured_at,values,content_sha256)VALUES($1,$2,$3,$4,$5,$6)`, b.TargetID, b.RecipeSHA256, well, at, raw, hash); err != nil {
+			t.Fatal(err)
+		}
+		points = append(points, domain.Measurement{WellID: service.PulseTelemetryID(well), Timestamp: at, Values: values})
+	}
+	for _, point := range points {
+		if _, err := p.Exec(ctx, `UPDATE stand_seed_ingress.live_state SET committed_until=$2 WHERE target_id=$1`, b.TargetID, point.Timestamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type tuple struct {
+		xmin, ctid string
+		acked      bool
+	}
+	readTuple := func(at time.Time) tuple {
+		t.Helper()
+		var got tuple
+		if err := p.QueryRow(ctx, `SELECT xmin::text,ctid::text,acknowledged_at IS NOT NULL AND acknowledged_content_sha256=content_sha256 FROM stand_seed_ingress.live_measurement WHERE target_id=$1 AND recipe_hash=$2 AND well_id=$3 AND measured_at=$4`, b.TargetID, b.RecipeSHA256, well, at).Scan(&got.xmin, &got.ctid, &got.acked); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	commit := func(batch []domain.Measurement) domain.CollectionLog {
+		t.Helper()
+		lease, err := r.ClaimSource(ctx, b.SourceID, false)
+		if err != nil || lease == nil {
+			t.Fatal("claim for ordinary collection", err)
+		}
+		log, err := r.CommitTelemetry(ctx, domain.TelemetryWrite{SourceID: b.SourceID, ProfileVersion: b.SourceProfileVersion, Lease: lease, Release: true, Points: batch})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return log
+	}
+	pending := readTuple(points[0].Timestamp)
+	if pending.acked {
+		t.Fatal("fresh upstream row already acknowledged")
+	}
+	if log := commit(points[:1]); log.Accepted != 1 || log.Duplicates != 0 {
+		t.Fatal("first acknowledgement counts", log)
+	}
+	original := readTuple(points[0].Timestamp)
+	if !original.acked || original.xmin == pending.xmin || original.ctid == pending.ctid {
+		t.Fatal("first acknowledgement did not create its exact receipt")
+	}
+	// A suppressed pending ACK must fail the final all-key proof and roll back the new insert.
+	if _, err := p.Exec(ctx, `CREATE FUNCTION dev_stand.suppress_test_ack() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NULL; END$$;CREATE TRIGGER suppress_test_ack BEFORE UPDATE ON stand_seed_ingress.live_measurement FOR EACH ROW EXECUTE FUNCTION dev_stand.suppress_test_ack()`); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := r.ClaimSource(ctx, b.SourceID, false)
+	if err != nil || lease == nil {
+		t.Fatal(err)
+	}
+	if _, err = r.CommitTelemetry(ctx, domain.TelemetryWrite{SourceID: b.SourceID, ProfileVersion: b.SourceProfileVersion, Lease: lease, Release: true, Points: points}); err == nil {
+		t.Fatal("missing pending acknowledgement receipt accepted")
+	}
+	var rolledBack bool
+	if err = p.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM telemetry_measurement WHERE measured_at=$2) AND (SELECT count(*)=1 FROM telemetry_collection_log WHERE source_id=$1) AND (SELECT last_measured=$3 AND lease_until>clock_timestamp() FROM telemetry_source WHERE id=$1)`, b.SourceID, points[1].Timestamp, points[0].Timestamp).Scan(&rolledBack); err != nil || !rolledBack || readTuple(points[1].Timestamp).acked || readTuple(points[0].Timestamp) != original {
+		t.Fatal("missing receipt escaped atomic rollback", err)
+	}
+	if _, err = p.Exec(ctx, `DROP TRIGGER suppress_test_ack ON stand_seed_ingress.live_measurement;DROP FUNCTION dev_stand.suppress_test_ack()`); err != nil {
+		t.Fatal(err)
+	}
+	// The failed transaction keeps its lease; retry the ordinary write with the same authority.
+	log, err := r.CommitTelemetry(ctx, domain.TelemetryWrite{SourceID: b.SourceID, ProfileVersion: b.SourceProfileVersion, Lease: lease, Release: true, Points: points})
+	if err != nil || log.Accepted != 1 || log.Duplicates != 1 {
+		t.Fatal("mixed old/new acknowledgement counts", log, err)
+	}
+	if readTuple(points[0].Timestamp) != original {
+		t.Fatal("overlap duplicate physically updated an already acknowledged row")
+	}
+	second := readTuple(points[1].Timestamp)
+	if !second.acked {
+		t.Fatal("new row was not acknowledged")
+	}
+	if log := commit(points); log.Accepted != 0 || log.Duplicates != 2 {
+		t.Fatal("ordinary replay counts", log)
+	}
+	if readTuple(points[0].Timestamp) != original || readTuple(points[1].Timestamp) != second {
+		t.Fatal("ordinary replay physically updated acknowledged rows")
+	}
+}
+
 func TestStandSeedCollectionRollbackAfterFirst512AndCurrentAuthority(t *testing.T) {
 	p, r, b := standUpstreamFixture(t)
 	ctx := legacyResearchFixtureContext()
