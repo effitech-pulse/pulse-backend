@@ -59,6 +59,12 @@ func validateStandExternal(v StandSeedExternalEvidence, p domain.StandSeedPlan, 
 
 type StandSeedOperatorOptions struct {
 	Model                   StandSeedModelOptions
+	OwnerProfileFile        string
+	Upstream                StandSeedUpstreamOptions
+	CollectionCycles        int
+	CollectionDeadline      time.Duration
+	RetentionStage          string
+	RetentionBatch          int
 	DatabaseURL             string
 	TargetID                string
 	RuntimeEvidencePath     string
@@ -255,10 +261,10 @@ func (s *StandSeedOperator) verify(ctx context.Context, phase string) error {
 }
 func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, phase string, p domain.StandSeedPlan) (domain.StandSeedReport, error) {
 	out := domain.StandSeedReport{Fingerprint: p.Fingerprint, Mode: mode, Phase: phase, Status: "pending"}
-	if mode == "model" {
+	if mode == "model" || mode == "collect" || mode == "retention" {
 		mode = "apply"
 	}
-	if p.Fingerprint != s.plan.Fingerprint || (phase != "catalog" && phase != "people" && phase != "domain" && phase != "tasks" && phase != "model") || (mode != "apply" && mode != "resume" && mode != "verify") {
+	if p.Fingerprint != s.plan.Fingerprint || (phase != "catalog" && phase != "people" && phase != "domain" && phase != "tasks" && phase != "model" && phase != "upstream" && phase != "collect" && phase != "retention") || (mode != "apply" && mode != "resume" && mode != "verify") {
 		return out, fmt.Errorf("unconnected full-stand/model/storage port; explicit owned domain phase required")
 	}
 	if s.observed == nil {
@@ -282,7 +288,12 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 		}
 		if phase == "model" {
 			if mode == "verify" {
-				return fmt.Errorf("use model publish readback for actual outcomes")
+				if e := s.verifyModelPublication(actor); e != nil {
+					return e
+				}
+				out.Status = "phase_verified"
+				out.Completed = true
+				return nil
 			}
 			status, e := s.executeModelStage(actor)
 			if e != nil {
@@ -290,6 +301,15 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 			}
 			out.Status = status
 			out.Completed = s.options.Model.Stage == "publish"
+			return nil
+		}
+		if phase == "upstream" || phase == "collect" || phase == "retention" {
+			status, complete, e := s.executeStorageStage(actor, mode, phase)
+			if e != nil {
+				return e
+			}
+			out.Status = status
+			out.Completed = complete
 			return nil
 		}
 		if mode == "verify" {
@@ -305,6 +325,17 @@ func (s *StandSeedOperator) ExecuteStandSeedPhase(ctx context.Context, mode, pha
 		}
 		if phase == "catalog" {
 			if e = s.repository.ValidateStandRetainedActors(actor, s.evidence.RetainedActorIDs); e != nil {
+				return e
+			}
+		}
+		if phase == "catalog" {
+			owner, e := s.openOwner(actor)
+			if e != nil {
+				return e
+			}
+			e = owner.ProvisionStandSeedApplication(actor, s.options.TargetID, p.Fingerprint)
+			owner.Close()
+			if e != nil {
 				return e
 			}
 		}

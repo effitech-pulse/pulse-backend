@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/bootstrap"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -403,7 +404,7 @@ func TestStandSeedWiredCLIPhasesAndResume(t *testing.T) {
 	t.Setenv("STAND_SEED_DATABASE_URL", "postgres://owned-dsn/isolated")
 	t.Setenv("DATABASE_URL", "postgres://forbidden-fallback/live")
 	for _, mode := range []string{"apply", "resume", "verify"} {
-		for _, phase := range []string{"catalog", "people", "domain", "tasks"} {
+		for _, phase := range []string{"catalog", "people", "domain", "tasks", "upstream", "model"} {
 			o := &wiringOperator{lock: lock}
 			open := func(_ context.Context, actual domain.StandSeedPlan, options bootstrap.StandSeedOperatorOptions) (standOperator, error) {
 				if actual.Fingerprint != p.Fingerprint || options.DatabaseURL != "postgres://owned-dsn/isolated" || options.TargetID != lock.TargetID || options.CredentialsOut != filepath.Join(dir, "new81-credentials.json") {
@@ -416,6 +417,20 @@ func TestStandSeedWiredCLIPhasesAndResume(t *testing.T) {
 			if e != nil || o.mode != mode || o.phase != phase || !o.closed || !strings.Contains(output.String(), "phase_completed") {
 				t.Fatal(mode, phase, e, output.String())
 			}
+		}
+	}
+
+	for _, mode := range []string{"collect", "retention", "model"} {
+		o := &wiringOperator{lock: lock}
+		var output bytes.Buffer
+		e = runWithOperator([]string{mode, "--apply", "--config", "../../configs/stand-seed-v1.json", "--lock", lockFile, "--state-dir", dir, "--owner-profile", "/protected/owner.json", "--upstream-directory", "/protected/upstream", "--data-endpoint", "postgresql://stand-pg:5432/stand?sslmode=disable", "--upstream-recipe-sha256", h, "--max-cycles", "3", "--deadline", "2m", "--retention-stage", "approve", "--retention-batch", "500", "--model-stage", "capture", "--install-capture-guard", "--preparation-python", "/usr/local/bin/python"}, &output, func(_ context.Context, _ domain.StandSeedPlan, opt bootstrap.StandSeedOperatorOptions) (standOperator, error) {
+			if opt.OwnerProfileFile != "/protected/owner.json" || opt.Upstream.HandoffDirectory != "/protected/upstream" || opt.Upstream.RecipeSHA256 != h || opt.CollectionCycles != 3 || opt.CollectionDeadline != 2*time.Minute || opt.RetentionStage != "approve" || opt.RetentionBatch != 500 || !opt.Model.InstallCaptureGuard || opt.Model.PreparationPython != "/usr/local/bin/python" {
+				t.Fatal("private stage options lost")
+			}
+			return o, nil
+		})
+		if e != nil || o.mode != mode || o.phase != mode || !o.closed {
+			t.Fatal("typed dedicated stage dispatch", mode, e, o)
 		}
 	}
 	revoked := &wiringOperator{lock: lock, deny: true}

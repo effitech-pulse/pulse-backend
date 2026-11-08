@@ -18,7 +18,6 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // StandSeedModelOptions supplies explicit private immutable runtime artifacts.
@@ -32,7 +31,6 @@ type StandSeedModelOptions struct {
 	PreparationPython      string
 	PreparationSourcesPath string
 	InstallCaptureGuard    bool
-	OwnerDatabaseURL       string
 }
 
 func (s *StandSeedOperator) modelContext(ctx context.Context) (context.Context, error) {
@@ -586,26 +584,14 @@ func (s *StandSeedOperator) executeModelStage(ctx context.Context) (string, erro
 }
 
 func (s *StandSeedOperator) installModelCaptureGuard(ctx context.Context) error {
-	if s.options.Model.OwnerDatabaseURL == "" {
-		return fmt.Errorf("separate explicit STAND_SEED_OWNER_DATABASE_URL required for guard installation")
-	}
-	cfg, e := pgxpool.ParseConfig(s.options.Model.OwnerDatabaseURL)
+	owner, e := s.openOwner(ctx)
 	if e != nil {
-		return fmt.Errorf("invalid owner provision DSN")
-	}
-	app := s.pool.Config().ConnConfig
-	if cfg.ConnConfig.Host != app.Host || cfg.ConnConfig.Port != app.Port || cfg.ConnConfig.Database != app.Database || cfg.ConnConfig.User == app.User {
-		return fmt.Errorf("distinct owner role on same isolated database required")
-	}
-	cfg.MaxConns = 1
-	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
-	cfg.ConnConfig.RuntimeParams["search_path"] = "dev_stand"
-	owner, e := pgxpool.NewWithConfig(ctx, cfg)
-	if e != nil {
-		return fmt.Errorf("owner guard provision unavailable")
+		return e
 	}
 	defer owner.Close()
-	return postgres.New(owner).InstallStandSeedCaptureGuard(ctx)
+	return owner.WithCaptureGuardInstaller(func(ctx context.Context, repo *postgres.Repository) error {
+		return repo.InstallStandSeedCaptureGuard(ctx)
+	}).InstallCaptureGuard(ctx)
 }
 
 type standModelLimitedWriter struct {

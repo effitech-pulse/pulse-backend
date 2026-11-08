@@ -14,7 +14,7 @@ func (r *Repository) InstallStandSeedCaptureGuard(ctx context.Context) error {
 		return e
 	}
 	defer tx.Rollback(ctx)
-	if e = standSeedRequireFullTx(ctx, tx, "checks.run"); e != nil {
+	if e = RequireStandSeedOwnerAuthority(ctx, tx); e != nil {
 		return e
 	}
 	var source string
@@ -62,6 +62,9 @@ func (r *Repository) InstallStandSeedCaptureGuard(ctx context.Context) error {
  END $guard$;`
 	sql = strings.ReplaceAll(sql, "SCHEMA", schema)
 	if _, e = tx.Exec(ctx, sql); e != nil {
+		return e
+	}
+	if e = RequireStandSeedOwnerAuthority(ctx, tx); e != nil {
 		return e
 	}
 	return tx.Commit(ctx)

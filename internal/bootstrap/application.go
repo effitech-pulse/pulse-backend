@@ -21,13 +21,14 @@ import (
 )
 
 type Application struct {
-	HTTP               *httpapi.Server
-	ML                 *service.ML
-	pool               *pgxpool.Pool
-	client             *grpcml.GRPCClient
-	closePassportGC    func()
-	closeWorkGC        func()
-	closeUAMaintenance func()
+	HTTP                    *httpapi.Server
+	ML                      *service.ML
+	pool                    *pgxpool.Pool
+	client                  *grpcml.GRPCClient
+	closePassportGC         func()
+	closeWorkGC             func()
+	closeUAMaintenance      func()
+	closeStandSeedRetention func()
 }
 
 func New(ctx context.Context, c config.Config) (*Application, error) {
@@ -185,10 +186,14 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 	}
 	server.TableExports = service.NewTableExports(service.TableExportDependencies{Catalog: server.Catalog, Access: server.Access, ML: server.ML, Integrations: server.Integrations, Checks: server.Checks, FileJobs: server.FileJobs, Events: server.Events, EquipmentPassports: server.EquipmentPassports, WorkRecords: server.WorkRecords, Parameters: server.Parameters}, spreadsheet.TableExportEncoder{})
 	closeUA := buildUAMaintenance(ctx, uaStore, server.UAAccess)
-	return &Application{closeUAMaintenance: closeUA, HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
+	closeRetention := buildStandSeedRetention(ctx, c, store)
+	return &Application{closeStandSeedRetention: closeRetention, closeUAMaintenance: closeUA, HTTP: server, ML: ml, pool: pool, client: client, closePassportGC: closePassportGC, closeWorkGC: closeWorkGC}, nil
 }
 
 func (a *Application) Close() {
+	if a.closeStandSeedRetention != nil {
+		a.closeStandSeedRetention()
+	}
 	if a.closeUAMaintenance != nil {
 		a.closeUAMaintenance()
 	}

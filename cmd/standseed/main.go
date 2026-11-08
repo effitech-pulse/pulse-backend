@@ -96,7 +96,13 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 	config := flags.String("config", "configs/stand-seed-v1.json", "public recipe")
 	lockPath := flags.String("lock", "", "approved lock JSON")
 	stateDir := flags.String("state-dir", "", "private operator state directory")
-	phase := flags.String("phase", "", "catalog, people, upstream, domain, tasks")
+	phase := flags.String("phase", "", "catalog, people, upstream, domain, tasks, model")
+	ownerProfile := flags.String("owner-profile", "", "protected owner provision profile; never used by observe")
+	upstreamDirectory := flags.String("upstream-directory", "", "existing private0700 upstream handoff directory")
+	dataEndpoint := flags.String("data-endpoint", "", "credential-free PostgreSQL endpoint for private Data DSNs")
+	upstreamRecipe := flags.String("upstream-recipe-sha256", "", "exact authoritative Data recipe SHA256")
+	retentionStage := flags.String("retention-stage", "", "explicit handoff, approve or prune")
+	retentionBatch := flags.Int("retention-batch", 1000, "bounded retention keys,1..1000")
 	apply := flags.Bool("apply", false, "explicitly authorize writes")
 	credentialsOut := flags.String("credentials-out", "", "private credential path reused for newly owned81")
 	cycles := flags.Int("max-cycles", 0, "bounded collection cycles")
@@ -131,8 +137,8 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 	if *batchSize < 1 || *batchSize > 25 {
 		return fmt.Errorf("batch-size must be1..25")
 	}
-	if mode == "model" {
-		*phase = "model"
+	if mode == "model" || mode == "collect" || mode == "retention" {
+		*phase = mode
 	}
 	if *cycles < 0 || *cycles > c.Limits.MaxCycles || *deadline < 0 || *deadline > time.Duration(c.Limits.DeadlineSeconds)*time.Second {
 		return fmt.Errorf("operator limits exceed recipe")
@@ -206,11 +212,11 @@ func runWithOperator(args []string, w io.Writer, open standOperatorFactory) erro
 		application.MLTarget = os.Getenv("ML_SERVICE_TARGET")
 		application.MLKey = os.Getenv("ML_SERVICE_API_KEY")
 		application.MLTimeout = 5 * time.Minute
-		if application.MLTarget == "" {
+		if *modelStage == "batch" && mode != "verify" && application.MLTarget == "" {
 			return fmt.Errorf("explicit ML_SERVICE_TARGET required for model stages")
 		}
 	}
-	operator, err := open(ctx, p, bootstrap.StandSeedOperatorOptions{Model: bootstrap.StandSeedModelOptions{Stage: *modelStage, BatchSize: *batchSize, ArchiveDirectory: filepath.Join(*stateDir, "model-inputs"), ExecutionPinPath: *executionPin, ExecutionPinSHA256: *executionPinSHA, PreparationPython: *preparationPython, PreparationSourcesPath: *preparationSources, InstallCaptureGuard: *installCaptureGuard, OwnerDatabaseURL: os.Getenv("STAND_SEED_OWNER_DATABASE_URL")}, DatabaseURL: os.Getenv("STAND_SEED_DATABASE_URL"), TargetID: *targetID, RuntimeEvidencePath: *runtimeEvidence, OperatorCredentialsPath: *operatorCredentials, CredentialsOut: *credentialsOut, RecipeDirectory: *recipeDirectory, RecipeManifestSHA256: *recipeManifestSHA, UAOperatorProfile: *uaOperatorProfile, Application: application})
+	operator, err := open(ctx, p, bootstrap.StandSeedOperatorOptions{OwnerProfileFile: *ownerProfile, Upstream: bootstrap.StandSeedUpstreamOptions{HandoffDirectory: *upstreamDirectory, DataEndpointURI: *dataEndpoint, RecipeSHA256: *upstreamRecipe}, CollectionCycles: *cycles, CollectionDeadline: duration, RetentionStage: *retentionStage, RetentionBatch: *retentionBatch, Model: bootstrap.StandSeedModelOptions{Stage: *modelStage, BatchSize: *batchSize, ArchiveDirectory: filepath.Join(*stateDir, "model-inputs"), ExecutionPinPath: *executionPin, ExecutionPinSHA256: *executionPinSHA, PreparationPython: *preparationPython, PreparationSourcesPath: *preparationSources, InstallCaptureGuard: *installCaptureGuard}, DatabaseURL: os.Getenv("STAND_SEED_DATABASE_URL"), TargetID: *targetID, RuntimeEvidencePath: *runtimeEvidence, OperatorCredentialsPath: *operatorCredentials, CredentialsOut: *credentialsOut, RecipeDirectory: *recipeDirectory, RecipeManifestSHA256: *recipeManifestSHA, UAOperatorProfile: *uaOperatorProfile, Application: application})
 	if err != nil {
 		return err
 	}

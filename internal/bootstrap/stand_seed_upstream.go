@@ -151,23 +151,27 @@ func (s *StandSeedUpstream) Publish(ctx context.Context) (out StandSeedUpstreamH
 
 // Services сохраняет actor context и обычные lease/current-authority пути; ML не подключается.
 func (s *StandSeedUpstream) Services(ctx context.Context) (StandSeedUpstreamServices, error) {
+	return standSeedUpstreamServices(ctx, s.store, s.target)
+}
+
+func standSeedUpstreamServices(ctx context.Context, store *postgres.Repository, target string) (StandSeedUpstreamServices, error) {
 	var out StandSeedUpstreamServices
 	if e := requireStandUpstreamActor(ctx); e != nil {
 		return out, e
 	}
-	progress, e := s.store.StandSeedCollectionProgress(ctx, s.target)
+	progress, e := store.StandSeedCollectionProgress(ctx, target)
 	if e != nil {
 		return out, e
 	}
 	if progress.SourceID == "" {
 		return out, fmt.Errorf("published upstream source required")
 	}
-	scope, e := service.NewFundScope(ctx, s.store, "stand-fleet-v1")
+	scope, e := service.NewFundScope(ctx, store, "stand-fleet-v1")
 	if e != nil {
 		return out, e
 	}
-	integrations := service.NewIntegrations(s.store, telemetry.Connector{AllowedHosts: []string{"stand-data"}}, telemetry.Secrets{}).WithScope(scope)
-	out = StandSeedUpstreamServices{Collection: service.NewStandSeedCollection(s.store, integrations), Retention: s.store, Handoff: s.store}
+	integrations := service.NewIntegrations(store, telemetry.Connector{AllowedHosts: []string{"stand-data"}}, telemetry.Secrets{}).WithScope(scope)
+	out = StandSeedUpstreamServices{Collection: service.NewStandSeedCollection(store, integrations), Retention: store, Handoff: store}
 	return out, nil
 }
 

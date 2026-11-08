@@ -61,7 +61,8 @@ func TestStandSeedModelCaptureCheckpointPublish(t *testing.T) {
 		if e != nil {
 			return nil, e
 		}
-		return domain.WithRBACMode(domain.WithPrincipal(ctx, actor), domain.RBACEnforce), nil
+		digest := sha256.Sum256([]byte(token))
+		return domain.WithUASessionDigest(domain.WithRBACMode(domain.WithPrincipal(ctx, actor), domain.RBACEnforce), hex.EncodeToString(digest[:])), nil
 	}
 	started := time.Now()
 	phase := func(name string) { t.Logf("phase=%s elapsed=%s", name, time.Since(started)) }
@@ -362,6 +363,12 @@ func TestStandSeedModelCaptureCheckpointPublish(t *testing.T) {
 		if e != nil || !report.Completed || report.Status != "published_1100_actual_outcomes" {
 			t.Fatal("real operator targetlock/Reserve/readback", report, e)
 		}
+	}
+	boundedVerify, cancelVerify := context.WithTimeout(ctx, 15*time.Second)
+	verified, verifyErr := operator.ExecuteStandSeedPhase(boundedVerify, "verify", "model", standDomainFixturePlan(t))
+	cancelVerify()
+	if verifyErr != nil || !verified.Completed || verified.Status != "phase_verified" {
+		t.Fatal("current saved model verification", verified, verifyErr)
 	}
 	var successful, actualAlerts int
 	if e = pool.QueryRow(ctx, `SELECT count(*) FROM ml_run WHERE status='done'`).Scan(&successful); e != nil {
