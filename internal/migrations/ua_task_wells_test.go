@@ -16,8 +16,8 @@ func TestUATaskWellsUpgrade28PreservesHistoryAndReceipts(t *testing.T) {
 	}
 	uaWOExec(t, p, `INSERT INTO ua_task_event(task_id,revision,actor_id,action,after_state)SELECT task_id,1,$1,'create','{"well_id":"9007199254740993","kept":"old"}'::jsonb FROM ua_task`, s.Actor)
 	uaWOExec(t, p, `INSERT INTO ua_task_command(actor_id,request_id,fingerprint,task_id,applied_revision,action,changed)SELECT $1,gen_random_uuid(),decode(repeat('ab',32),'hex'),task_id,1,'create',true FROM ua_task`, s.Actor)
-	facts := uaWOSnapshot(t, p, `SELECT jsonb_build_object('events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id)FROM ua_task_event e),'commands',(SELECT jsonb_agg(to_jsonb(c) ORDER BY task_id)FROM ua_task_command c))::text`)
-	before := uaWOSnapshot(t, p, `SELECT jsonb_agg(to_jsonb(t) ORDER BY task_id)::text FROM ua_task t`)
+	facts := uaWOSnapshot(t, p, `SELECT jsonb_build_object('events',(SELECT jsonb_agg((to_jsonb(e)-'actor_kind') ORDER BY event_id)FROM ua_task_event e),'commands',(SELECT jsonb_agg(to_jsonb(c) ORDER BY task_id)FROM ua_task_command c))::text`)
+	before := uaWOSnapshot(t, p, `SELECT jsonb_agg((to_jsonb(t)-'source_kind'-'priority'-'assignment_required'-'completion_conclusion'-'source_cohort_version') ORDER BY task_id)::text FROM ua_task t`)
 	if err := Apply(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -28,10 +28,10 @@ func TestUATaskWellsUpgrade28PreservesHistoryAndReceipts(t *testing.T) {
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM ua_task_well`).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("membership=%d: %v", n, err)
 	}
-	if got := uaWOSnapshot(t, p, `SELECT jsonb_agg(to_jsonb(t) ORDER BY task_id)::text FROM ua_task t`); got != before {
+	if got := uaWOSnapshot(t, p, `SELECT jsonb_agg((to_jsonb(t)-'source_kind'-'priority'-'assignment_required'-'completion_conclusion'-'source_cohort_version') ORDER BY task_id)::text FROM ua_task t`); got != before {
 		t.Fatal("task rows changed")
 	}
-	if got := uaWOSnapshot(t, p, `SELECT jsonb_build_object('events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY event_id)FROM ua_task_event e),'commands',(SELECT jsonb_agg(to_jsonb(c) ORDER BY task_id)FROM ua_task_command c))::text`); got != facts {
+	if got := uaWOSnapshot(t, p, `SELECT jsonb_build_object('events',(SELECT jsonb_agg((to_jsonb(e)-'actor_kind') ORDER BY event_id)FROM ua_task_event e),'commands',(SELECT jsonb_agg(to_jsonb(c) ORDER BY task_id)FROM ua_task_command c))::text`); got != facts {
 		t.Fatal("history or receipts changed")
 	}
 	uaWOExpectedSQLFailure(t, p, "23505", `INSERT INTO ua_task_well SELECT task_id,well_id,2 FROM ua_task_well LIMIT 1`)

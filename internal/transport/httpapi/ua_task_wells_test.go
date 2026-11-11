@@ -49,3 +49,24 @@ func TestUATaskWellsInvalidHTTPStatusCompatibility(t *testing.T) {
 		}
 	}
 }
+
+func TestModelTaskCompletionHTTPFields(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"request_id":"r","expected_revision":"1","action":"complete","completion_note":"Готово","completion_conclusion":"confirmed"}`, true},
+		{`{"request_id":"r","expected_revision":"1","action":"start","completion_conclusion":"confirmed"}`, false},
+		{`{"request_id":"r","expected_revision":"1","action":"complete","completion_note":"Готово","priority":"high"}`, false},
+		{`{"request_id":"r","visibility":"personal","title":"T","description":"","due_date":"2026-11-20","well_ids":[],"source_kind":"model_alert"}`, false},
+	} {
+		var dto uaTaskMutationDTO
+		e := json.Unmarshal([]byte(tc.body), &dto)
+		if e == nil {
+			e = dto.validateUA()
+		}
+		if (e == nil) != tc.ok {
+			t.Errorf("%s: %v", tc.body, e)
+		}
+	}
+}

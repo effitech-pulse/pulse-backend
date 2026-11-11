@@ -138,7 +138,7 @@ func (r *Repository) TaskHistory(ctx context.Context, s domain.UAScope, id int64
 	if e != nil {
 		return out, e
 	}
-	query := sqlBuilder.Select("event_id", "revision", "action", "recorded_at", "actor_id", "reason", "before_state", "after_state").From("ua_task_event").Where(sq.Eq{"task_id": id})
+	query := sqlBuilder.Select("event_id", "revision", "action", "recorded_at", "actor_id", "CASE WHEN actor_id IS NULL AND actor_kind='personal' THEN 'unknown' ELSE actor_kind END", "reason", "before_state", "after_state").From("ua_task_event").Where(sq.Eq{"task_id": id})
 	if q.AfterID > 0 {
 		query = query.Where(sq.Lt{"revision": q.AfterID})
 	}
@@ -160,7 +160,7 @@ func (r *Repository) TaskHistory(ctx context.Context, s domain.UAScope, id int64
 	for rows.Next() {
 		var row eventRow
 		var at time.Time
-		if e = rows.Scan(&row.event.EventID, &row.event.TaskRevision, &row.event.Action, &at, &row.actor, &row.event.Reason, &row.before, &row.after); e != nil {
+		if e = rows.Scan(&row.event.EventID, &row.event.TaskRevision, &row.event.Action, &at, &row.actor, &row.event.ActorKind, &row.event.Reason, &row.before, &row.after); e != nil {
 			rows.Close()
 			return out, e
 		}
@@ -353,6 +353,12 @@ func (r *Repository) ListUAEmployees(ctx context.Context, s domain.UAScope, q do
 func uaReadTaskHistoryState(raw []byte, state *domain.UATaskHistoryState) error {
 	if e := json.Unmarshal(raw, state); e != nil {
 		return e
+	}
+	if state.SourceKind == "" {
+		state.SourceKind = domain.TaskSourceManual
+	}
+	if state.Priority == "" {
+		state.Priority = domain.TaskPriorityNormal
 	}
 	var marker struct {
 		Erased bool `json:"erased"`

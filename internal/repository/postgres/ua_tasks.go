@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -86,7 +87,7 @@ func (r *Repository) uaTaskFrame(ctx context.Context, tx pgx.Tx, s domain.UAScop
 	return v, nil
 }
 func uaTaskColumns() string {
-	return `t.task_id,t.revision,t.visibility,t.status,t.title,t.description,to_char(t.due_date,'YYYY-MM-DD'),t.creator_id,t.assignee_id,t.org_kind,t.ngdu_id,t.department_id,t.app_scope,t.cohort_version,t.well_id,t.created_at,t.updated_at,t.started_at,t.terminal_at,t.completion_kind,t.completion_note`
+	return `t.task_id,t.revision,t.visibility,t.status,t.title,t.description,to_char(t.due_date,'YYYY-MM-DD'),t.creator_id,t.assignee_id,t.org_kind,t.ngdu_id,t.department_id,t.app_scope,t.cohort_version,t.well_id,t.created_at,t.updated_at,t.started_at,t.terminal_at,t.completion_kind,t.completion_note,t.source_kind,t.priority,t.assignment_required,t.source_cohort_version,t.completion_conclusion`
 }
 func (r *Repository) uaLoadTask(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, id int64, lock bool) (domain.UATask, error) {
 	q := sqlBuilder.Select(uaTaskColumns()).From("ua_task t").Where(sq.Eq{"t.task_id": id}).Where(uaTaskPredicate(a, s, "t"))
@@ -104,12 +105,17 @@ func (r *Repository) uaLoadTask(ctx context.Context, tx pgx.Tx, s domain.UAScope
 	var created, updated time.Time
 	var started, terminal *time.Time
 	var kind, note *string
-	e = tx.QueryRow(ctx, raw, args...).Scan(&out.ID, &out.Revision, &out.Visibility, &out.Status, &out.Title, &out.Description, &out.DueDate, &creator, &assignee, &out.Organization.Kind, &out.Organization.NGDUID, &out.Organization.DepartmentID, &out.AppScope, &out.CohortVersion, &out.WellID, &created, &updated, &started, &terminal, &kind, &note)
+	var source *string
+	var conclusion *domain.TaskConclusion
+	e = tx.QueryRow(ctx, raw, args...).Scan(&out.ID, &out.Revision, &out.Visibility, &out.Status, &out.Title, &out.Description, &out.DueDate, &creator, &assignee, &out.Organization.Kind, &out.Organization.NGDUID, &out.Organization.DepartmentID, &out.AppScope, &out.CohortVersion, &out.WellID, &created, &updated, &started, &terminal, &kind, &note, &out.SourceKind, &out.Priority, &out.AssignmentRequired, &source, &conclusion)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return out, domain.UAErrorf(domain.Missing, "resource_unavailable")
 	}
 	if e != nil {
 		return out, e
+	}
+	if source != nil {
+		out.SourceCohortVersion = *source
 	}
 	if creator != nil {
 		out.CreatorID = *creator
@@ -128,7 +134,7 @@ func (r *Repository) uaLoadTask(ctx context.Context, tx pgx.Tx, s domain.UAScope
 		out.TerminalAt = &v
 	}
 	if kind != nil {
-		out.Completion = &domain.UATaskCompletion{Kind: *kind, Note: note}
+		out.Completion = &domain.UATaskCompletion{Kind: *kind, Note: note, Conclusion: conclusion}
 	}
 	out.Timezone = domain.UATimezone
 	out.Overdue = domain.UATaskOverdue(out, uaNow(s))
@@ -216,12 +222,23 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if e != nil {
 		return e
 	}
+	if e = r.modelTaskSourceTx(ctx, tx, s, a, t); e != nil {
+		return e
+	}
 	t.Actions = domain.UATaskCurrentActions(*t, auth)
+	if t.SourceKind == domain.TaskSourceModelAlert && a.Require("alerts.review") != nil {
+		t.Actions.Start = false
+		t.Actions.Complete = false
+	}
 	return nil
 }
 func (r *Repository) uaTaskActions(ctx context.Context, tx pgx.Tx, s domain.UAScope, a domain.AuthorizationSnapshot, t domain.UATask) (domain.UATaskAuthority, error) {
 	out := domain.UATaskAuthority{ActorID: *s.Principal.AccountID, Self: a.Require(domain.UATasksSelf) == nil, AssigneeActive: t.Assignee != nil && t.Assignee.Active}
 	if t.Visibility == "managed" && a.Require(domain.UATasksEmployeeManage) == nil {
+		if t.AssignmentRequired && t.AssigneeID == out.ActorID {
+			out.Manage = true
+			return out, nil
+		}
 		q := sqlBuilder.Select("t.task_id").From("ua_task t").Where(sq.Eq{"t.task_id": t.ID}).Where(uaOrgPredicate(a.Organization, "t")).Where(uaGrantPredicate(out.ActorID, domain.UATasksEmployeeManage, s, "t"))
 		raw, args, e := build(q)
 		if e != nil {
@@ -472,6 +489,9 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 	if e != nil {
 		return out, e
 	}
+	if e = lockModelTaskState(ctx, tx, id); e != nil {
+		return out, e
+	}
 	t, e := r.uaLoadTask(ctx, tx, s, v.Authorization, id, true)
 	if e != nil {
 		return out, e
@@ -502,6 +522,15 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 	}
 	var org *domain.OrganizationScope
 	if in.Action == "reassign" {
+		if t.SourceKind == domain.TaskSourceModelAlert {
+			target, e := authorization(ctx, tx, *in.AssigneeID)
+			if e != nil {
+				return out, e
+			}
+			if target.Require(domain.UATasksSelf, "wells.read", "alerts.read", "alerts.review") != nil {
+				return out, domain.UAErrorf(domain.Forbidden, "permission_required")
+			}
+		}
 		if !authority.Manage {
 			return out, domain.UAErrorf(domain.Forbidden, "permission_required")
 		}
@@ -515,6 +544,9 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 		org = &o
 	}
 	if in.Action == "edit" {
+		if t.SourceKind == domain.TaskSourceModelAlert && !slices.Equal(domain.UATaskWellIDs(t), domain.UATaskInputIDs(in.WellID, in.WellIDs, in.WellsInput)) {
+			return out, domain.UAErrorf(domain.Invalid, "immutable_model_task_source")
+		}
 		if !in.WellsInput && len(t.Wells) > 1 {
 			return out, domain.UAErrorf(domain.Duplicate, "multiwell_client_required")
 		}
@@ -532,6 +564,15 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			return out, domain.UAErrorf(domain.Duplicate, "result_unavailable")
 		}
 	}
+	if t.SourceKind == domain.TaskSourceModelAlert && in.Action == "reopen" {
+		var conflict bool
+		if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM ua_task WHERE task_id<>$1 AND source_kind='model_alert' AND app_scope=$2 AND cohort_version=$3 AND source_cohort_version=$4 AND well_id=$5 AND status IN('assigned','in_progress') AND assignee_id IS NOT NULL)`, t.ID, t.AppScope, t.CohortVersion, t.SourceCohortVersion, t.WellID).Scan(&conflict); e != nil {
+			return out, e
+		}
+		if conflict {
+			return out, domain.UAErrorf(domain.Duplicate, "active_model_task_exists")
+		}
+	}
 	change, e := domain.TransitionUATask(t, in, authority, uaNow(s))
 	if e != nil {
 		return out, e
@@ -541,19 +582,29 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			return out, e
 		}
 	}
+	if e = r.syncModelTaskReviewTx(ctx, tx, t, in, *s.Principal.AccountID, uaNow(s)); e != nil {
+		return out, e
+	}
 	next := change.Task
 	if org != nil {
 		next.Organization = *org
 	}
 	if change.Changed {
 		var kind, note *string
+		var conclusion *domain.TaskConclusion
 		if next.Completion != nil {
 			kind = &next.Completion.Kind
 			note = next.Completion.Note
+			conclusion = next.Completion.Conclusion
 		}
-		_, e = tx.Exec(ctx, `UPDATE ua_task SET revision=$2,status=$3,title=$4,description=$5,due_date=$6::date,assignee_id=$7,well_id=$8,started_at=$9::timestamptz,terminal_at=$10::timestamptz,updated_at=$11,completion_kind=$12,completion_note=$13,org_kind=$14,ngdu_id=$15,department_id=$16 WHERE task_id=$1`, next.ID, next.Revision, next.Status, next.Title, next.Description, next.DueDate, next.AssigneeID, next.WellID, next.StartedAt, next.TerminalAt, uaNow(s), kind, note, next.Organization.Kind, next.Organization.NGDUID, next.Organization.DepartmentID)
+		_, e = tx.Exec(ctx, `UPDATE ua_task SET revision=$2,status=$3,title=$4,description=$5,due_date=$6::date,assignee_id=$7,well_id=$8,started_at=$9::timestamptz,terminal_at=$10::timestamptz,updated_at=$11,completion_kind=$12,completion_note=$13,org_kind=$14,ngdu_id=$15,department_id=$16,completion_conclusion=$17,assignment_required=$18 WHERE task_id=$1`, next.ID, next.Revision, next.Status, next.Title, next.Description, next.DueDate, next.AssigneeID, next.WellID, next.StartedAt, next.TerminalAt, uaNow(s), kind, note, next.Organization.Kind, next.Organization.NGDUID, next.Organization.DepartmentID, conclusion, next.AssignmentRequired)
 		if e != nil {
 			return out, e
+		}
+		if next.SourceKind == domain.TaskSourceModelAlert && in.Action == "reopen" {
+			if _, e = tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=$5 WHERE app_scope=$1 AND cohort_version=$2 AND source_cohort_version=$3 AND well_id=$4`, next.AppScope, next.CohortVersion, next.SourceCohortVersion, next.WellID, next.ID); e != nil {
+				return out, e
+			}
 		}
 		if in.Action == "edit" {
 			if e = uaWriteTaskWells(ctx, tx, next.ID, domain.UATaskWellIDs(next)); e != nil {

@@ -163,6 +163,14 @@ var uaErasureDeletes = []struct{ table, predicate string }{
 
 func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time, batch int64) (int64, error) {
 	changed := int64(0)
+	if tag, e := tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=NULL WHERE ctid IN(SELECT s.ctid FROM ua_model_task_state s JOIN ua_task t ON t.task_id=s.open_task_id WHERE t.assignee_id=$1 ORDER BY s.app_scope,s.cohort_version,s.source_cohort_version,s.well_id LIMIT $2 FOR UPDATE OF s)`, subject, batch); e != nil {
+		return changed, e
+	} else {
+		changed += tag.RowsAffected()
+		if changed == batch {
+			return changed, nil
+		}
+	}
 	for _, step := range uaErasureDeletes {
 		if changed == batch {
 			return changed, nil
@@ -178,7 +186,7 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 		return changed, nil
 	}
 	// All authored/subject-containing snapshots lose free text when provenance is inseparable.
-	tag, e := tx.Exec(ctx, `UPDATE ua_task_event e SET actor_id=CASE WHEN actor_id=$1 THEN NULL ELSE actor_id END,reason=NULL,before_state=CASE WHEN before_state IS NULL THEN NULL ELSE jsonb_build_object('status',before_state->'status','due_date',before_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)END,after_state=jsonb_build_object('status',after_state->'status','due_date',after_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)WHERE ctid IN(SELECT ctid FROM ua_task_event WHERE task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(actor_id=$1 OR NOT COALESCE((after_state->>'erased')::boolean,false))LIMIT $2)`, subject, batch-changed)
+	tag, e := tx.Exec(ctx, `UPDATE ua_task_event e SET actor_kind=CASE WHEN actor_id=$1 THEN 'unknown' ELSE actor_kind END,actor_id=CASE WHEN actor_id=$1 THEN NULL ELSE actor_id END,reason=NULL,before_state=CASE WHEN before_state IS NULL THEN NULL ELSE jsonb_build_object('status',before_state->'status','due_date',before_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)END,after_state=jsonb_build_object('status',after_state->'status','due_date',after_state->'due_date','assignee',NULL,'title','Участник удалён','description','','well_id',NULL,'wells','[]'::jsonb,'wells_unavailable',true,'completion',NULL,'links','[]'::jsonb,'erased',true)WHERE ctid IN(SELECT ctid FROM ua_task_event WHERE task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(actor_id=$1 OR NOT COALESCE((after_state->>'erased')::boolean,false))LIMIT $2)`, subject, batch-changed)
 	if e != nil {
 		return changed, e
 	}
@@ -186,7 +194,7 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 	if changed == batch {
 		return changed, nil
 	}
-	tag, e = tx.Exec(ctx, `UPDATE ua_task SET creator_id=CASE WHEN creator_id=$1 THEN NULL ELSE creator_id END,assignee_id=CASE WHEN assignee_id=$1 THEN NULL ELSE assignee_id END,title='Участник удалён',description='',completion_note=NULL WHERE ctid IN(SELECT ctid FROM ua_task WHERE visibility='managed' AND task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(creator_id=$1 OR assignee_id=$1 OR title<>'Участник удалён' OR description<>'' OR completion_note IS NOT NULL)LIMIT $2)`, subject, batch-changed)
+	tag, e = tx.Exec(ctx, `UPDATE ua_task SET creator_id=CASE WHEN creator_id=$1 THEN NULL ELSE creator_id END,assignee_id=CASE WHEN assignee_id=$1 THEN NULL ELSE assignee_id END,title='Участник удалён',description='',completion_note=NULL,completion_conclusion=NULL WHERE ctid IN(SELECT ctid FROM ua_task WHERE visibility='managed' AND task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(creator_id=$1 OR assignee_id=$1 OR title<>'Участник удалён' OR description<>'' OR completion_note IS NOT NULL)LIMIT $2)`, subject, batch-changed)
 	if e != nil {
 		return changed, e
 	}

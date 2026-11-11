@@ -23,16 +23,19 @@ type db interface {
 }
 
 type Repository struct {
-	uaOperatorProfile     *domain.UAOperatorDBProfile
-	uaCapture             *uaCaptureState
-	pool                  *pgxpool.Pool
-	auditRetentionDays    int
-	legacyResearchUnbound bool
-	fileJobPolicy         *domain.FileJobPolicy
-	cohortJobPolicy       *domain.CohortJobPolicy
-	cohortClaims          *cohortClaimRegistry
-	collectionJobPolicy   *domain.CollectionPolicy
-	collectionClaims      *collectionClaimRegistry
+	modelAlertTasksEnabled bool
+	modelTaskAppScope      string
+	modelTaskCohortVersion string
+	uaOperatorProfile      *domain.UAOperatorDBProfile
+	uaCapture              *uaCaptureState
+	pool                   *pgxpool.Pool
+	auditRetentionDays     int
+	legacyResearchUnbound  bool
+	fileJobPolicy          *domain.FileJobPolicy
+	cohortJobPolicy        *domain.CohortJobPolicy
+	cohortClaims           *cohortClaimRegistry
+	collectionJobPolicy    *domain.CollectionPolicy
+	collectionClaims       *collectionClaimRegistry
 }
 
 func New(pool *pgxpool.Pool) *Repository {

@@ -258,3 +258,9 @@ Runtime UA authority/capture сверяют независимый exact sequenc
 nonblocking TryCurrent: никакого ожидания flock при уже взятых DB locks.
 Restore-open держит исходный ledger flock через финальный bounded DB commit;
 явное открытие выставляет только restore_ready, feature gates остаются выключены.
+
+## Автоматические модельные задачи · schema31
+
+Общий cohort publication seam атомарно связывает alerts с UA task episode;
+внешний task namespace отделён от source cohort. [Контракт и locks](model-alert-tasks.md),
+[редактируемые Current/Proposed страницы](model-alert-tasks.drawio). Новых containers нет.

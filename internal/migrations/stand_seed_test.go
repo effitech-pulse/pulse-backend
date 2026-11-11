@@ -17,13 +17,13 @@ func TestStandSeedUpgrade29AndReapplyPreservesOldContext(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		uaWOExec(t, p, `INSERT INTO ua_task(creator_id,assignee_id,visibility,title,description,due_date,org_kind,app_scope,cohort_version)VALUES($1,$1,'personal','Keep','Old task','2026-11-20','organization','cohort','dev100-v1')`, s.Actor)
 	}
-	before := uaWOSnapshot(t, p, `SELECT jsonb_build_object('tasks',(SELECT jsonb_agg(to_jsonb(t) ORDER BY task_id) FROM ua_task t),'grants',(SELECT jsonb_agg(to_jsonb(g)) FROM ua_employee_grant g),'notice',(SELECT jsonb_agg(to_jsonb(n)) FROM ua_policy_notice n),'manifest',(SELECT manifest_sha256 FROM app_cohort WHERE version='dev100-v1'))::text`)
+	before := uaWOSnapshot(t, p, `SELECT jsonb_build_object('tasks',(SELECT jsonb_agg((to_jsonb(t)-'source_kind'-'priority'-'assignment_required'-'completion_conclusion'-'source_cohort_version') ORDER BY task_id) FROM ua_task t),'grants',(SELECT jsonb_agg(to_jsonb(g)) FROM ua_employee_grant g),'notice',(SELECT jsonb_agg(to_jsonb(n)) FROM ua_policy_notice n),'manifest',(SELECT manifest_sha256 FROM app_cohort WHERE version='dev100-v1'))::text`)
 	for i := 0; i < 2; i++ {
 		if e := Apply(ctx, p); e != nil {
 			t.Fatal(e)
 		}
 	}
-	after := uaWOSnapshot(t, p, `SELECT jsonb_build_object('tasks',(SELECT jsonb_agg(to_jsonb(t) ORDER BY task_id) FROM ua_task t),'grants',(SELECT jsonb_agg(to_jsonb(g)) FROM ua_employee_grant g),'notice',(SELECT jsonb_agg(to_jsonb(n)) FROM ua_policy_notice n),'manifest',(SELECT manifest_sha256 FROM app_cohort WHERE version='dev100-v1'))::text`)
+	after := uaWOSnapshot(t, p, `SELECT jsonb_build_object('tasks',(SELECT jsonb_agg((to_jsonb(t)-'source_kind'-'priority'-'assignment_required'-'completion_conclusion'-'source_cohort_version') ORDER BY task_id) FROM ua_task t),'grants',(SELECT jsonb_agg(to_jsonb(g)) FROM ua_employee_grant g),'notice',(SELECT jsonb_agg(to_jsonb(n)) FROM ua_policy_notice n),'manifest',(SELECT manifest_sha256 FROM app_cohort WHERE version='dev100-v1'))::text`)
 	if before != after {
 		t.Fatal("old UA context rows changed")
 	}

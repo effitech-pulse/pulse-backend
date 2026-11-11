@@ -23,6 +23,7 @@ var featureMigrations = []featureMigration{
 	{Version: 28, SQL: uaSchema, Validate: validateUASchema},
 	{Version: 29, SQL: uaTaskWellsSchema, Validate: validateUATaskWellsSchema},
 	{Version: 30, SQL: standSeedSchema, Validate: validateStandSeedSchema},
+	{Version: 31, SQL: modelAlertTasksSchema, Validate: validateModelAlertTasksSchema},
 }
 
 // RegisteredVersions возвращает точные ID миграций текущего checkout, включая разрывы.

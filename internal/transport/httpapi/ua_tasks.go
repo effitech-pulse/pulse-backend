@@ -12,21 +12,22 @@ import (
 )
 
 type uaTaskMutationDTO struct {
-	RequestID        *string                    `json:"request_id"`
-	ExpectedRevision *uaID                      `json:"expected_revision"`
-	Action           *string                    `json:"action"`
-	Visibility       *string                    `json:"visibility"`
-	AssigneeID       *uaID                      `json:"assignee_id"`
-	Title            *string                    `json:"title"`
-	Description      *string                    `json:"description"`
-	DueDate          *string                    `json:"due_date"`
-	WellIDs          []uaID                     `json:"well_ids"`
-	WellID           *uaID                      `json:"well_id"`
-	CompletionNote   *string                    `json:"completion_note"`
-	Reason           *string                    `json:"reason"`
-	ResultToken      *string                    `json:"result_token"`
-	LinkID           *uaID                      `json:"link_id"`
-	Fields           map[string]json.RawMessage `json:"-"`
+	RequestID            *string                    `json:"request_id"`
+	ExpectedRevision     *uaID                      `json:"expected_revision"`
+	Action               *string                    `json:"action"`
+	Visibility           *string                    `json:"visibility"`
+	AssigneeID           *uaID                      `json:"assignee_id"`
+	Title                *string                    `json:"title"`
+	Description          *string                    `json:"description"`
+	DueDate              *string                    `json:"due_date"`
+	WellIDs              []uaID                     `json:"well_ids"`
+	WellID               *uaID                      `json:"well_id"`
+	CompletionConclusion *string                    `json:"completion_conclusion"`
+	CompletionNote       *string                    `json:"completion_note"`
+	Reason               *string                    `json:"reason"`
+	ResultToken          *string                    `json:"result_token"`
+	LinkID               *uaID                      `json:"link_id"`
+	Fields               map[string]json.RawMessage `json:"-"`
 }
 
 func (v *uaTaskMutationDTO) UnmarshalJSON(b []byte) error {
@@ -39,7 +40,7 @@ func (v *uaTaskMutationDTO) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &v.Fields)
 }
 func (v *uaTaskMutationDTO) uaFields() []string {
-	return []string{"request_id", "expected_revision", "action", "visibility", "assignee_id", "title", "description", "due_date", "well_id", "well_ids", "completion_note", "reason", "result_token", "link_id"}
+	return []string{"request_id", "expected_revision", "action", "visibility", "assignee_id", "title", "description", "due_date", "well_id", "well_ids", "completion_note", "completion_conclusion", "reason", "result_token", "link_id"}
 }
 func (v *uaTaskMutationDTO) validateUA() error {
 	bad := func() error { return domain.UAErrorf(domain.Invalid, "invalid_request") }
@@ -92,6 +93,9 @@ func (v *uaTaskMutationDTO) validateUA() error {
 		}
 	}
 	for key, b := range v.Fields {
+		if key == "completion_conclusion" && v.Action != nil && *v.Action == "complete" && v.CompletionConclusion != nil {
+			continue
+		}
 		if !slices.Contains(required, key) || string(b) == "null" && !slices.Contains(nullable, key) {
 			return bad()
 		}
@@ -200,7 +204,7 @@ func (s *Server) uaTaskCommand(c *gin.Context) error {
 		link = int64(*v.LinkID)
 	}
 	s.uaRequestOrigin(c, domain.UAActionID("ua_tasks."+uaString(v.Action)))
-	out, e := s.UATasks.Command(c.Request.Context(), id, domain.UATaskCommand{RequestID: uaString(v.RequestID), ExpectedRevision: int64(*v.ExpectedRevision), Action: uaString(v.Action), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), WellIDs: v.wellIDs(), WellsInput: v.Fields["well_ids"] != nil, AssigneeID: uaInt(v.AssigneeID), CompletionNote: v.CompletionNote, Reason: uaString(v.Reason), ResultToken: uaString(v.ResultToken), LinkID: link})
+	out, e := s.UATasks.Command(c.Request.Context(), id, domain.UATaskCommand{RequestID: uaString(v.RequestID), ExpectedRevision: int64(*v.ExpectedRevision), Action: uaString(v.Action), Title: uaString(v.Title), Description: uaString(v.Description), DueDate: uaString(v.DueDate), WellID: uaInt(v.WellID), WellIDs: v.wellIDs(), WellsInput: v.Fields["well_ids"] != nil, AssigneeID: uaInt(v.AssigneeID), CompletionNote: v.CompletionNote, CompletionConclusion: v.CompletionConclusion, Reason: uaString(v.Reason), ResultToken: uaString(v.ResultToken), LinkID: link})
 	return respond(c, 200, out, e)
 }
 func (s *Server) uaTaskGet(c *gin.Context) error {

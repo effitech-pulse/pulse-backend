@@ -234,3 +234,10 @@ ACL inspector — фиксированный `/bin/ls` на macOS или `/usr/b
 проверяются отдельно при упаковке/развёртывании. Синтетические тесты с injected
 fixture trust этого deployment prerequisite не подтверждают. Дневной sweep
 вызывается внешним scheduler с защищённым профилем; API не получает operator secret.
+
+## Автоматические модельные задачи
+
+`MODEL_ALERT_TASKS_ENABLED=false` — default-off. true подключает создание managed
+задач к обоим cohort publishers. Внешние APP_SCOPE/COHORT_VERSION задают namespace
+доски до ML-only override. Нужны schema31, действующие UA policy/tasks/restore и ledger;
+отказ guard откатывает публикацию. [Активация и rollback](model-alert-tasks.md).

@@ -121,6 +121,10 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		return domain.Review{}, err
 	}
 	defer tx.Rollback(ctx)
+	modelTask, err := r.modelTaskForDirectReview(ctx, tx, target)
+	if err != nil {
+		return domain.Review{}, err
+	}
 	if target.Kind != "file_check" {
 		permission := domain.Permission("checks.review")
 		if target.Kind == "alert" {
@@ -224,6 +228,9 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		if err != nil {
 			return domain.Review{}, err
 		}
+	}
+	if err = r.syncDirectReviewTaskTx(ctx, tx, modelTask, in, now); err != nil {
+		return domain.Review{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return domain.Review{}, err

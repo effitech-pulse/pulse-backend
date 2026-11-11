@@ -157,6 +157,7 @@ func OpenUAOperator(ctx context.Context, path string, createLedger bool) (*UAOpe
 		pool.Close()
 		return nil, errors.New("operator ledger unavailable")
 	}
+	r.WithUALedgerGuard(ledger)
 	operator, e := service.NewUAOperator(r, ledger, nil)
 	if e != nil {
 		pool.Close()

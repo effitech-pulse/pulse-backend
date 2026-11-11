@@ -31001,6 +31001,21 @@
                 "type": "null"
               }
             ]
+          },
+          "conclusion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "not_confirmed",
+                  "inconclusive"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -31329,6 +31344,33 @@
               "$ref": "#/components/schemas/UATaskWellLocation"
             },
             "description": "Current fully authorized member locations in numeric well_id order; never part of history/snapshot."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "high"
+            ]
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "model_alert"
+            ]
+          },
+          "assignment_required": {
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelTaskSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -31353,7 +31395,11 @@
           "links",
           "actions",
           "wells",
-          "well_locations"
+          "well_locations",
+          "priority",
+          "source_kind",
+          "assignment_required",
+          "source"
         ],
         "additionalProperties": false
       },
@@ -31699,6 +31745,14 @@
                     "type": "null"
                   }
                 ]
+              },
+              "completion_conclusion": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "not_confirmed",
+                  "inconclusive"
+                ]
               }
             },
             "required": [
@@ -31707,7 +31761,8 @@
               "action",
               "completion_note"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "For model_alert tasks completion_conclusion and a nonblank completion_note are mandatory even with an available personal result. Manual task behavior is unchanged."
           },
           {
             "type": "object",
@@ -32081,6 +32136,23 @@
           },
           "wells_unavailable": {
             "type": "boolean"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "high"
+            ]
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "model_alert"
+            ]
+          },
+          "assignment_required": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -32113,7 +32185,10 @@
             "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
           },
           "action": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "source_update"
+            ]
           },
           "recorded_at": {
             "type": "string",
@@ -32152,6 +32227,14 @@
                 "type": "null"
               }
             ]
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "system",
+              "unknown"
+            ]
           }
         },
         "required": [
@@ -32162,7 +32245,8 @@
           "actor",
           "before",
           "after",
-          "reason"
+          "reason",
+          "actor_kind"
         ],
         "additionalProperties": false
       },
@@ -33913,6 +33997,107 @@
           "assessment_validity"
         ],
         "description": "Independent deterministic rules, not a failure forecast. Bound to input/provenance, exact latest timeline window and accepted policy. Invalid/absent/null is unavailable; binary ML fields are unchanged. Envelope <=16384 UTF-8 JSON and protobuf bytes."
+      },
+      "ModelTaskSource": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "model_alert"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable"
+            ]
+          },
+          "first_alert_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_alert_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_cohort_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "watch",
+                  "alert"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alert_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "kind",
+          "availability",
+          "first_alert_id",
+          "latest_alert_id",
+          "first_run_id",
+          "latest_run_id",
+          "source_cohort_version",
+          "verdict",
+          "alert_count"
+        ],
+        "additionalProperties": false,
+        "description": "Current alerts.read and scoped well ACL apply. Unavailable source returns null references/verdict and count=0. First source references are immutable."
       }
     },
     "securitySchemes": {

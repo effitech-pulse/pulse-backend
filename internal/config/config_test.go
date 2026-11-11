@@ -160,3 +160,22 @@ func TestUAIngestLimitsCannotExpandCapacity(t *testing.T) {
 		t.Fatal(c.UAAccountEventsPerDay, e)
 	}
 }
+
+func TestModelAlertTasksDefaultOffAndStrictBoolean(t *testing.T) {
+	t.Setenv("APP_SCOPE", "research")
+	t.Setenv("COHORT_VERSION", "")
+	t.Setenv("MODEL_ALERT_TASKS_ENABLED", "false")
+	c, e := Load()
+	if e != nil || c.ModelAlertTasksEnabled {
+		t.Fatal(c, e)
+	}
+	t.Setenv("MODEL_ALERT_TASKS_ENABLED", "true")
+	c, e = Load()
+	if e != nil || !c.ModelAlertTasksEnabled {
+		t.Fatal(c, e)
+	}
+	t.Setenv("MODEL_ALERT_TASKS_ENABLED", "typo")
+	if _, e = Load(); e == nil {
+		t.Fatal("invalid switch accepted")
+	}
+}

@@ -18,8 +18,9 @@ type UATaskWell struct {
 	Number *string `json:"number"`
 }
 type UATaskCompletion struct {
-	Kind string  `json:"kind"`
-	Note *string `json:"note"`
+	Kind       string          `json:"kind"`
+	Conclusion *TaskConclusion `json:"conclusion,omitempty"`
+	Note       *string         `json:"note"`
 }
 type UATaskActions struct {
 	Start    bool `json:"start"`
@@ -52,34 +53,39 @@ type UAResultSummary struct {
 	OpenToken        string      `json:"open_token"`
 }
 type UATask struct {
-	ID              int64                `json:"task_id,string"`
-	Revision        int64                `json:"revision,string"`
-	Visibility      string               `json:"visibility"`
-	Title           string               `json:"title"`
-	Description     string               `json:"description"`
-	Creator         *UAEmployee          `json:"creator"`
-	Assignee        *UAEmployee          `json:"assignee"`
-	DueDate         string               `json:"due_date"`
-	Timezone        string               `json:"timezone"`
-	Overdue         bool                 `json:"overdue"`
-	Status          string               `json:"status"`
-	WellLocations   []UATaskWellLocation `json:"well_locations"`
-	Wells           []UATaskWell         `json:"wells"`
-	Well            *UATaskWell          `json:"well"`
-	WellUnavailable bool                 `json:"well_unavailable"`
-	CreatedAt       string               `json:"created_at"`
-	UpdatedAt       string               `json:"updated_at"`
-	StartedAt       *string              `json:"started_at"`
-	TerminalAt      *string              `json:"terminal_at"`
-	Completion      *UATaskCompletion    `json:"completion"`
-	Links           []UAResultLink       `json:"links"`
-	Actions         UATaskActions        `json:"actions"`
-	CreatorID       int64                `json:"-"`
-	AssigneeID      int64                `json:"-"`
-	WellID          *int64               `json:"-"`
-	Organization    OrganizationScope    `json:"-"`
-	AppScope        string               `json:"-"`
-	CohortVersion   string               `json:"-"`
+	Priority            TaskPriority         `json:"priority"`
+	SourceKind          TaskSourceKind       `json:"source_kind"`
+	AssignmentRequired  bool                 `json:"assignment_required"`
+	Source              *ModelTaskSource     `json:"source"`
+	SourceCohortVersion string               `json:"-"`
+	ID                  int64                `json:"task_id,string"`
+	Revision            int64                `json:"revision,string"`
+	Visibility          string               `json:"visibility"`
+	Title               string               `json:"title"`
+	Description         string               `json:"description"`
+	Creator             *UAEmployee          `json:"creator"`
+	Assignee            *UAEmployee          `json:"assignee"`
+	DueDate             string               `json:"due_date"`
+	Timezone            string               `json:"timezone"`
+	Overdue             bool                 `json:"overdue"`
+	Status              string               `json:"status"`
+	WellLocations       []UATaskWellLocation `json:"well_locations"`
+	Wells               []UATaskWell         `json:"wells"`
+	Well                *UATaskWell          `json:"well"`
+	WellUnavailable     bool                 `json:"well_unavailable"`
+	CreatedAt           string               `json:"created_at"`
+	UpdatedAt           string               `json:"updated_at"`
+	StartedAt           *string              `json:"started_at"`
+	TerminalAt          *string              `json:"terminal_at"`
+	Completion          *UATaskCompletion    `json:"completion"`
+	Links               []UAResultLink       `json:"links"`
+	Actions             UATaskActions        `json:"actions"`
+	CreatorID           int64                `json:"-"`
+	AssigneeID          int64                `json:"-"`
+	WellID              *int64               `json:"-"`
+	Organization        OrganizationScope    `json:"-"`
+	AppScope            string               `json:"-"`
+	CohortVersion       string               `json:"-"`
 }
 type UATaskCreate struct {
 	RequestID   string
@@ -93,20 +99,21 @@ type UATaskCreate struct {
 	WellsInput  bool    `json:"-"`
 }
 type UATaskCommand struct {
-	RequestID        string
-	ExpectedRevision int64
-	Action           string
-	Title            string
-	Description      string
-	DueDate          string
-	WellID           *int64
-	AssigneeID       *int64
-	CompletionNote   *string
-	Reason           string
-	ResultToken      string
-	LinkID           int64
-	WellIDs          []int64 `json:"-"`
-	WellsInput       bool    `json:"-"`
+	RequestID            string
+	ExpectedRevision     int64
+	Action               string
+	Title                string
+	Description          string
+	DueDate              string
+	WellID               *int64
+	AssigneeID           *int64
+	CompletionConclusion *string `json:",omitempty"`
+	CompletionNote       *string
+	Reason               string
+	ResultToken          string
+	LinkID               int64
+	WellIDs              []int64 `json:"-"`
+	WellsInput           bool    `json:"-"`
 }
 type UATaskAuthority struct {
 	ActorID         int64
@@ -172,18 +179,22 @@ type UAEmployeePage struct {
 	AfterID    int64        `json:"-"`
 }
 type UATaskHistoryState struct {
-	Wells            []UATaskWell      `json:"wells"`
-	WellsUnavailable bool              `json:"wells_unavailable"`
-	Status           string            `json:"status"`
-	Assignee         *UAEmployee       `json:"assignee"`
-	DueDate          string            `json:"due_date"`
-	Title            string            `json:"title"`
-	Description      string            `json:"description"`
-	WellID           *int64            `json:"well_id,string"`
-	Completion       *UATaskCompletion `json:"completion"`
-	Links            []UAResultLink    `json:"links"`
+	Priority           TaskPriority      `json:"priority"`
+	SourceKind         TaskSourceKind    `json:"source_kind"`
+	AssignmentRequired bool              `json:"assignment_required"`
+	Wells              []UATaskWell      `json:"wells"`
+	WellsUnavailable   bool              `json:"wells_unavailable"`
+	Status             string            `json:"status"`
+	Assignee           *UAEmployee       `json:"assignee"`
+	DueDate            string            `json:"due_date"`
+	Title              string            `json:"title"`
+	Description        string            `json:"description"`
+	WellID             *int64            `json:"well_id,string"`
+	Completion         *UATaskCompletion `json:"completion"`
+	Links              []UAResultLink    `json:"links"`
 }
 type UATaskHistoryEvent struct {
+	ActorKind    string              `json:"actor_kind"`
 	EventID      int64               `json:"event_id,string"`
 	TaskRevision int64               `json:"task_revision,string"`
 	Action       string              `json:"action"`
@@ -204,7 +215,7 @@ func UATaskSnapshot(t UATask) UATaskHistoryState {
 	for i, l := range t.Links {
 		links[i] = UAResultLink{LinkID: l.LinkID, Availability: "unavailable"}
 	}
-	return UATaskHistoryState{Status: t.Status, Assignee: t.Assignee, DueDate: t.DueDate, Title: t.Title, Description: t.Description, WellID: t.WellID, Completion: t.Completion, Links: links, Wells: slices.Clone(t.Wells)}
+	return UATaskHistoryState{Priority: t.Priority, SourceKind: t.SourceKind, AssignmentRequired: t.AssignmentRequired, Status: t.Status, Assignee: t.Assignee, DueDate: t.DueDate, Title: t.Title, Description: t.Description, WellID: t.WellID, Completion: t.Completion, Links: links, Wells: slices.Clone(t.Wells)}
 }
 func UATaskText(s string, min, max int) bool {
 	if !utf8.ValidString(s) {
@@ -228,6 +239,9 @@ func UATaskDate(s string) bool {
 func ValidateUATaskCommand(in UATaskCommand) error {
 	invalid := func() error { return UAErrorf(Invalid, "invalid_request") }
 	if in.CompletionNote != nil && !UATaskText(*in.CompletionNote, 1, 1000) {
+		return invalid()
+	}
+	if in.CompletionConclusion != nil && (in.Action != "complete" || !ValidTaskConclusion(*in.CompletionConclusion)) {
 		return invalid()
 	}
 	switch in.Action {
@@ -271,7 +285,7 @@ func UATaskCurrentActions(t UATask, a UATaskAuthority) UATaskActions {
 	self := a.Self && a.ActorID == t.AssigneeID && a.AssigneeActive
 	open := t.Status == "assigned" || t.Status == "in_progress"
 	edit := (t.Visibility == "personal" && self) || (t.Visibility == "managed" && a.Manage)
-	return UATaskActions{Start: self && t.Status == "assigned", Complete: self && t.Status == "in_progress", Cancel: open && (self || (a.Manage && a.ActorID == t.CreatorID)), Reopen: !open && (self || a.Manage), Edit: open && edit, Reassign: open && t.Visibility == "managed" && a.Manage, Link: self || a.Manage, Unlink: self || a.Manage}
+	return UATaskActions{Start: self && !t.AssignmentRequired && t.Status == "assigned", Complete: self && !t.AssignmentRequired && t.Status == "in_progress", Cancel: open && (self || (a.Manage && a.ActorID == t.CreatorID)), Reopen: !open && (self || a.Manage), Edit: open && edit, Reassign: open && t.Visibility == "managed" && a.Manage, Link: self || a.Manage, Unlink: self || a.Manage}
 }
 func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Time) (UATaskChange, error) {
 	if e := ValidateUATaskCommand(in); e != nil {
@@ -319,7 +333,14 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 		}
 		t.Status = "completed"
 		t.TerminalAt = &stamp
-		t.Completion = &UATaskCompletion{kind, in.CompletionNote}
+		if t.SourceKind == TaskSourceModelAlert && (in.CompletionConclusion == nil || in.CompletionNote == nil || strings.TrimSpace(*in.CompletionNote) == "") {
+			return UATaskChange{}, UAErrorf(Invalid, "invalid_request")
+		}
+		t.Completion = &UATaskCompletion{Kind: kind, Note: in.CompletionNote}
+		if in.CompletionConclusion != nil {
+			v := TaskConclusion(*in.CompletionConclusion)
+			t.Completion.Conclusion = &v
+		}
 	case "cancel":
 		t.Status = "cancelled"
 		t.TerminalAt = &stamp
@@ -341,7 +362,8 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 			t.Wells[i] = UATaskWell{WellID: id}
 		}
 	case "reassign":
-		changed = t.AssigneeID != *in.AssigneeID || t.DueDate != in.DueDate
+		changed = t.AssignmentRequired || t.AssigneeID != *in.AssigneeID || t.DueDate != in.DueDate
+		t.AssignmentRequired = false
 		if t.AssigneeID != *in.AssigneeID {
 			t.Status = "assigned"
 			t.StartedAt = nil

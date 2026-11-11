@@ -17,6 +17,7 @@ import (
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
+	ModelAlertTasksEnabled  bool
 	UAPolicyPath            string
 	UALedgerPath            string
 	UAAccountEventsPerDay   int
@@ -165,6 +166,11 @@ func Load() (Config, error) {
 		return c, err
 	}
 
+	var modelTasksErr error
+	c.ModelAlertTasksEnabled, modelTasksErr = strconv.ParseBool(env("MODEL_ALERT_TASKS_ENABLED", "false"))
+	if modelTasksErr != nil {
+		return c, fmt.Errorf("MODEL_ALERT_TASKS_ENABLED: %w", modelTasksErr)
+	}
 	var notificationsErr error
 	c.NotificationsUIEnabled, notificationsErr = strconv.ParseBool(env("NOTIFICATIONS_UI_ENABLED", "false"))
 	if notificationsErr != nil {

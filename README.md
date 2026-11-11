@@ -265,3 +265,6 @@ UA task membership требует явную schema29: одна задача н�
 scoped server search и legacy0/1 compatibility описаны в [UA](docs/ua.md#одно-задание-на-несколько-скважин--schema29).
 Новый backend не применяет миграции и gates автоматически; bounded maintenance,
 права новой relation и core-only fallback — в [UA operations](docs/ua-operations.md#schema29-membership-заданий).
+
+Автоматические модельные задачи: additive schema31, MODEL_ALERT_TASKS_ENABLED=false
+по умолчанию; [workflow, оператор и активация](docs/model-alert-tasks.md).

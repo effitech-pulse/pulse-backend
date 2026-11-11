@@ -656,6 +656,17 @@ func (r *Repository) FinishCohortJob(ctx context.Context, l domain.CohortJobLeas
 	if e = cohortOwnedRuntimeGate(ctx, tx); e != nil {
 		return zero, e
 	}
+	var frame modelTaskFrame
+	if r.modelAlertTasksEnabled {
+		pre, e := cohortRow(ctx, tx, l.JobID, "")
+		if e != nil {
+			return zero, e
+		}
+		frame, e = r.prepareModelTaskPublicationTx(ctx, tx, pre.Version, []int64{pre.Actor})
+		if e != nil {
+			return zero, e
+		}
+	}
 	j, m, allowed, e := r.lockCohort(ctx, tx, l.JobID)
 	if e != nil {
 		return zero, e
@@ -763,7 +774,7 @@ func (r *Repository) FinishCohortJob(ctx context.Context, l domain.CohortJobLeas
 	if len(raw) > 20<<20 {
 		return zero, cohortError(domain.Limited, "cohort_snapshot_capacity")
 	}
-	if e = persistCohortTx(ctx, tx, j.RunID, s, 2); e != nil {
+	if e = persistCohortTx(ctx, tx, j.RunID, s, 2, modelTaskPublication{r, frame}); e != nil {
 		return zero, e
 	}
 	if e = cohortTerminal(ctx, tx, j, domain.CohortJobSucceeded, "", now); e != nil {

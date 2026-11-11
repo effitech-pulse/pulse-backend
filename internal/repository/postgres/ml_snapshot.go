@@ -20,6 +20,20 @@ func (l *lease) PersistCohort(ctx context.Context, id int64, s domain.CohortSnap
 		return err
 	}
 	defer tx.Rollback(ctx)
+	var extra []int64
+	var initiator *int64
+	if l.repository.modelAlertTasksEnabled {
+		if err = tx.QueryRow(ctx, `SELECT (actor_authorization->>'account_id')::bigint FROM ml_run WHERE id=$1`, id).Scan(&initiator); err != nil {
+			return err
+		}
+		if initiator != nil {
+			extra = append(extra, *initiator)
+		}
+	}
+	frame, err := l.repository.prepareModelTaskPublicationTx(ctx, tx, s.CohortVersion, extra)
+	if err != nil {
+		return err
+	}
 	a, err := runAuthorityTx(ctx, tx, id)
 	if err != nil {
 		return err
@@ -27,12 +41,12 @@ func (l *lease) PersistCohort(ctx context.Context, id int64, s domain.CohortSnap
 	if err = guardManualCohortPublicationTx(ctx, tx, id, a, s); err != nil {
 		return err
 	}
-	if err = persistCohortTx(ctx, tx, id, s, 1); err != nil {
+	if err = persistCohortTx(ctx, tx, id, s, 1, modelTaskPublication{l.repository, frame}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
-func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSnapshot, formatVersion int) error {
+func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSnapshot, formatVersion int, publication ...modelTaskPublication) error {
 	cohort := domain.Cohort{Version: s.CohortVersion, ExpectedCount: 100}
 	var fundErr error
 	if formatVersion == 2 {
@@ -112,6 +126,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 	}
 	seen := map[int64]bool{}
 	alerts := 0
+	modelAlerts := []modelTaskAlert{}
 	for _, o := range s.Outcomes {
 		if !ids[o.AppWellID] || seen[o.AppWellID] {
 			return domain.NewError(domain.Invalid, "Снимок не соответствует составу когорты")
@@ -154,7 +169,13 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 		if err = appendAlertNotificationTx(ctx, tx, activation, alertID); err != nil {
 			return err
 		}
+		modelAlerts = append(modelAlerts, modelTaskAlert{o.AppWellID, alertID, id, o.Result.Verdict})
 		alerts++
+	}
+	for _, p := range publication {
+		if err = p.r.applyModelAlertTasksTx(ctx, tx, id, s, modelAlerts, p.frame, false); err != nil {
+			return err
+		}
 	}
 	insert := sqlBuilder.Insert("ml_run_snapshot").Columns("run_id", "snapshot_id", "format_version", "cohort_version", "as_of", "provenance_status", "output_sha256", "snapshot").Values(id, *s.SnapshotID, formatVersion, s.CohortVersion, *s.AsOf, s.ProvenanceStatus, digest, raw)
 	if _, err = execute(ctx, tx, insert); err != nil {
