@@ -10640,9 +10640,9 @@
         "tags": [
           "daily-flow"
         ],
-        "summary": "Read fixed test-only daily flow",
+        "summary": "Read test-only daily flow",
         "operationId": "dailyFlowRead",
-        "description": "Current session and telemetry.read/object scope are checked before profile/version. DAILY_FLOW_MODE default off; synthetic only local/cohort/presentation-v1. Fixed available dates 2026-07-27 through 2026-10-24; service deadline 5 seconds. Query rejects unknown, repeated, encoded duplicate and empty values.",
+        "description": "Current session and telemetry.read/object scope are checked before profile/version. DAILY_FLOW_MODE defaults to off. The synthetic profile is local/cohort/presentation-v1 with fixed dates. The stand_telemetry profile is local/research with enforced RBAC and a verified demo manifest. It exposes up to 90 Moscow calendar days of actuals from the previous-day telemetry channel; expected values reproduce the stand seed normal operating rate with seasonality, without degradation or downtime. The service deadline is 5 seconds. Query rejects unknown, repeated, encoded duplicate and empty values.",
         "parameters": [
           {
             "name": "well_id",
@@ -12025,7 +12025,7 @@
         ],
         "summary": "Export exact shown daily flow",
         "operationId": "dailyFlowExport",
-        "description": "Current session and telemetry.read/object scope are checked before profile/version. DAILY_FLOW_MODE default off; synthetic only local/cohort/presentation-v1. Fixed available dates 2026-07-27 through 2026-10-24; service deadline 5 seconds. Query rejects unknown, repeated, encoded duplicate and empty values.",
+        "description": "Current session and telemetry.read/object scope are checked before profile/version. DAILY_FLOW_MODE defaults to off. The synthetic profile is local/cohort/presentation-v1 with fixed dates. The stand_telemetry profile is local/research with enforced RBAC and a verified demo manifest. It exposes up to 90 Moscow calendar days of actuals from the previous-day telemetry channel; expected values reproduce the stand seed normal operating rate with seasonality, without degradation or downtime. The service deadline is 5 seconds. Query rejects unknown, repeated, encoded duplicate and empty values.",
         "parameters": [
           {
             "name": "well_id",
@@ -27426,40 +27426,23 @@
         "additionalProperties": false,
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "test_generated"
-            ]
+            "type": "string"
           },
           "synthetic": {
             "type": "boolean",
             "const": true
           },
           "label": {
-            "type": "string",
-            "const": "Тестовые данные"
+            "type": "string"
           },
           "expected_definition": {
-            "type": "string",
-            "enum": [
-              "synthetic_reference"
-            ]
+            "type": "string"
           },
           "scenario_code": {
-            "type": "string",
-            "enum": [
-              "steady",
-              "decline",
-              "zero_actual",
-              "gaps",
-              "zero_expected"
-            ]
+            "type": "string"
           },
           "recipe_version": {
-            "type": "string",
-            "enum": [
-              "daily-liquid-synthetic-v1"
-            ]
+            "type": "string"
           },
           "manifest_sha256": {
             "type": "string",
@@ -27479,6 +27462,63 @@
           "recipe_version",
           "manifest_sha256",
           "dataset_sha256"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "test_generated"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "const": "Тестовые данные"
+              },
+              "expected_definition": {
+                "type": "string",
+                "enum": [
+                  "synthetic_reference"
+                ]
+              },
+              "scenario_code": {
+                "type": "string",
+                "enum": [
+                  "steady",
+                  "decline",
+                  "zero_actual",
+                  "gaps",
+                  "zero_expected"
+                ]
+              },
+              "recipe_version": {
+                "type": "string",
+                "enum": [
+                  "daily-liquid-synthetic-v1"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "stand_telemetry"
+              },
+              "label": {
+                "const": "Синтетическая телеметрия стенда"
+              },
+              "expected_definition": {
+                "const": "stand_nominal_without_degradation_v1"
+              },
+              "scenario_code": {
+                "const": "telemetry"
+              },
+              "recipe_version": {
+                "const": "stand-telemetry-v2"
+              }
+            }
+          }
         ]
       },
       "DailyFlowRow": {

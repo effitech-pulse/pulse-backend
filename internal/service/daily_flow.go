@@ -24,12 +24,13 @@ type DailyFlowWorkbookWriter interface {
 	WriteDailyFlow(context.Context, domain.DailyFlowView) ([]byte, error)
 }
 type DailyFlow struct {
-	catalog  *Catalog
-	scope    FundScope
-	provider DailyFlowProvider
-	writer   DailyFlowWorkbookWriter
-	mode     string
-	exports  chan struct{}
+	catalog        *Catalog
+	scope          FundScope
+	provider       DailyFlowProvider
+	standTelemetry StandTelemetryDailyReader
+	writer         DailyFlowWorkbookWriter
+	mode           string
+	exports        chan struct{}
 }
 
 func NewDailyFlow(c *Catalog, scope FundScope, p DailyFlowProvider, w DailyFlowWorkbookWriter, mode string) *DailyFlow {
@@ -94,6 +95,9 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if s.mode == "off" || s.mode == "" {
 		return domain.DailyFlowResult{Enabled: false}, nil
 	}
+	if s.mode == "stand_telemetry" {
+		return s.readStandTelemetry(ctx, w.ID, q)
+	}
 	if (s.mode != "synthetic" && s.mode != "dev_synthetic" && s.mode != "stand_synthetic") || s.provider == nil {
 		return fail(dailyUnavailable())
 	}
@@ -136,16 +140,20 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if err != nil {
 		return fail(dailyUnavailable())
 	}
-	view, err := dailyView(ctx, id, start, end, profile, member.ScenarioCode, rows)
+	return dailyResult(ctx, id, q, start, end, profile, member.ScenarioCode, rows)
+}
+
+func dailyResult(ctx context.Context, id int64, q domain.DailyFlowQuery, start, end string, profile domain.DailyFlowProfile, scenario string, rows []domain.DailyFlowSourceRow) (domain.DailyFlowResult, error) {
+	view, err := dailyView(ctx, id, start, end, profile, scenario, rows)
 	if err != nil {
-		return fail(err)
+		return domain.DailyFlowResult{}, err
 	}
 	if q.ViewID != "" && q.ViewID != view.ViewID {
-		return fail(dailyChanged())
+		return domain.DailyFlowResult{}, dailyChanged()
 	}
 	raw, err := json.Marshal(view)
 	if err != nil || len(raw)+1 > DailyFlowJSONLimit || ctx.Err() != nil {
-		return fail(dailyUnavailable())
+		return domain.DailyFlowResult{}, dailyUnavailable()
 	}
 	return domain.DailyFlowResult{Enabled: true, View: &view}, nil
 }
@@ -182,6 +190,11 @@ func dailyView(ctx context.Context, id int64, start, end string, p domain.DailyF
 		view.Source.Kind = "stand_synthetic"
 		view.Source.Label = "Синтетический физический сценарий стенда"
 		view.Source.ExpectedDefinition = "stand_physical_nominal_without_degradation_v1"
+	}
+	if p.RecipeVersion == standTelemetryRecipe {
+		view.Source.Kind = "stand_telemetry"
+		view.Source.Label = "Синтетическая телеметрия стенда"
+		view.Source.ExpectedDefinition = "stand_nominal_without_degradation_v1"
 	}
 
 	if len(input) > 90 {

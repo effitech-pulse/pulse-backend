@@ -2,9 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"time"
 
-	"fmt"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/dailyflow"
 	"github.com/effitech-pulse/pulse-backend/internal/adapter/spreadsheet"
 	"github.com/effitech-pulse/pulse-backend/internal/config"
@@ -18,6 +18,12 @@ func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catal
 	}
 	if c.DailyFlowMode == "off" || c.DailyFlowMode == "" {
 		return service.NewDailyFlow(catalog, scope, nil, nil, "off"), nil
+	}
+	if c.DailyFlowMode == "stand_telemetry" {
+		if len(standStores) != 1 || standStores[0] == nil {
+			return nil, fmt.Errorf("stand daily telemetry reader required")
+		}
+		return service.NewStandTelemetryDailyFlow(catalog, standStores[0], spreadsheet.DailyFlowWriter{}), nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -60,5 +66,6 @@ func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catal
 
 type standDailyStore interface {
 	service.StandSeedDailyReader
+	service.StandTelemetryDailyReader
 	StandSeedDailyFlowProfile(context.Context, string, string, domain.DailyFlowProfile) (domain.DailyFlowProfile, error)
 }

@@ -292,16 +292,9 @@ func (l *Ledger) withFile(ctx context.Context, fn func(*os.File, []record) error
 
 func (l *Ledger) withLockedFile(ctx context.Context, f *os.File, fn func(*os.File, []record) error) error {
 	if l.failed {
-		return errors.New("deletion ledger disabled after storage failure")
+		return errLedgerDisabled
 	}
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(l.identity, info) {
-		return errors.New("deletion ledger was replaced")
-	}
-	records, err := scan(ctx, f)
+	records, err := l.scanFile(ctx, f)
 	if err != nil {
 		return err
 	}
@@ -319,6 +312,19 @@ func (l *Ledger) withLockedFile(ctx context.Context, f *os.File, fn func(*os.Fil
 	}
 	l.observed = tip(records)
 	return fn(f, records)
+}
+
+var errLedgerDisabled = errors.New("deletion ledger disabled after storage failure")
+
+func (l *Ledger) scanFile(ctx context.Context, f *os.File) ([]record, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !os.SameFile(l.identity, info) {
+		return nil, errors.New("deletion ledger was replaced")
+	}
+	return scan(ctx, f)
 }
 
 func checkPrefix(records []record, w domain.UALedgerWatermark) error {
@@ -432,13 +438,11 @@ func (l *Ledger) WithCurrent(ctx context.Context, expected domain.UALedgerWaterm
 	})
 }
 
-// TryCurrent never waits for the process mutex or OS flock, so callers may hold DB locks.
+// TryCurrent shares a file lock with other readers and never waits for a writer,
+// so callers may hold DB locks. The in-memory lock protects only state changes
+// here: methods holding it during I/O already have an exclusive file lock.
 func (l *Ledger) TryCurrent(ctx context.Context) (domain.UALedgerWatermark, error) {
 	var out domain.UALedgerWatermark
-	if !l.mu.TryLock() {
-		return out, errors.New("deletion ledger busy")
-	}
-	defer l.mu.Unlock()
 	if e := ctx.Err(); e != nil {
 		return out, e
 	}
@@ -447,10 +451,39 @@ func (l *Ledger) TryCurrent(ctx context.Context) (domain.UALedgerWatermark, erro
 		return out, e
 	}
 	defer f.Close()
-	if e = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+	if e = syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); e != nil {
 		return out, errors.New("deletion ledger busy")
 	}
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-	e = l.withLockedFile(ctx, f, func(_ *os.File, records []record) error { out = tip(records); return nil })
-	return out, e
+
+	records, e := l.scanFile(ctx, f)
+	if e != nil {
+		return out, e
+	}
+	l.mu.Lock()
+	e = checkPrefix(records, l.observed)
+	if l.failed {
+		e = errLedgerDisabled
+	}
+	l.mu.Unlock()
+	if e != nil {
+		return out, e
+	}
+	syncErr := l.syncFile(f)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if syncErr != nil {
+		l.failed = true
+		return out, fmt.Errorf("sync deletion ledger: %w", syncErr)
+	}
+	if l.failed {
+		return out, errLedgerDisabled
+	}
+	if e = ctx.Err(); e != nil {
+		return out, e
+	}
+	// All readers holding shared locks see the same tip; writers cannot
+	// advance it between prefix validation and publication.
+	l.observed = tip(records)
+	return l.observed, nil
 }

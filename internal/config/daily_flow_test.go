@@ -28,3 +28,21 @@ func TestStandDailyFlowConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestStandTelemetryDailyFlowConfig(t *testing.T) {
+	stand := Config{DailyFlowMode: "stand_telemetry", AuthMode: "local", AppScope: "research", RBACMode: "enforce"}
+	if err := ValidateDailyFlow(stand); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Config){
+		func(c *Config) { c.AuthMode = "legacy" },
+		func(c *Config) { c.AppScope = "cohort" },
+		func(c *Config) { c.RBACMode = "compat" },
+	} {
+		c := stand
+		change(&c)
+		if err := ValidateDailyFlow(c); err == nil {
+			t.Fatalf("unexpected stand telemetry profile accepted: %+v", c)
+		}
+	}
+}

@@ -72,9 +72,24 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	mlScope := scope
+	mlProfile, mlVersion := c.AppScope, c.CohortVersion
+	// A standalone synthetic stand can use the local fund scorer while the
+	// surrounding application keeps its existing research authorization profile.
+	if mlScope == nil {
+		if version := os.Getenv("PULSE_VPS_SYNTHETIC_ML_FUND"); version != "" {
+			mlScope, err = service.NewFundScope(ctx, store, version)
+			if err != nil {
+				_ = client.Close()
+				pool.Close()
+				return nil, err
+			}
+			mlProfile, mlVersion = "cohort", version
+		}
+	}
 	ml := service.NewML(store, store, client, service.RunOptions{
-		Profile:       c.AppScope,
-		CohortVersion: c.CohortVersion,
+		Profile:       mlProfile,
+		CohortVersion: mlVersion,
 		Timeout:       c.MLTimeout,
 		AutoRun:       c.AutoRun,
 		Hour:          c.AutoRunHour,
@@ -158,8 +173,8 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		pool.Close()
 		return nil, err
 	}
-	if scope != nil {
-		ml.WithCohort(scope, server.Integrations, store)
+	if mlScope != nil {
+		ml.WithCohort(mlScope, server.Integrations, store)
 	}
 	var closePassportGC func()
 	server.EquipmentPassports, closePassportGC, err = buildEquipmentPassports(ctx, c, store, scope)

@@ -1,5 +1,8 @@
 package domain
 
+const StandTelemetryManifestSHA256 = "133acf819fc633738eb443c6f784fd3dd5f76d7428c8900ee4be4d3e413eed28"
+const StandTelemetryDatasetVersion = "demo_year_v1"
+
 // DailyFlowQuery задаёт включительный календарный интервал и точную версию экрана.
 type DailyFlowQuery struct{ StartDate, EndDate, DatasetVersion, ViewID string }
 type DailyFlowSourceRow struct {

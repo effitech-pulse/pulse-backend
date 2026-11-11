@@ -298,9 +298,15 @@ func validateCollectionJobConfig(c Config) error {
 	return nil
 }
 
-// ValidateDailyFlow разрешает только фиксированный тестовый профиль.
+// ValidateDailyFlow разрешает только изолированные тестовые профили.
 func ValidateDailyFlow(c Config) error {
 	if c.DailyFlowMode == "" || c.DailyFlowMode == "off" {
+		return nil
+	}
+	if c.DailyFlowMode == "stand_telemetry" {
+		if c.AuthMode != "local" || c.AppScope != "research" || c.RBACMode != "enforce" {
+			return fmt.Errorf("stand_telemetry requires local research with enforced RBAC")
+		}
 		return nil
 	}
 	if c.DailyFlowMode == "stand_synthetic" {
