@@ -59,7 +59,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 	const path = "/api/v1/wells/1/daily-flow"
 	authRequest(t, h, "GET", path, "", nil, 401)
 	authRequest(t, h, "GET", path, "", cookie, 503)
-	if _, err = pool.Exec(ctx, `INSERT INTO demo_seed_manifest VALUES ('133acf819fc633738eb443c6f784fd3dd5f76d7428c8900ee4be4d3e413eed28','{"synthetic":true,"end":"2026-11-09T00:00:00+03:00"}')`); err != nil {
+	if _, err = pool.Exec(ctx, `INSERT INTO demo_seed_manifest VALUES ('133acf819fc633738eb443c6f784fd3dd5f76d7428c8900ee4be4d3e413eed28','{"synthetic":true,"start":"2025-11-09T00:00:00+03:00","end":"2026-11-09T00:00:00+03:00"}')`); err != nil {
 		t.Fatal(err)
 	}
 	wrongConfig := pool.Config()
@@ -69,7 +69,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer wrongPool.Close()
-	if _, _, err = postgres.New(wrongPool).StandTelemetryDailyFlow(ctx, 1); err == nil {
+	if _, _, _, err = postgres.New(wrongPool).StandTelemetryDailyFlow(ctx, 1); err == nil {
 		t.Fatal("wrong current schema accepted")
 	}
 	authRequest(t, h, "GET", "/api/v1/wells/3/daily-flow", "", cookie, 503)
@@ -81,7 +81,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 	defaultRead := authRequest(t, h, "GET", path, "", cookie, 200)
 	var defaultView domain.DailyFlowView
 	if err = json.Unmarshal(defaultRead.Body.Bytes(), &defaultView); err != nil || len(defaultView.Rows) != 30 ||
-		defaultView.Rows[29].Date != "2026-11-07" || defaultView.Rows[29].RecordState != "missing_day" {
+		defaultView.Rows[29].Date != "2026-11-07" || defaultView.Rows[29].ComparisonStatus != "missing_actual" {
 		t.Fatalf("expected final missing day: %s err=%v", defaultRead.Body, err)
 	}
 
@@ -92,7 +92,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 	}
 	before, latest := view.Rows[5], view.Rows[6]
 	if before.Date != "2026-10-23" || before.Actual == nil || *before.Actual != 12.35 ||
-		latest.Date != "2026-10-24" || latest.Actual == nil || *latest.Actual != 0 || latest.Expected != nil {
+		latest.Date != "2026-10-24" || latest.Actual == nil || *latest.Actual != 0 || latest.Expected == nil || *latest.Expected != 83.94 {
 		t.Fatalf("unexpected MSK previous-day values: %+v %+v", before, latest)
 	}
 	export := fmt.Sprintf("%s/export?start_date=%s&end_date=%s&dataset_version=%s&view_id=%s", path, view.StartDate, view.EndDate, view.DatasetVersion, view.ViewID)
@@ -102,7 +102,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	for cell, want := range map[string]string{"A8": "2026-10-24", "B8": "0.00", "C8": "", "D8": "", "E8": ""} {
+	for cell, want := range map[string]string{"A8": "2026-10-24", "B8": "0.00", "C8": "83.94", "D8": "-83.94", "E8": "-100.00"} {
 		if got, err := f.GetCellValue("Суточный дебит", cell); err != nil || got != want {
 			t.Fatalf("cell %s: got %q want %q err=%v", cell, got, want, err)
 		}
