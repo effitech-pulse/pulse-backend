@@ -3,10 +3,14 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
 )
 
 func TestUATaskWellsStrictUnion(t *testing.T) {
@@ -67,6 +71,45 @@ func TestModelTaskCompletionHTTPFields(t *testing.T) {
 		}
 		if (e == nil) != tc.ok {
 			t.Errorf("%s: %v", tc.body, e)
+		}
+	}
+}
+
+func TestModelAlertTaskPublicErrorOpenAPI(t *testing.T) {
+	raw, e := os.ReadFile("../../../api/openapi.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	if e = json.Unmarshal(raw, &doc); e != nil {
+		t.Fatal(e)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Enum []string `json:"enum"`
+		} `json:"properties"`
+	}
+	if e = json.Unmarshal(doc.Components.Schemas["UAError"], &schema); e != nil {
+		t.Fatal(e)
+	}
+	details := schema.Properties["detail"].Enum
+	for _, tc := range []struct {
+		kind   domain.Kind
+		detail string
+		status int
+	}{{domain.Duplicate, "review_conflict", 409}, {domain.Duplicate, "active_model_task_exists", 409}, {domain.Invalid, "immutable_model_task_source", 422}} {
+		if got := uaHTTPStatus(domain.UAErrorf(tc.kind, tc.detail)); got != tc.status {
+			t.Errorf("%s status=%d want%d", tc.detail, got, tc.status)
+		}
+	}
+
+	for _, detail := range []string{"review_conflict", "active_model_task_exists", "immutable_model_task_source"} {
+		if !slices.Contains(details, detail) {
+			t.Errorf("public runtime error absent from OpenAPI: %s", detail)
 		}
 	}
 }

@@ -48,6 +48,11 @@ func (r *Repository) applyModelAlertTasksTx(ctx context.Context, tx pgx.Tx, run 
 	if e := r.modelTaskGate(ctx, tx); e != nil {
 		return e
 	}
+	var frameErr error
+	f, frameErr = modelTaskFrameAuthorizations(ctx, tx, f)
+	if frameErr != nil {
+		return frameErr
+	}
 	if r.modelTaskAppScope != "research" && r.modelTaskAppScope != "cohort" || r.modelTaskAppScope == "research" && r.modelTaskCohortVersion != "" {
 		return domain.NewError(domain.Invalid, "invalid_model_task_namespace")
 	}
@@ -117,7 +122,10 @@ func (r *Repository) applyModelAlertTasksTx(ctx context.Context, tx pgx.Tx, run 
 			}
 			reason = why
 			if assignee != 0 {
-				priority, due := domain.ModelTaskEscalation("", "", alert.Verdict, now)
+				priority, due, e := modelPendingTaskPriority(ctx, tx, r.modelTaskAppScope, r.modelTaskCohortVersion, s.CohortVersion, well, pending, run)
+				if e != nil {
+					return e
+				}
 				var number *string
 				if e = tx.QueryRow(ctx, `SELECT well_number FROM well WHERE id=$1`, well).Scan(&number); e != nil {
 					return e
@@ -251,5 +259,52 @@ func modelTaskRaw(ctx context.Context, tx pgx.Tx, id int64) (domain.UATask, erro
 	if t.WellID != nil {
 		t.Wells = []domain.UATaskWell{{WellID: *t.WellID}}
 	}
+	t.Links = []domain.UAResultLink{}
+	rows, e := tx.Query(ctx, `SELECT link_id FROM ua_task_result_link WHERE task_id=$1 AND removed_revision IS NULL ORDER BY link_id`, id)
+	if e != nil {
+		return t, e
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var link int64
+		if e = rows.Scan(&link); e != nil {
+			return t, e
+		}
+		t.Links = append(t.Links, domain.UAResultLink{LinkID: link, Availability: "unavailable"})
+	}
+	if e = rows.Err(); e != nil {
+		return t, e
+	}
 	return t, nil
+}
+
+// modelPendingTaskPriority сворачивает публикации незакрытого routing-интервала,
+// сохраняя high и самый ранний срок до материализации task.
+func modelPendingTaskPriority(ctx context.Context, tx pgx.Tx, scope, cohort, source string, well int64, pending *int64, run int64) (domain.TaskPriority, string, error) {
+	from := run
+	if pending != nil {
+		from = *pending
+	}
+	rows, e := tx.Query(ctx, `SELECT verdict,recorded_at FROM ua_model_task_alert WHERE app_scope=$1 AND cohort_version=$2 AND source_cohort_version=$3 AND well_id=$4 AND task_id IS NULL AND run_id BETWEEN $5 AND $6 ORDER BY run_id,alert_id`, scope, cohort, source, well, from, run)
+	if e != nil {
+		return "", "", e
+	}
+	defer rows.Close()
+	var priority domain.TaskPriority
+	due := ""
+	for rows.Next() {
+		var verdict string
+		var at time.Time
+		if e = rows.Scan(&verdict, &at); e != nil {
+			return "", "", e
+		}
+		priority, due = domain.ModelTaskEscalation(priority, due, verdict, at)
+	}
+	if e = rows.Err(); e != nil {
+		return "", "", e
+	}
+	if priority == "" || due == "" {
+		return "", "", fmt.Errorf("pending model source interval is empty")
+	}
+	return priority, due, nil
 }

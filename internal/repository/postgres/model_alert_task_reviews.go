@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -236,6 +237,13 @@ func (r *Repository) modelTaskForDirectReview(ctx context.Context, tx pgx.Tx, ta
 	}
 	v, e := r.uaTaskFrame(ctx, tx, s, nil, true)
 	if e != nil {
+		var authority *domain.UAError
+		if errors.As(e, &authority) {
+			switch authority.Detail {
+			case "feature_off", "notice_required", "ua_unavailable", "permission_required", "resource_unavailable":
+				return nil, nil
+			}
+		}
 		return nil, e
 	}
 	if v.Authorization.Require(domain.UATasksSelf) != nil {

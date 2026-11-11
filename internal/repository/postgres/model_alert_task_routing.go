@@ -17,6 +17,7 @@ type modelTaskPerson struct {
 	Name, FullName string
 	Manager        *int64
 	Erased         bool
+	Authorization  *domain.AuthorizationSnapshot
 }
 type modelTaskFrame struct {
 	People []modelTaskPerson
@@ -133,9 +134,15 @@ func (r *Repository) validateModelTaskFrame(ctx context.Context, tx pgx.Tx, sour
 	return nil
 }
 func modelPersonVisible(ctx context.Context, tx pgx.Tx, p modelTaskPerson, well int64, permissions ...domain.Permission) (domain.AuthorizationSnapshot, bool, error) {
-	a, e := authorization(ctx, tx, p.ID)
-	if e != nil {
-		return a, false, e
+	var a domain.AuthorizationSnapshot
+	var e error
+	if p.Authorization != nil {
+		a = *p.Authorization
+	} else {
+		a, e = authorization(ctx, tx, p.ID)
+		if e != nil {
+			return a, false, e
+		}
 	}
 	if p.Erased || !a.Active || a.Organization == nil || a.Require(permissions...) != nil {
 		return a, false, nil
@@ -256,4 +263,18 @@ func (r *Repository) resolveModelTask(ctx context.Context, tx pgx.Tx, well int64
 		reason = "manager_missing"
 	}
 	return 0, domain.OrganizationScope{}, false, reason, nil
+}
+
+// modelTaskFrameAuthorizations читает union один раз на locked account в текущей
+// transaction. Проверка конкретной well остаётся отдельным запросом для каждой well.
+func modelTaskFrameAuthorizations(ctx context.Context, tx pgx.Tx, f modelTaskFrame) (modelTaskFrame, error) {
+	f.People = slices.Clone(f.People)
+	for i := range f.People {
+		a, e := authorization(ctx, tx, f.People[i].ID)
+		if e != nil {
+			return f, e
+		}
+		f.People[i].Authorization = &a
+	}
+	return f, nil
 }

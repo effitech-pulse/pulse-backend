@@ -30921,7 +30921,10 @@
               "unsupported_catalog",
               "quota_exceeded",
               "ua_unavailable",
-              "multiwell_client_required"
+              "multiwell_client_required",
+              "review_conflict",
+              "active_model_task_exists",
+              "immutable_model_task_source"
             ]
           }
         },

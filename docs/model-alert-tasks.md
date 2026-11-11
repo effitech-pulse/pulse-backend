@@ -15,6 +15,9 @@ Persist, ручные и файловые проверки не создают �
 pulse-vps-synthetic-300-v1 совместимы: задачи остаются в research доске.
 
 Watch создаёт normal/+3 календарных дня, alert — high/+1 день по Europe/Moscow.
+При материализации pending интервала severity/срок сворачиваются по всем его
+источникам с recorded_at: ранний alert сохраняет high и более ранний срок даже
+после watch.
 Новые тревоги присоединяются к тому же открытому случаю. Alert повышает приоритет
 и сокращает срок; watch не понижает high. Norm/error/insufficient/inactive/archived
 не закрывают задачу. После completed/cancelled новый run может открыть новый случай;
@@ -63,6 +66,9 @@ Start фактического исполнителя атомарно пере�
 в in_progress; existing owner review сохраняется. Complete атомарно закрывает их
 с выводом/комментарием. Чужое или конфликтующее closed заключение не перезаписывается.
 Личный review assignee в том же episode также запускает/завершает task;
+При выключенных UA tasks, отсутствующем notice, недоступном restore/ledger или
+отозванном ua.tasks.self обычное разрешённое alerts.review сохраняется без inverse
+синхронизации; SQL/целостностные ошибки не подавляются.
 non-assignee review не действует за исполнителя. Старый terminal episode не меняет
 новую задачу. Task receipt/review replay не создают повторных событий.
 
@@ -82,7 +88,9 @@ Preflight собирает cohort-scoped owner/manager/open-task assignee IDs и
 initiator, затем берёт sorted auth_user SHARE до runAuthority/lockCohort.
 После publication guards current candidate frame проверяется повторно; новый
 candidate или изменившееся имя/manager/erasure приводит к routing_changed и rollback.
-Графовый lock в publisher не берётся. Порядок дополнительных locks:
+Графовый lock в publisher не берётся. Current authorization читается один раз
+на locked account в пределах transaction; organization/fund проверка каждой well
+остаётся отдельной. Порядок дополнительных locks:
 state по namespace/source/well → task → reviews по alert_id → новые alert updates.
 Личные task/review команды используют state до task/review.
 
