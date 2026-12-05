@@ -56,4 +56,92 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="Current · контейнеры Pulse" id="current">
+    <mxGraphModel pageWidth="1220" pageHeight="850">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="person" value="Начальник / оператор" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="140" width="235" height="78" />
+        </mxCell>
+        <mxCell id="web" value="[Контейнер] React · отчёты, телеметрия, UA-доски" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="335" y="140" width="235" height="78" />
+        </mxCell>
+        <mxCell id="api" value="[Контейнер] Go API · RBAC, отчёты по эксплуатации, задачи UA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="650" y="140" width="235" height="78" />
+        </mxCell>
+        <mxCell id="db" value="[Хранилище] PostgreSQL · скважины, замеры, задачи и история" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="955" y="140" width="235" height="78" />
+        </mxCell>
+        <mxCell id="source" value="Внешний источник телеметрии" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="650" y="350" width="235" height="78" />
+        </mxCell>
+        <mxCell id="personweb" edge="1" value="браузер" parent="1" source="person" target="web" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="webapi" edge="1" value="HTTP · сессия" parent="1" source="web" target="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="apidb" edge="1" value="SQL" parent="1" source="api" target="db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="sourceapi" edge="1" value="данные интеграции" parent="1" source="source" target="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Proposed · компоненты, права и транзакции" id="proposed">
+    <mxGraphModel pageWidth="1220" pageHeight="850">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="manager" value="Начальник · React · сводка отклонений" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="25" y="50" width="235" height="78" />
+        </mxCell>
+        <mxCell id="staff" value="Оператор · React · карточка UA и график" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="25" y="400" width="235" height="78" />
+        </mxCell>
+        <mxCell id="report" value="Go API · отчёты · проверка доступа к фонду, источнику и каналам" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="50" width="235" height="78" />
+        </mxCell>
+        <mxCell id="assign" value="Go API · ручное назначение · проверка полномочий начальника и доступа исполнителя" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="225" width="235" height="78" />
+        </mxCell>
+        <mxCell id="obs" value="Go API · комментарий и результат · права на наблюдение, задачу и скважину" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="340" y="400" width="235" height="78" />
+        </mxCell>
+        <mxCell id="archive" value="PostgreSQL · замеры, история уставок, пары полей" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="705" y="50" width="235" height="78" />
+        </mxCell>
+        <mxCell id="task" value="PostgreSQL · одна транзакция назначения: основание, открытая проверка, задача UA, квитанция повтора" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="705" y="225" width="235" height="78" />
+        </mxCell>
+        <mxCell id="event" value="PostgreSQL · наблюдение и связь с задачей; завершение по ожидаемой ревизии" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="705" y="400" width="235" height="78" />
+        </mxCell>
+        <mxCell id="managerreport" edge="1" value="чтение по состоянию на дату" parent="1" source="manager" target="report" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="managerassign" edge="1" value="ручное назначение" parent="1" source="manager" target="assign" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="staffobs" edge="1" value="наблюдение / заключение" parent="1" source="staff" target="obs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="reportarchive" edge="1" value="исторический срез" parent="1" source="report" target="archive" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="assigntask" edge="1" value="атомарная запись" parent="1" source="assign" target="task" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="obsevent" edge="1" value="проверка прав и ревизии" parent="1" source="obs" target="event" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="reporttask" edge="1" value="пакетное чтение результатов" parent="1" source="report" target="task" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>
