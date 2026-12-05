@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -62,16 +63,22 @@ func (s *OperatingReports) deviations(ctx context.Context, req domain.DeviationR
 		return out, operatingServiceError(e)
 	}
 	if s.deviationEnricher != nil {
-		out.Items, e = s.deviationEnricher(ctx, q, out.Items)
-		if e != nil {
-			return domain.DeviationReport{}, e
+		enriched, enrichErr := s.deviationEnricher(ctx, q, out.Items)
+		var uaErr *domain.UAError
+		switch {
+		case enrichErr == nil:
+			out.Items = enriched
+		case q.View != "checks" && errors.As(enrichErr, &uaErr) && uaErr.Kind == domain.Forbidden && (uaErr.Detail == "feature_off" || uaErr.Detail == "notice_required"):
+			// Operational data remains visible under its own checked permissions.
+		default:
+			return domain.DeviationReport{}, enrichErr
 		}
 	} else if q.View == "checks" {
 		return domain.DeviationReport{}, domain.OperatingError(domain.Unavailable, "results_unavailable")
 	}
 	projections := make([]struct {
 		WellID  domain.PassportID
-		Results *domain.DeviationTaskResults
+		Results *domain.DeviationRowResults
 	}, len(out.Items))
 	for n, row := range out.Items {
 		projections[n].WellID = row.WellID

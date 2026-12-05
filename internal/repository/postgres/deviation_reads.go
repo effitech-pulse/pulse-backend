@@ -151,6 +151,11 @@ func resolveDeviationContext(ctx context.Context, tx pgx.Tx, policy domain.Opera
 	if e := json.Unmarshal(raw, &c); e != nil {
 		return c, e
 	}
+	// Common order is pair → source → case → task. Acquire the pair without
+	// reading/locking the source first: two creates must never upgrade SHARE to UPDATE.
+	if _, e := tx.Exec(ctx, `SELECT pair_id FROM deviation_pair WHERE pair_id=$1 FOR SHARE`, c.PairID); e != nil {
+		return c, e
+	}
 	if _, e := tx.Exec(ctx, `SELECT id FROM telemetry_source WHERE id=$1 FOR UPDATE`, c.SourceID); e != nil {
 		return c, e
 	}
@@ -283,6 +288,8 @@ func (r *Repository) SaveDeviationPair(ctx context.Context, p domain.DeviationPa
 	if e != nil {
 		return p, e
 	}
+	// The upsert owns the pair before deviationPairTx reads its source, matching
+	// context resolution and ordinary task commands (pair → source → case → task).
 	if _, e = execute(ctx, tx, sqlBuilder.Insert("deviation_pair").Columns("pair_id", "source_id", "config").Values(p.PairID, p.SourceID, raw).Suffix("ON CONFLICT(pair_id) DO UPDATE SET source_id=EXCLUDED.source_id,config=EXCLUDED.config")); e != nil {
 		return p, e
 	}
@@ -291,6 +298,25 @@ func (r *Repository) SaveDeviationPair(ctx context.Context, p domain.DeviationPa
 		return p, e
 	}
 	return p, tx.Commit(ctx)
+}
+
+// Measurements from earlier software carry no source-profile ID. A channel reused
+// with a different meaning therefore requires a new field key before comparison.
+func compatibleDeviationHistory(ctx context.Context, tx pgx.Tx, pair domain.DeviationPair) (bool, error) {
+	var compatible bool
+	err := tx.QueryRow(ctx, `
+SELECT NOT EXISTS (
+ SELECT 1 FROM telemetry_source_profile h
+ JOIN telemetry_source s ON s.id=h.source_id
+ CROSS JOIN LATERAL jsonb_array_elements(h.config->'mappings') old
+ JOIN LATERAL jsonb_array_elements(s.config->'mappings') cur ON cur->>'parameter'=old->>'parameter'
+ WHERE h.source_id=$1 AND old->>'parameter'=ANY($2::text[])
+ AND (old IS DISTINCT FROM cur
+      OR h.config->>'well_identity' IS DISTINCT FROM s.config->>'well_identity'
+      OR h.config->>'well_field' IS DISTINCT FROM s.config->>'well_field'
+      OR h.config->>'time_field' IS DISTINCT FROM s.config->>'time_field')
+)`, pair.SourceID, []string{pair.MeasurementChannel, pair.SetpointChannel, pair.RunningField}).Scan(&compatible)
+	return compatible, err
 }
 
 // deviationInputsTx читает весь разрешённый фонд тремя bounded запросами до пагинации.
@@ -306,17 +332,28 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 	if len(ids) == 0 {
 		return inputs, identities, nil
 	}
+	compatible, err := compatibleDeviationHistory(ctx, tx, p)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !compatible {
+		for _, w := range wells {
+			inputs[w.WellID] = domain.DeviationInput{MappingChanged: true}
+		}
+		return inputs, identities, nil
+	}
 	rows, e := tx.Query(ctx, `WITH facts AS (SELECT DISTINCT ON(well_id) well_id,measured_at,values,quality FROM telemetry_measurement WHERE source_id=$1 AND well_id=ANY($2::text[]) AND measured_at<=$3 AND jsonb_exists(values,$4) ORDER BY well_id,measured_at DESC)
- SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at FROM telemetry_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
+ SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at,r.quality FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
 	if e != nil {
 		return nil, nil, e
 	}
 	for rows.Next() {
 		var well string
 		var raw, runningRaw []byte
+		var runningQuality *string
 		var runningAt *time.Time
 		var i domain.DeviationInput
-		if e = rows.Scan(&well, &i.MeasuredAt, &raw, &i.Quality, &runningRaw, &runningAt); e != nil {
+		if e = rows.Scan(&well, &i.MeasuredAt, &raw, &i.Quality, &runningRaw, &runningAt, &runningQuality); e != nil {
 			rows.Close()
 			return nil, nil, e
 		}
@@ -338,7 +375,7 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 				return nil, nil, e
 			}
 		}
-		if running := runningValues[p.RunningField]; running != nil && runningAt != nil && i.MeasuredAt.Sub(*runningAt) <= time.Duration(p.MaxAgeSeconds)*time.Second {
+		if running := runningValues[p.RunningField]; running != nil && runningQuality != nil && (*runningQuality == "" || *runningQuality == "good") && runningAt != nil && i.MeasuredAt.Sub(*runningAt) <= time.Duration(p.MaxAgeSeconds)*time.Second {
 			b := *running > p.RunningThreshold
 			i.Running = &b
 		}
@@ -350,17 +387,28 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 	if e != nil {
 		return nil, nil, e
 	}
-	rows, e = tx.Query(ctx, `SELECT well_id,id::text,value,valid_from,lead(valid_from) OVER(PARTITION BY well_id ORDER BY valid_from),quality FROM telemetry_setpoint WHERE source_id=$1 AND well_id=ANY($2::bigint[]) AND field_id=$3 ORDER BY well_id,valid_from LIMIT 200001`, p.SourceID, ids, p.SetpointChannel)
+	// The effective setpoint is determined at the measurement time for each well.
+	measuredWells := make([]int64, 0, len(inputs))
+	measuredTimes := make([]time.Time, 0, len(inputs))
+	for well, input := range inputs {
+		measuredWells = append(measuredWells, int64(well))
+		measuredTimes = append(measuredTimes, input.MeasuredAt)
+	}
+	rows, e = tx.Query(ctx, `
+SELECT point.well_id, setting.id::text, setting.value, setting.valid_from,
+       (SELECT next.valid_from FROM telemetry_setpoint AS next
+        WHERE next.source_id=$1 AND next.well_id=point.well_id AND next.field_id=$2
+          AND next.valid_from>setting.valid_from ORDER BY next.valid_from LIMIT 1), setting.quality
+FROM unnest($3::bigint[], $4::timestamptz[]) AS point(well_id, measured_at)
+CROSS JOIN LATERAL (
+    SELECT s.id, s.value, s.valid_from, s.quality FROM telemetry_setpoint AS s
+    WHERE s.source_id=$1 AND s.well_id=point.well_id AND s.field_id=$2 AND s.valid_from<=point.measured_at
+    ORDER BY s.valid_from DESC LIMIT 1
+) AS setting`, p.SourceID, p.SetpointChannel, measuredWells, measuredTimes)
 	if e != nil {
 		return nil, nil, e
 	}
-	count := 0
 	for rows.Next() {
-		count++
-		if count > 200000 {
-			rows.Close()
-			return nil, nil, domain.OperatingError(domain.Invalid, "report_too_large")
-		}
 		var well int64
 		var v domain.DeviationSetpoint
 		if e = rows.Scan(&well, &v.ID, &v.Value, &v.ValidFrom, &v.ValidTo, &v.Quality); e != nil {

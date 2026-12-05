@@ -47,11 +47,12 @@ type DeviationSetpoint struct {
 	Quality   string     `json:"quality"`
 }
 type DeviationInput struct {
-	Fact       *float64
-	MeasuredAt time.Time
-	Quality    string
-	Running    *bool
-	Setpoints  []DeviationSetpoint
+	MappingChanged bool
+	Fact           *float64
+	MeasuredAt     time.Time
+	Quality        string
+	Running        *bool
+	Setpoints      []DeviationSetpoint
 }
 type DeviationEvaluation struct {
 	Status     string             `json:"status"`
@@ -87,10 +88,28 @@ type DeviationContext struct {
 	GraphTo            time.Time      `json:"graph_to"`
 	Demo               bool           `json:"demo"`
 }
+
+// DeviationTaskSummary contains the fields displayed by a report row.
+type DeviationTaskSummary struct {
+	ID               int64                  `json:"task_id,string"`
+	Revision         int64                  `json:"revision,string"`
+	Status           string                 `json:"status"`
+	Assignee         *UAEmployee            `json:"assignee"`
+	DueDate          string                 `json:"due_date"`
+	TerminalAt       *time.Time             `json:"terminal_at"`
+	Completion       *UATaskCompletion      `json:"completion"`
+	DeviationContext *DeviationContext      `json:"deviation_context"`
+	Observations     []TelemetryObservation `json:"observations,omitempty"`
+}
+type DeviationRowResults struct {
+	Open            *DeviationTaskSummary `json:"open"`
+	LatestCompleted *DeviationTaskSummary `json:"latest_completed"`
+}
+
 type DeviationRow struct {
-	WellID     PassportID            `json:"well_id"`
-	WellNumber *string               `json:"well_number"`
-	Results    *DeviationTaskResults `json:"results,omitempty"`
+	WellID     PassportID           `json:"well_id"`
+	WellNumber *string              `json:"well_number"`
+	Results    *DeviationRowResults `json:"results,omitempty"`
 	DeviationEvaluation
 	ContextToken string            `json:"context_token,omitempty"`
 	Context      *DeviationContext `json:"context,omitempty"`
@@ -106,6 +125,9 @@ type DeviationReport struct {
 func EvaluateDeviation(q DeviationQuery, p DeviationPair, i DeviationInput) DeviationEvaluation {
 	fail := func(reason string) DeviationEvaluation {
 		return DeviationEvaluation{Status: "unavailable", Reason: reason}
+	}
+	if i.MappingChanged {
+		return fail("incompatible_mapping_history")
 	}
 	if i.Fact == nil || math.IsNaN(*i.Fact) || math.IsInf(*i.Fact, 0) {
 		return fail("missing_measurement")

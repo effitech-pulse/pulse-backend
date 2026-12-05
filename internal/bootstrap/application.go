@@ -199,6 +199,9 @@ func New(ctx context.Context, c config.Config) (*Application, error) {
 		pool.Close()
 		return nil, err
 	}
+	if server.UATasks != nil {
+		server.OperatingReports.WithDeviationResults(server.UATasks.EnrichDeviationRows)
+	}
 	server.TableExports = service.NewTableExports(service.TableExportDependencies{Catalog: server.Catalog, Access: server.Access, ML: server.ML, Integrations: server.Integrations, Checks: server.Checks, FileJobs: server.FileJobs, Events: server.Events, EquipmentPassports: server.EquipmentPassports, WorkRecords: server.WorkRecords, Parameters: server.Parameters}, spreadsheet.TableExportEncoder{})
 	closeUA := buildUAMaintenance(ctx, uaStore, server.UAAccess)
 	closeRetention := buildStandSeedRetention(ctx, c, store)

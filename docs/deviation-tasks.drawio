@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Проверка отклонения" id="ext05">
+    <mxGraphModel pageWidth="1100" pageHeight="700">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="s" value="Источник · архив измерений и уставок" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="55" width="230" height="62" />
+        </mxCell>
+        <mxCell id="p" value="Настройка пары каналов" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="365" y="55" width="230" height="62" />
+        </mxCell>
+        <mxCell id="r" value="Отчёт · сравнение по скважине на момент замера" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="200" y="180" width="230" height="62" />
+        </mxCell>
+        <mxCell id="t" value="Начальник · назначить проверку в UA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="500" y="180" width="230" height="62" />
+        </mxCell>
+        <mxCell id="g" value="Оператор · открыть график и отметить интервал" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="795" y="180" width="230" height="62" />
+        </mxCell>
+        <mxCell id="o" value="Наблюдение · интервал, каналы, комментарий" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="795" y="350" width="230" height="62" />
+        </mxCell>
+        <mxCell id="c" value="Оператор · завершить с заключением" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="500" y="350" width="230" height="62" />
+        </mxCell>
+        <mxCell id="f" value="Начальник · просмотр результата в отчёте" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1f0f5;strokeColor=#427489;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="200" y="350" width="230" height="62" />
+        </mxCell>
+        <mxCell id="sr" edge="1" parent="1" source="s" target="r" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="pr" edge="1" parent="1" source="p" target="r" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rt" edge="1" parent="1" source="r" target="t" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="tg" edge="1" parent="1" source="t" target="g" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="go" edge="1" parent="1" source="g" target="o" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="oc" edge="1" parent="1" source="o" target="c" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="cf" edge="1" parent="1" source="c" target="f" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="tc" edge="1" parent="1" source="t" target="c" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

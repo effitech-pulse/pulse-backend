@@ -4139,6 +4139,14 @@
               "type": "string",
               "maxLength": 100
             }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Идентификатор подключённого источника измерений"
           }
         ],
         "responses": {
@@ -18667,6 +18675,722 @@
           }
         }
       }
+    },
+    "/api/v1/operating-reports/deviations/catalog": {
+      "get": {
+        "tags": [
+          "operating-reports"
+        ],
+        "summary": "Доступные пары измерений и уставок",
+        "operationId": "get_operating_reports_deviations_catalog",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "telemetry.read",
+          "integrations.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeviationPair"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
+      }
+    },
+    "/api/v1/operating-reports/deviations/pairs/{pair_id}": {
+      "put": {
+        "tags": [
+          "operating-reports"
+        ],
+        "summary": "Сохранить настройки сравнения",
+        "operationId": "put_operating_reports_deviations_pairs_pair_id",
+        "x-authorization-scope": "FULL",
+        "x-authorization-permissions": [
+          "integrations.update"
+        ],
+        "parameters": [
+          {
+            "name": "pair_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationPair"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviationPair"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operating-reports/deviations/query": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "summary": "Скважины с отклонением от исторической уставки",
+        "operationId": "post_operating_reports_deviations_query",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "telemetry.read",
+          "integrations.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviationReportRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/deviation-tasks": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Назначить проверку по сохранённому основанию",
+        "operationId": "post_ua_deviation_tasks",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "telemetry.read",
+          "integrations.read",
+          "ua.tasks.employee.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationTaskResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          },
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationTaskResult"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviationTaskCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ua/deviation-tasks/{task_id}/commands": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Связать наблюдение с заданием",
+        "operationId": "post_ua_deviation_tasks_task_id_commands",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "ua.tasks.self",
+          "telemetry.observations.read"
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskCommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviationObservationCommand"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/observations": {
+      "post": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Сохранить наблюдение на интервале",
+        "operationId": "post_telemetry_observations",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "telemetry.observations.create",
+          "integrations.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          },
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryObservation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryObservationCreate"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Прочитать наблюдения по скважине",
+        "operationId": "get_telemetry_observations",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "telemetry.observations.read",
+          "integrations.read"
+        ],
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TelemetryObservation"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/observations/export": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Выгрузить интервалы с комментариями",
+        "operationId": "get_telemetry_observations_export",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "telemetry.observations.export",
+          "integrations.read"
+        ],
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TelemetryObservation"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
+      }
+    },
+    "/api/v1/ua/deviation-tasks/results": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "summary": "Открытая и последняя завершённая проверка",
+        "operationId": "get_ua_deviation_tasks_results",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "telemetry.read",
+          "integrations.read"
+        ],
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "measurement_field_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "setpoint_field_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "open": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/UATask"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "latest_completed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/UATask"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "open",
+                    "latest_completed"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/observations/{observation_id}": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Наблюдение и исходный интервал",
+        "operationId": "get_telemetry_observations_observation_id",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "telemetry.observations.read",
+          "integrations.read"
+        ],
+        "parameters": [
+          {
+            "name": "observation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryObservation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
+      }
+    },
+    "/api/v1/operating-reports/deviations/export": {
+      "post": {
+        "tags": [
+          "operating-reports"
+        ],
+        "summary": "Выгрузить отбор отклонений в JSON",
+        "operationId": "post_operating_reports_deviations_export",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "operating_reports.export",
+          "telemetry.read",
+          "integrations.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviationReportRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -31374,6 +32098,15 @@
                 "type": "null"
               }
             ]
+          },
+          "deviation_context": {
+            "$ref": "#/components/schemas/DeviationContext"
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelemetryObservation"
+            }
           }
         },
         "required": [
@@ -34101,6 +34834,687 @@
         ],
         "additionalProperties": false,
         "description": "Current alerts.read and scoped well ACL apply. Unavailable source returns null references/verdict and count=0. First source references are immutable."
+      },
+      "DeviationPair": {
+        "type": "object",
+        "properties": {
+          "pair_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "measurement_field_id": {
+            "type": "string"
+          },
+          "setpoint_field_id": {
+            "type": "string"
+          },
+          "measurement_channel": {
+            "type": "string"
+          },
+          "setpoint_channel": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "setpoint_unit": {
+            "type": "string"
+          },
+          "absolute_unit": {
+            "type": "string"
+          },
+          "running_field": {
+            "type": "string"
+          },
+          "mapping_version": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ]
+          },
+          "relative_allowed": {
+            "type": "boolean"
+          },
+          "max_age_seconds": {
+            "type": "integer"
+          },
+          "running_threshold": {
+            "type": "number"
+          },
+          "demo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pair_id",
+          "source_id",
+          "measurement_field_id",
+          "setpoint_field_id",
+          "measurement_channel",
+          "setpoint_channel",
+          "unit",
+          "setpoint_unit",
+          "absolute_unit",
+          "running_field",
+          "mapping_version",
+          "direction",
+          "relative_allowed",
+          "max_age_seconds",
+          "running_threshold",
+          "demo"
+        ]
+      },
+      "DeviationQuery": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pair_id": {
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/OperatingSelection"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "percent"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "deviations",
+              "all",
+              "checks"
+            ]
+          },
+          "sort": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "pair_id",
+          "direction",
+          "mode",
+          "threshold",
+          "view"
+        ]
+      },
+      "DeviationContext": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "pair_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "measurement_field_id": {
+            "type": "string"
+          },
+          "setpoint_field_id": {
+            "type": "string"
+          },
+          "measurement_channel": {
+            "type": "string"
+          },
+          "setpoint_channel": {
+            "type": "string"
+          },
+          "mapping_version": {
+            "type": "string"
+          },
+          "measurement_id": {
+            "type": "string"
+          },
+          "setpoint_id": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "measurement_unit": {
+            "type": "string"
+          },
+          "difference_unit": {
+            "type": "string"
+          },
+          "view_id": {
+            "type": "string"
+          },
+          "fact": {
+            "type": "number"
+          },
+          "setpoint": {
+            "type": "number"
+          },
+          "difference": {
+            "type": "number"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "setpoint_valid_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graph_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graph_to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "setpoint_valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "query": {
+            "$ref": "#/components/schemas/DeviationQuery"
+          },
+          "demo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "well_id",
+          "pair_id",
+          "source_id",
+          "measurement_field_id",
+          "setpoint_field_id",
+          "measurement_channel",
+          "setpoint_channel",
+          "mapping_version",
+          "measurement_id",
+          "setpoint_id",
+          "quality",
+          "unit",
+          "measurement_unit",
+          "difference_unit",
+          "view_id",
+          "fact",
+          "setpoint",
+          "difference",
+          "measured_at",
+          "setpoint_valid_from",
+          "captured_at",
+          "graph_from",
+          "graph_to",
+          "setpoint_valid_to",
+          "query",
+          "demo"
+        ]
+      },
+      "TelemetryObservation": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "author_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observation_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "well_id",
+          "source_id",
+          "channels",
+          "from",
+          "to",
+          "comment",
+          "author_id",
+          "recorded_at",
+          "observation_id"
+        ]
+      },
+      "DeviationRow": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "well_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "deviation",
+              "normal",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_token": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/DeviationContext"
+          },
+          "results": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviationTaskSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest_completed": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviationTaskSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "open",
+              "latest_completed"
+            ]
+          }
+        },
+        "required": [
+          "well_id",
+          "well_number",
+          "status",
+          "difference"
+        ]
+      },
+      "DeviationReport": {
+        "type": "object",
+        "properties": {
+          "view_id": {
+            "type": "string"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "normalized_query": {
+            "$ref": "#/components/schemas/DeviationQuery"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviationRow"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "view_id",
+          "captured_at",
+          "normalized_query",
+          "items",
+          "next_cursor"
+        ]
+      },
+      "DeviationTaskCreate": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context_token": {
+            "type": "string"
+          },
+          "assignee_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "context_token",
+          "assignee_id",
+          "due_date",
+          "title"
+        ]
+      },
+      "DeviationTaskResult": {
+        "type": "object",
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/UATaskReceipt"
+          },
+          "task": {
+            "$ref": "#/components/schemas/UATask"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "created",
+              "existing"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "task",
+          "disposition"
+        ]
+      },
+      "DeviationReportRequest": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pair_id": {
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/OperatingSelection"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "percent"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "deviations",
+              "all",
+              "checks"
+            ]
+          },
+          "sort": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "expected_view_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "pair_id",
+          "direction",
+          "mode",
+          "threshold",
+          "view"
+        ]
+      },
+      "DeviationObservationCommand": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "link_observation",
+              "unlink_observation"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "observation_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "request_id",
+          "expected_revision",
+          "observation_id"
+        ]
+      },
+      "TelemetryObservationCreate": {
+        "type": "object",
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "well_id",
+          "source_id",
+          "channels",
+          "from",
+          "to",
+          "comment",
+          "request_id"
+        ]
+      },
+      "DeviationTaskSummary": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "status": {
+            "type": "string"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UAEmployee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "terminal_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UATaskCompletion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deviation_context": {
+            "$ref": "#/components/schemas/DeviationContext"
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelemetryObservation"
+            }
+          }
+        },
+        "required": [
+          "task_id",
+          "revision",
+          "status",
+          "assignee",
+          "due_date",
+          "terminal_at",
+          "completion",
+          "deviation_context"
+        ]
       }
     },
     "securitySchemes": {

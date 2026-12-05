@@ -76,6 +76,31 @@ func TestDeviationReportHistoryAndConfiguration(t *testing.T) {
 	if e != nil || len(catalog) != 2 {
 		t.Fatalf("second pair=%+v err=%v", catalog, e)
 	}
+	// A bad frequency sample cannot confirm that the installation was running.
+	if _, e = pool.Exec(ctx, `UPDATE telemetry_measurement SET values=values-'F_out' WHERE well_id='pulse:1'`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = pool.Exec(ctx, `INSERT INTO telemetry_measurement(well_id,measured_at,values,quality,source_id)VALUES('pulse:1',$1,'{"F_out":40}','bad','history')`, at.Add(-time.Second)); e != nil {
+		t.Fatal(e)
+	}
+	unknown, e := r.ReadDeviationReport(ctx, policy, q, []domain.OperatingWell{{WellID: 1}})
+	if e != nil || len(unknown.Items) != 1 || unknown.Items[0].Status != "unavailable" || unknown.Items[0].Reason != "unknown_state" {
+		t.Fatalf("bad running sample admitted: %+v, %v", unknown, e)
+	}
+	previous := source
+	previous.Mappings = append([]domain.Mapping(nil), source.Mappings...)
+	previous.Mappings[0].Unit = "°F"
+	oldMapping, err := json.Marshal(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `INSERT INTO telemetry_source_profile(source_id,version,config)VALUES('history',1,$1)`, oldMapping); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := r.ReadDeviationReport(ctx, policy, q, []domain.OperatingWell{{WellID: 2}})
+	if err != nil || len(changed.Items) != 1 || changed.Items[0].Reason != "incompatible_mapping_history" || changed.Items[0].Context != nil {
+		t.Fatalf("reinterpreted historical values: %+v %v", changed, err)
+	}
 	// The actual source adapter preserves sparse setpoint history separately from measurements.
 	points, _ := service.MapTelemetryAt([]map[string]any{{"w": "1", "t": at, "f": 0., "s": 65.}, {"w": "1", "t": later, "f": 50.}}, domain.TelemetrySource{WellField: "w", TimeField: "t", Mappings: []domain.Mapping{{Field: "f", Parameter: "Ped_load", Scale: 1}, {Field: "s", Parameter: "set_Underload_setting", IsSet: true, Scale: 1}}}, later)
 	if len(points) != 2 || len(points[0].Setpoints) != 1 || len(points[1].Setpoints) != 0 {

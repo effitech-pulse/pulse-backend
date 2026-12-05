@@ -268,3 +268,5 @@ scoped server search и legacy0/1 compatibility описаны в [UA](docs/ua.m
 
 Автоматические модельные задачи: additive schema31, MODEL_ALERT_TASKS_ENABLED=false
 по умолчанию; [workflow, оператор и активация](docs/model-alert-tasks.md).
+
+Сравнение с историческими уставками, ручное назначение проверки и сохранение наблюдений описаны в [проверках отклонений](docs/deviation-checks.md).
