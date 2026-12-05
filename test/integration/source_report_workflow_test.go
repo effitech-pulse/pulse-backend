@@ -87,7 +87,10 @@ INSERT INTO well(ngdu,department,well_number,unitek_id) VALUES(0,0,'101',101),(0
 		{"device": "101", "dt": sourceReportSampleTime, "load": 0, "temp": 98, "setting": 80},
 		{"device": "102", "dt": sourceReportSampleTime, "load": 65, "temp": 67, "setting": 70},
 	})
-	f.otherSourceID = addSource("Дополнительный модуль", []map[string]any{{"device": "103", "dt": sourceReportSampleTime, "temp": 105}})
+	f.otherSourceID = addSource("Дополнительный модуль", []map[string]any{
+		{"device": "103", "dt": sourceReportSampleTime, "temp": 105},
+		{"device": "101", "dt": sourceReportSampleTime, "temp": 109},
+	})
 	return f
 }
 
@@ -177,11 +180,19 @@ func TestSourceReportWorkflowHTTP(t *testing.T) {
 	delete(table, "sort")
 	delete(table, "filters")
 	fields["presence"] = []string{f.otherSourceID}
-	fields["columns"] = []string{other}
+	fields["columns"] = []string{temp, other}
+	query["page_size"] = 10
 	var alternate domain.OperatingReport
 	f.request(t, f.reader, "POST", reportPath, query, 200, &alternate)
-	if len(alternate.Items) != 1 || alternate.NextCursor != nil || string(alternate.Items[0].SourceValues[other].Value) != "105" {
-		t.Fatalf("wrong source for same field: %+v", alternate)
+	if len(alternate.Items) != 2 || alternate.NextCursor != nil {
+		t.Fatalf("expected both wells observed by second source: %+v", alternate.Items)
+	}
+	got := map[string]string{}
+	for _, row := range alternate.Items {
+		got[string(row.SourceValues[other].Value)] = string(row.SourceValues[temp].Value)
+	}
+	if missingValue, ok := got["105"]; !ok || missingValue != "null" || got["109"] != "98" {
+		t.Fatalf("overlapping source measurements must keep their own value: %+v", got)
 	}
 	query["as_of"] = "2025-08-06T18:26:26Z"
 	var before domain.OperatingReport
