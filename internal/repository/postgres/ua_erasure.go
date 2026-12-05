@@ -170,7 +170,7 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 	if changed == batch {
 		return changed, nil
 	}
-	if tag, e := tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=NULL WHERE ctid IN(SELECT s.ctid FROM ua_model_task_state s JOIN ua_task t ON t.task_id=s.open_task_id WHERE t.assignee_id=$1 ORDER BY s.app_scope,s.cohort_version,s.source_cohort_version,s.well_id LIMIT $2 FOR UPDATE OF s)`, subject, batch); e != nil {
+	if tag, e := tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=NULL WHERE ctid IN(SELECT s.ctid FROM ua_model_task_state s JOIN ua_task t ON t.task_id=s.open_task_id WHERE t.assignee_id=$1 ORDER BY s.app_scope,s.cohort_version,s.source_cohort_version,s.well_id LIMIT $2 FOR UPDATE OF s)`, subject, batch-changed); e != nil {
 		return changed, e
 	} else {
 		changed += tag.RowsAffected()

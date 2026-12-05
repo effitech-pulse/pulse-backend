@@ -134,3 +134,44 @@ func TestDeviationErasureLocksCaseBeforeTask(t *testing.T) {
 		t.Fatal("erasure acquired task before blocked case", e)
 	}
 }
+
+func TestDeviationMixedModelErasureRespectsBatch(t *testing.T) {
+	f := newModelReviewRig(t)
+	if _, err := f.publishE("watch", true); err != nil {
+		t.Fatal(err)
+	}
+	ctx := f.system
+	if _, err := f.p.Exec(ctx, `INSERT INTO telemetry_observation(app_scope,cohort_version,well_id,source_id,channels,from_at,to_at,comment,author_id,request_id,fingerprint)
+VALUES('research','',$1,'field',ARRAY['Ped_load'],now()-interval '1 hour',now(),'Проверено',$2,$3,decode(repeat('00',32),'hex'))`, f.members[0].ID, f.owner, uaReq(99110)); err != nil {
+		t.Fatal(err)
+	}
+	countSlots := func() int {
+		t.Helper()
+		var n int
+		if err := f.p.QueryRow(ctx, `SELECT count(*) FROM ua_model_task_state s JOIN ua_task t ON t.task_id=s.open_task_id WHERE t.assignee_id=$1`, f.owner).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := countSlots()
+	if before < 2 {
+		t.Fatal("fixture missing open model checks", before)
+	}
+	operator := rbacReadUser(t, f.p, "erase-mixed", `{"kind":"organization","ngdu_id":null,"department_id":null}`, "access.manage_global")
+	operatorCtx := uaMaintenanceContext(t, f.p, f.r, ctx, operator)
+	now := time.Now().UTC()
+	in := domain.UAEraseSubjectInput{UAOperatorExpected: domain.UAOperatorExpected{RequestID: uaReq(99111), ExpectedPolicy: "p1", ExpectedGeneration: 1}, SubjectID: f.owner}
+	if _, err := f.r.BeginUAErase(operatorCtx, in, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.r.ApplyUADeletion(operatorCtx, domain.UADeletionEntry{SubjectID: f.owner, RequestID: in.RequestID, RequestedAt: now}, domain.UALedgerWatermark{Sequence: 1, Digest: strings.Repeat("a", 64)}, now); err != nil {
+		t.Fatal(err)
+	}
+	progress, err := f.r.SweepUA(operatorCtx, now, 2)
+	if err != nil || progress.Changed != 2 {
+		t.Fatalf("mixed erasure: changed=%d err=%v", progress.Changed, err)
+	}
+	if after := countSlots(); after != before-1 {
+		t.Fatalf("expected one observation and one model slot in batch: before=%d after=%d", before, after)
+	}
+}
