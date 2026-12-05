@@ -150,6 +150,10 @@ func (s *Server) appTelemetryRead(c *gin.Context) error {
 	if err != nil {
 		return validation("Некорректный конец периода")
 	}
+	if source := c.Query("source_id"); source != "" {
+		v, e := s.Integrations.ReadAppSource(c.Request.Context(), well, source, start, end)
+		return respond(c, 200, v, e)
+	}
 	v, err := s.Integrations.ReadApp(c.Request.Context(), well, start, end)
 	return respond(c, 200, v, err)
 }

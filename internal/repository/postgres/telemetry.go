@@ -304,6 +304,9 @@ func (r *Repository) CommitTelemetry(ctx context.Context, w domain.TelemetryWrit
 	if err = r.telemetryWriteAuthority(ctx, tx, w); err != nil {
 		return log, err
 	}
+	if err = insertSetpoints(ctx, tx, w); err != nil {
+		return log, err
+	}
 	seed, e := standUpstreamBindingTx(ctx, tx, w.SourceID)
 	if e != nil {
 		return log, e
@@ -387,11 +390,18 @@ func (r *Repository) FailCollection(ctx context.Context, l domain.TelemetrySourc
 	}
 	return tx.Commit(ctx)
 }
-func (r *Repository) Telemetry(ctx context.Context, well string, start, end time.Time) (out domain.TelemetryResult, err error) {
+func (r *Repository) Telemetry(ctx context.Context, well string, start, end time.Time) (domain.TelemetryResult, error) {
+	return r.TelemetryFromSource(ctx, well, "", start, end)
+}
+func (r *Repository) TelemetryFromSource(ctx context.Context, well, source string, start, end time.Time) (out domain.TelemetryResult, err error) {
 	ctx, finish := observability.Database(ctx, "telemetry.read")
 	defer func() { finish(err) }()
 	out = domain.TelemetryResult{Points: []domain.Measurement{}}
-	q, args, err := build(sqlBuilder.Select("well_id", "measured_at", "values", "quality").From("telemetry_measurement").Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001))
+	query := sqlBuilder.Select("well_id", "measured_at", "values", "quality").From("telemetry_measurement").Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001)
+	if source != "" {
+		query = query.Where(sq.Eq{"source_id": source})
+	}
+	q, args, err := build(query)
 	if err != nil {
 		return out, err
 	}

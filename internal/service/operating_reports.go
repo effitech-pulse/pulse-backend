@@ -18,9 +18,10 @@ import (
 
 type OperatingOptions = PassportOptions
 type OperatingReports struct {
-	store   OperatingStore
-	encoder OperatingReportEncoder
-	opts    OperatingOptions
+	deviationEnricher DeviationReportEnricher
+	store             OperatingStore
+	encoder           OperatingReportEncoder
+	opts              OperatingOptions
 }
 
 func NewOperatingReports(store OperatingStore, encoder OperatingReportEncoder, opts OperatingOptions) (*OperatingReports, error) {

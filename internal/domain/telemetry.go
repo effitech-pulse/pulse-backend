@@ -39,6 +39,7 @@ type SourceInput struct {
 }
 
 type Measurement struct {
+	Setpoints map[string]*float64 `json:"-"`
 	WellID    string              `json:"well_id"`
 	Timestamp time.Time           `json:"timestamp"`
 	Values    map[string]*float64 `json:"values"`

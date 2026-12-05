@@ -445,16 +445,21 @@ func MapTelemetryAt(records []map[string]any, source domain.TelemetrySource, val
 			continue
 		}
 		values := make(map[string]*float64)
+		setpoints := make(map[string]*float64)
 		for _, m := range source.Mappings {
-			if !m.IsSet {
-				values[m.Parameter] = cleanValue(atPath(record, m.Field), m)
+			if !m.IsSet && !strings.HasPrefix(m.Parameter, "set_") {
+				if telemetryPathPresent(record, m.Field) {
+					values[m.Parameter] = cleanValue(atPath(record, m.Field), m)
+				}
+			} else if telemetryPathPresent(record, m.Field) {
+				setpoints[m.Parameter] = cleanValue(atPath(record, m.Field), m)
 			}
 		}
-		if len(values) == 0 {
+		if len(values) == 0 && len(setpoints) == 0 {
 			rejected++
 			continue
 		}
-		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values})
+		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values, Setpoints: setpoints})
 	}
 	return points, rejected
 }
@@ -725,6 +730,7 @@ func (s *Integrations) resolveSourcePoints(ctx context.Context, source domain.Te
 		return nil, err
 	}
 	ids := map[string]int64{}
+	ambiguous := map[string]bool{}
 	for _, w := range wells {
 		if !domain.CanReadWell(ctx, w) {
 			continue
@@ -739,11 +745,18 @@ func (s *Integrations) resolveSourcePoints(ctx context.Context, source domain.Te
 			external = w.ArmitsID
 		}
 		if external != nil {
-			ids[strconv.FormatInt(*external, 10)] = w.ID
+			key := strconv.FormatInt(*external, 10)
+			if _, exists := ids[key]; exists {
+				ambiguous[key] = true
+			}
+			ids[key] = w.ID
 		}
 	}
 	out := make([]domain.Measurement, len(points))
 	for i, p := range points {
+		if ambiguous[p.WellID] {
+			return nil, domain.NewError(domain.Invalid, "ambiguous_well_mapping")
+		}
 		id, ok := ids[p.WellID]
 		if !ok {
 			return nil, domain.NewError(domain.Missing, "Скважина не найдена")
@@ -850,4 +863,21 @@ func (s *Integrations) Remove(ctx context.Context, id string, expected int) erro
 		return domain.NewError(domain.Unavailable, "Удаление источника недоступно")
 	}
 	return store.RemoveSource(ctx, id, expected)
+}
+
+// telemetryPathPresent различает отсутствующий deadband-канал и явный null.
+func telemetryPathPresent(record map[string]any, path string) bool {
+	var v any = record
+	for _, key := range strings.Split(path, ".") {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return false
+		}
+		var exists bool
+		v, exists = m[key]
+		if !exists {
+			return false
+		}
+	}
+	return true
 }
