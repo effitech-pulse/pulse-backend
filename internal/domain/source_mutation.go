@@ -9,15 +9,17 @@ import (
 type SourceMutationKind string
 
 const (
-	SourceCreate SourceMutationKind = "create"
-	SourceUpdate SourceMutationKind = "update"
-	SourceStatus SourceMutationKind = "status"
+	SourceCreate           SourceMutationKind = "create"
+	SourceUpdate           SourceMutationKind = "update"
+	SourceStatus           SourceMutationKind = "status"
+	SourceFieldsUpdateKind SourceMutationKind = "fields"
 )
 
 type SourceMutation struct {
 	Kind          SourceMutationKind
 	Source        TelemetrySource
 	ReplaceSecret bool
+	FieldsUpdate  *SourceFieldsUpdate
 }
 
 func ValidateTelemetrySource(in TelemetrySource) error {
@@ -64,6 +66,12 @@ func ValidateTelemetrySource(in TelemetrySource) error {
 	for _, m := range in.Mappings {
 		if m.Field == "" || m.Parameter == "" || seen[m.Parameter] || math.IsNaN(m.Scale) || math.IsInf(m.Scale, 0) || math.IsNaN(m.Offset) || math.IsInf(m.Offset, 0) {
 			return NewError(Invalid, "Некорректный или повторный параметр словаря")
+		}
+		if e := ValidateSourceFieldMapping(m); e != nil {
+			return e
+		}
+		if m.ReportField != nil && m.ReportField.Purpose == "attribute" && in.WellIdentity == "" {
+			return NewError(Invalid, "attribute_identity_required")
 		}
 		seen[m.Parameter] = true
 	}

@@ -44,8 +44,15 @@ func insertSetpoints(ctx context.Context, tx pgx.Tx, w domain.TelemetryWrite) er
 			}
 			if tag.RowsAffected() == 0 {
 				var equal bool
-				if e = tx.QueryRow(ctx, `SELECT value IS NOT DISTINCT FROM $5::float8 AND quality=$6 AND profile_version=$7 FROM telemetry_setpoint WHERE source_id=$1 AND well_id=$2 AND field_id=$3 AND valid_from=$4 FOR SHARE`, w.SourceID, well, field, p.Timestamp, value, p.Quality, w.ProfileVersion).Scan(&equal); e != nil {
+				var previous int
+				if e = tx.QueryRow(ctx, `SELECT value IS NOT DISTINCT FROM $5::float8 AND quality=$6,profile_version FROM telemetry_setpoint WHERE source_id=$1 AND well_id=$2 AND field_id=$3 AND valid_from=$4 FOR SHARE`, w.SourceID, well, field, p.Timestamp, value, p.Quality).Scan(&equal, &previous); e != nil {
 					return e
+				}
+				if equal && previous != w.ProfileVersion {
+					equal, e = compatibleSourceFieldProfilesTx(ctx, tx, w.SourceID, field, previous, w.ProfileVersion)
+					if e != nil {
+						return e
+					}
 				}
 				if !equal {
 					return domain.NewError(domain.Duplicate, "setpoint_history_conflict")

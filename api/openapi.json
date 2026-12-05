@@ -3595,6 +3595,9 @@
           },
           "403": {
             "description": "Missing current operation permission/prerequisite/grant authority."
+          },
+          "409": {
+            "description": "Published field history cannot be reinterpreted; use a new key. Legacy unpublished mappings retain previous editing behavior."
           }
         },
         "requestBody": {
@@ -19391,6 +19394,224 @@
           }
         }
       }
+    },
+    "/api/v1/operating-reports/source-fields/catalog": {
+      "get": {
+        "tags": [
+          "operating-reports"
+        ],
+        "operationId": "operatingSourceFieldCatalog",
+        "summary": "Доступные поля источников для WO-R1",
+        "description": "Personal enforce session, report/source/telemetry read permissions. Enabled dictionary metadata only; excludes archived sources and connection secrets. Source names and stable IDs distinguish equal display names. Report revalidates flags and history on every request.",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [
+          "operating_reports.read",
+          "integrations.read",
+          "telemetry.read"
+        ],
+        "responses": {
+          "400": {
+            "description": "invalid_json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "personal_session_required/session_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "operating_require_enforce/permission_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "report_changed/source_changed/revision_conflict/interval_overlap/interval_not_current/well_archived/idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "request_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_error/cursor_restart_required/report_too_large/work_reference_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "operating_unavailable/report_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Source fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OperatingSourceColumn"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/api/v1/integrations/{source_id}/fields": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-authorization-scope": "FULL",
+        "responses": {
+          "200": {
+            "description": "Current source dictionary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceFieldCatalog"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current permission/prerequisite or full application scope missing."
+          },
+          "404": {
+            "description": "Source unavailable or archived."
+          },
+          "422": {
+            "description": "Invalid field definition, unsupported type/purpose or incomplete mapping keys."
+          }
+        },
+        "summary": "Read the saved field dictionary",
+        "x-authorization-permissions": [
+          "integrations.read"
+        ]
+      },
+      "put": {
+        "tags": [
+          "telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-authorization-scope": "FULL",
+        "responses": {
+          "200": {
+            "description": "Current source dictionary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceFieldCatalog"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current permission/prerequisite or full application scope missing."
+          },
+          "404": {
+            "description": "Source unavailable or archived."
+          },
+          "422": {
+            "description": "Invalid field definition, unsupported type/purpose or incomplete mapping keys."
+          },
+          "409": {
+            "description": "source_revision_conflict preserves submitted settings; source_field_semantics_locked requires a new key for a published field with captured history."
+          }
+        },
+        "summary": "Save independent report field permissions and metadata",
+        "x-authorization-permissions": [
+          "integrations.update"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceFieldsUpdate"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20458,6 +20679,17 @@
           },
           "is_set": {
             "type": "boolean"
+          },
+          "report_field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceFieldOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional EXT-01 metadata. Omission/null on a legacy source edit preserves saved metadata. Legacy mappings default to numeric measurement/is_set and all report flags false."
           }
         }
       },
@@ -30178,6 +30410,9 @@
           },
           "query": {
             "$ref": "#/components/schemas/TableQuery"
+          },
+          "source_fields": {
+            "$ref": "#/components/schemas/OperatingSourceQuery"
           }
         },
         "required": [
@@ -30234,6 +30469,9 @@
           },
           "expected_view_id": {
             "type": "string"
+          },
+          "source_fields": {
+            "$ref": "#/components/schemas/OperatingSourceQuery"
           }
         },
         "required": [
@@ -30281,6 +30519,9 @@
           },
           "expected_view_id": {
             "type": "string"
+          },
+          "source_fields": {
+            "$ref": "#/components/schemas/OperatingSourceQuery"
           }
         },
         "description": "Full filtered frozen report only; any presence of page_number, cursor or page_size is rejected422, including null and page_number1.",
@@ -30584,6 +30825,12 @@
                 "type": "null"
               }
             ]
+          },
+          "source_values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OperatingSourceValue"
+            }
           }
         },
         "required": [
@@ -30701,6 +30948,12 @@
                 "type": "null"
               }
             ]
+          },
+          "source_columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingSourceColumn"
+            }
           }
         },
         "required": [
@@ -35515,6 +35768,619 @@
           "completion",
           "deviation_context"
         ]
+      },
+      "OperatingSourceColumn": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "binding": {
+            "type": "string"
+          },
+          "entity_key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "string",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "column_enabled": {
+            "type": "boolean"
+          },
+          "filter_enabled": {
+            "type": "boolean"
+          },
+          "sort_enabled": {
+            "type": "boolean"
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field_id",
+          "source_id",
+          "source_name",
+          "key",
+          "entity",
+          "binding",
+          "entity_key",
+          "name",
+          "type",
+          "unit",
+          "purpose",
+          "column_enabled",
+          "filter_enabled",
+          "sort_enabled",
+          "operators",
+          "revision"
+        ]
+      },
+      "OperatingSourceValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "present",
+              "missing",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "valid_from": {
+            "$ref": "#/components/schemas/OperatingTime"
+          },
+          "valid_to": {
+            "$ref": "#/components/schemas/OperatingTime"
+          }
+        },
+        "required": [
+          "value",
+          "status"
+        ]
+      },
+      "OperatingSourceFilter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "op",
+              "value"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "contains"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "op",
+              "values"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "in"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "op"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "range"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "from"
+                ]
+              },
+              {
+                "required": [
+                  "to"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "op"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "overlap"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "from"
+                ]
+              },
+              {
+                "required": [
+                  "to"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "enum": [
+                  "gt",
+                  "lt"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "field",
+              "op",
+              "values"
+            ]
+          }
+        ]
+      },
+      "OperatingSourceQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "presence": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer",
+                "enum": [
+                  1
+                ]
+              },
+              "filters": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/components/schemas/OperatingSourceFilter"
+                }
+              },
+              "sort": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "$ref": "#/components/schemas/TableSort"
+                }
+              }
+            }
+          }
+        },
+        "description": "Current mode only. Values frozen at as_of; AND presence sources, zero/false are data. Source filters/sort apply to full ACL fund before pagination and totals. Range inclusive; gt/lt strict numeric singleton values. Source sort priority precedes static sorting; null/unavailable last. Flags/operators/types checked from current dictionary."
+      },
+      "SourceFieldOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "purpose",
+          "column_enabled",
+          "filter_enabled",
+          "sort_enabled"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "string",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "measurement",
+              "setpoint",
+              "attribute"
+            ]
+          },
+          "column_enabled": {
+            "type": "boolean"
+          },
+          "filter_enabled": {
+            "type": "boolean"
+          },
+          "sort_enabled": {
+            "type": "boolean"
+          }
+        },
+        "description": "Metadata and independent report operation permissions. Measurements/setpoints remain numeric; typed attributes are stored separately from ML telemetry."
+      },
+      "SourceFieldDefinition": {
+        "type": "object",
+        "required": [
+          "field_id",
+          "source_id",
+          "key",
+          "entity",
+          "binding",
+          "entity_key",
+          "unit",
+          "name",
+          "type",
+          "purpose",
+          "column_enabled",
+          "filter_enabled",
+          "sort_enabled",
+          "operators",
+          "revision"
+        ],
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string",
+            "const": "well"
+          },
+          "binding": {
+            "type": "string",
+            "enum": [
+              "pulse",
+              "unitek",
+              "armits",
+              "legacy"
+            ]
+          },
+          "entity_key": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "string",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "measurement",
+              "setpoint",
+              "attribute"
+            ]
+          },
+          "column_enabled": {
+            "type": "boolean"
+          },
+          "filter_enabled": {
+            "type": "boolean"
+          },
+          "sort_enabled": {
+            "type": "boolean"
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "range",
+                "in",
+                "contains",
+                "gt",
+                "lt"
+              ]
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SourceFieldEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "name",
+          "type",
+          "purpose",
+          "column_enabled",
+          "filter_enabled",
+          "sort_enabled"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "string",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "measurement",
+              "setpoint",
+              "attribute"
+            ]
+          },
+          "column_enabled": {
+            "type": "boolean"
+          },
+          "filter_enabled": {
+            "type": "boolean"
+          },
+          "sort_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceFieldsUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision",
+          "fields"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SourceFieldEdit"
+            },
+            "description": "Complete set of current mapping keys; missing/duplicate/unknown keys rejected."
+          }
+        }
+      },
+      "SourceFieldCatalog": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "revision",
+          "fields"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceFieldDefinition"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

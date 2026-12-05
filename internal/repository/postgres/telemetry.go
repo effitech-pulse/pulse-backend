@@ -77,7 +77,7 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 	switch in.Kind {
 	case domain.SourceCreate:
 		permission = "integrations.create"
-	case domain.SourceUpdate:
+	case domain.SourceUpdate, domain.SourceFieldsUpdateKind:
 		permission = "integrations.update"
 	case domain.SourceStatus:
 		permission = "integrations.status"
@@ -117,6 +117,7 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 		return out, err
 	}
 	old, lookupErr := scanSource(tx.QueryRow(ctx, q, args...))
+	old.ID = in.Source.ID
 	if lookupErr == nil && in.Kind != domain.SourceCreate {
 		var archived bool
 		if err = tx.QueryRow(ctx, "SELECT archived_at IS NOT NULL FROM telemetry_source WHERE id=$1", in.Source.ID).Scan(&archived); err != nil {
@@ -133,7 +134,7 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 		if lookupErr == nil {
 			return out, domain.NewError(domain.Duplicate, "source_exists")
 		}
-		out = in.Source
+		out = domain.MergeSourceFieldMetadata(domain.TelemetrySource{}, in.Source)
 		out.Status = "draft"
 		out.ProfileVersion = 1
 		out.LastReceived = nil
@@ -149,10 +150,29 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 			if out.Status != "running" && out.Status != "paused" {
 				return out, domain.NewError(domain.Invalid, "invalid_source_status")
 			}
+		} else if in.Kind == domain.SourceFieldsUpdateKind {
+			if in.FieldsUpdate == nil {
+				return out, domain.NewError(domain.Invalid, "invalid_source_fields")
+			}
+			if in.FieldsUpdate.ExpectedRevision != old.ProfileVersion {
+				return out, domain.NewError(domain.Duplicate, "source_revision_conflict")
+			}
+			out, err = domain.ApplySourceFields(old, *in.FieldsUpdate)
+			if err != nil {
+				return out, err
+			}
+			if err = tx.QueryRow(ctx, `SELECT config->>'status' FROM telemetry_source WHERE id=$1`, in.Source.ID).Scan(&out.Status); err != nil {
+				return out, err
+			}
 		} else {
-			out = in.Source
+			out = domain.MergeSourceFieldMetadata(old, in.Source)
 			out.Status = "draft"
 			out.EncryptedSecret = old.EncryptedSecret
+		}
+		if in.Kind != domain.SourceStatus {
+			if err = protectSourceFieldHistoryTx(ctx, tx, old, out); err != nil {
+				return out, err
+			}
 		}
 		out.LastReceived = old.LastReceived
 		out.LastMeasured = old.LastMeasured
@@ -174,7 +194,11 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 	if in.Kind == domain.SourceCreate {
 		_, err = execute(ctx, tx, sqlBuilder.Insert("telemetry_source").Columns("id", "config", "encrypted_secret").Values(out.ID, data, out.EncryptedSecret))
 	} else {
-		_, err = execute(ctx, tx, sqlBuilder.Update("telemetry_source").Set("config", data).Set("encrypted_secret", out.EncryptedSecret).Set("error", "").Set("next_poll", sq.Expr("now()")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", nil).Set("writer_profile_version", nil).Set("writer_execution_actor", nil).Set("writer_authorization", nil).Set("lease_until", sq.Expr("'-infinity'::timestamptz")).Where(sq.Eq{"id": out.ID}))
+		update := sqlBuilder.Update("telemetry_source").Set("config", data).Set("encrypted_secret", out.EncryptedSecret).Set("next_poll", sq.Expr("now()")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", nil).Set("writer_profile_version", nil).Set("writer_execution_actor", nil).Set("writer_authorization", nil).Set("lease_until", sq.Expr("'-infinity'::timestamptz")).Where(sq.Eq{"id": out.ID})
+		if in.Kind != domain.SourceFieldsUpdateKind {
+			update = update.Set("error", "")
+		}
+		_, err = execute(ctx, tx, update)
 	}
 	if err != nil {
 		return out, err
@@ -307,18 +331,31 @@ func (r *Repository) CommitTelemetry(ctx context.Context, w domain.TelemetryWrit
 	if err = insertSetpoints(ctx, tx, w); err != nil {
 		return log, err
 	}
+	attrAccepted, attrDuplicates, err := insertSourceAttributes(ctx, tx, w)
+	if err != nil {
+		return log, err
+	}
+	numeric := w
+	numeric.Points = make([]domain.Measurement, 0, len(w.Points))
+	for _, point := range w.Points {
+		if len(point.Values) > 0 || len(point.Setpoints) > 0 || len(point.Attributes) == 0 {
+			numeric.Points = append(numeric.Points, point)
+		}
+	}
 	seed, e := standUpstreamBindingTx(ctx, tx, w.SourceID)
 	if e != nil {
 		return log, e
 	}
 	if seed != nil {
-		log.Accepted, log.Duplicates, err = insertStandTelemetryRows(ctx, tx, w, *seed)
+		log.Accepted, log.Duplicates, err = insertStandTelemetryRows(ctx, tx, numeric, *seed)
 	} else {
-		log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, w.Points, nil)
+		log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, numeric.Points, nil)
 	}
 	if err != nil {
 		return log, err
 	}
+	log.Accepted += attrAccepted
+	log.Duplicates += attrDuplicates
 	if seed != nil {
 		err = r.telemetryWriteAuthority(ctx, tx, w)
 	} else {

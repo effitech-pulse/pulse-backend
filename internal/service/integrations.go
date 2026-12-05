@@ -446,8 +446,14 @@ func MapTelemetryAt(records []map[string]any, source domain.TelemetrySource, val
 		}
 		values := make(map[string]*float64)
 		setpoints := make(map[string]*float64)
+		attributes := make(map[string]domain.SourceAttributeValue)
 		for _, m := range source.Mappings {
-			if !m.IsSet && !strings.HasPrefix(m.Parameter, "set_") {
+			options := domain.SourceMappingOptions(m)
+			if options.Purpose == "attribute" {
+				if telemetryPathPresent(record, m.Field) {
+					attributes[m.Parameter] = mapSourceAttribute(atPath(record, m.Field), m)
+				}
+			} else if options.Purpose == "measurement" {
 				if telemetryPathPresent(record, m.Field) {
 					values[m.Parameter] = cleanValue(atPath(record, m.Field), m)
 				}
@@ -455,11 +461,11 @@ func MapTelemetryAt(records []map[string]any, source domain.TelemetrySource, val
 				setpoints[m.Parameter] = cleanValue(atPath(record, m.Field), m)
 			}
 		}
-		if len(values) == 0 && len(setpoints) == 0 {
+		if len(values) == 0 && len(setpoints) == 0 && len(attributes) == 0 {
 			rejected++
 			continue
 		}
-		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values, Setpoints: setpoints})
+		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values, Setpoints: setpoints, Attributes: attributes})
 	}
 	return points, rejected
 }

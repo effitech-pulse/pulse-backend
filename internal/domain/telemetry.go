@@ -4,13 +4,14 @@ import "time"
 
 // Mapping описывает преобразование внешнего измерения до агрегации.
 type Mapping struct {
-	Field     string  `json:"field"`
-	Parameter string  `json:"parameter"`
-	Unit      string  `json:"unit"`
-	Scale     float64 `json:"scale"`
-	Offset    float64 `json:"offset"`
-	Missing   string  `json:"missing"`
-	IsSet     bool    `json:"is_set"`
+	ReportField *SourceFieldOptions `json:"report_field,omitempty"`
+	Field       string              `json:"field"`
+	Parameter   string              `json:"parameter"`
+	Unit        string              `json:"unit"`
+	Scale       float64             `json:"scale"`
+	Offset      float64             `json:"offset"`
+	Missing     string              `json:"missing"`
+	IsSet       bool                `json:"is_set"`
 }
 
 type TelemetrySource struct {
@@ -39,11 +40,12 @@ type SourceInput struct {
 }
 
 type Measurement struct {
-	Setpoints map[string]*float64 `json:"-"`
-	WellID    string              `json:"well_id"`
-	Timestamp time.Time           `json:"timestamp"`
-	Values    map[string]*float64 `json:"values"`
-	Quality   string              `json:"quality,omitempty"`
+	Attributes map[string]SourceAttributeValue `json:"-"`
+	Setpoints  map[string]*float64             `json:"-"`
+	WellID     string                          `json:"well_id"`
+	Timestamp  time.Time                       `json:"timestamp"`
+	Values     map[string]*float64             `json:"values"`
+	Quality    string                          `json:"quality,omitempty"`
 }
 
 type CollectionLog struct {

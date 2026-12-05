@@ -167,6 +167,8 @@ func (s *Server) routes() *gin.Engine {
 	api.GET("/ml/health", s.wrap(s.mlHealth))
 	api.GET("/ml/metrics", s.wrap(s.mlMetrics))
 	api.POST("/ml/upload", s.wrap(s.mlUpload))
+	api.GET("/integrations/:source_id/fields", s.wrap(s.integrationFields))
+	api.PUT("/integrations/:source_id/fields", s.wrap(s.integrationFieldsUpdate))
 	api.GET("/integrations", s.wrap(s.integrationSources))
 	api.POST("/integrations", s.wrap(s.integrationSave))
 	api.POST("/integrations/check", s.wrap(s.integrationCheck))
