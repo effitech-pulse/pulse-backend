@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -162,7 +163,13 @@ var uaErasureDeletes = []struct{ table, predicate string }{
 }
 
 func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time, batch int64) (int64, error) {
-	changed := int64(0)
+	changed, e := uaDeviationEraseTx(ctx, tx, subject, batch)
+	if e != nil {
+		return changed, e
+	}
+	if changed == batch {
+		return changed, nil
+	}
 	if tag, e := tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=NULL WHERE ctid IN(SELECT s.ctid FROM ua_model_task_state s JOIN ua_task t ON t.task_id=s.open_task_id WHERE t.assignee_id=$1 ORDER BY s.app_scope,s.cohort_version,s.source_cohort_version,s.well_id LIMIT $2 FOR UPDATE OF s)`, subject, batch); e != nil {
 		return changed, e
 	} else {
@@ -194,7 +201,20 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 	if changed == batch {
 		return changed, nil
 	}
-	tag, e = tx.Exec(ctx, `UPDATE ua_task SET creator_id=CASE WHEN creator_id=$1 THEN NULL ELSE creator_id END,assignee_id=CASE WHEN assignee_id=$1 THEN NULL ELSE assignee_id END,title='Участник удалён',description='',completion_note=NULL,completion_conclusion=NULL WHERE ctid IN(SELECT ctid FROM ua_task WHERE visibility='managed' AND task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=$1)AND(creator_id=$1 OR assignee_id=$1 OR title<>'Участник удалён' OR description<>'' OR completion_note IS NOT NULL)LIMIT $2)`, subject, batch-changed)
+	// Freeze this bounded target set, then acquire its deviation cases before
+	// UPDATE obtains task tuple locks. Maintenance never locks source/pair afterward.
+	candidates, e := list[struct{ ID int64 }](ctx, tx, sqlBuilder.Select("task_id AS id").From("ua_task").Where(sq.Eq{"visibility": "managed"}).Where(sq.Expr("task_id IN(SELECT task_id FROM ua_erasure_task WHERE subject_id=?)", subject)).Where(sq.Or{sq.Eq{"creator_id": subject}, sq.Eq{"assignee_id": subject}, sq.NotEq{"title": "Участник удалён"}, sq.NotEq{"description": ""}, sq.NotEq{"completion_note": nil}}).OrderBy("task_id").Limit(uint64(batch-changed)))
+	if e != nil {
+		return changed, e
+	}
+	ids := make([]int64, len(candidates))
+	for i, task := range candidates {
+		ids[i] = task.ID
+	}
+	if e = uaLockDeviationErasureCasesTx(ctx, tx, ids); e != nil {
+		return changed, e
+	}
+	tag, e = tx.Exec(ctx, `UPDATE ua_task SET creator_id=CASE WHEN creator_id=$1 THEN NULL ELSE creator_id END,assignee_id=CASE WHEN assignee_id=$1 THEN NULL ELSE assignee_id END,title='Участник удалён',description='',completion_note=NULL,completion_conclusion=NULL WHERE task_id=ANY($2::bigint[])`, subject, ids)
 	if e != nil {
 		return changed, e
 	}

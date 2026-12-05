@@ -103,8 +103,14 @@ var standSeedSchema string
 //go:embed model_alert_tasks.sql
 var modelAlertTasksSchema string
 
+//go:embed deviations.sql
+var deviationsSchema string
+
+//go:embed ua_deviation_tasks.sql
+var uaDeviationTasksSchema string
+
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 31
+const CurrentVersion = 33
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {

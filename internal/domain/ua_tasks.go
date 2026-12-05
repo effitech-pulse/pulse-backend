@@ -53,39 +53,41 @@ type UAResultSummary struct {
 	OpenToken        string      `json:"open_token"`
 }
 type UATask struct {
-	Priority            TaskPriority         `json:"priority"`
-	SourceKind          TaskSourceKind       `json:"source_kind"`
-	AssignmentRequired  bool                 `json:"assignment_required"`
-	Source              *ModelTaskSource     `json:"source"`
-	SourceCohortVersion string               `json:"-"`
-	ID                  int64                `json:"task_id,string"`
-	Revision            int64                `json:"revision,string"`
-	Visibility          string               `json:"visibility"`
-	Title               string               `json:"title"`
-	Description         string               `json:"description"`
-	Creator             *UAEmployee          `json:"creator"`
-	Assignee            *UAEmployee          `json:"assignee"`
-	DueDate             string               `json:"due_date"`
-	Timezone            string               `json:"timezone"`
-	Overdue             bool                 `json:"overdue"`
-	Status              string               `json:"status"`
-	WellLocations       []UATaskWellLocation `json:"well_locations"`
-	Wells               []UATaskWell         `json:"wells"`
-	Well                *UATaskWell          `json:"well"`
-	WellUnavailable     bool                 `json:"well_unavailable"`
-	CreatedAt           string               `json:"created_at"`
-	UpdatedAt           string               `json:"updated_at"`
-	StartedAt           *string              `json:"started_at"`
-	TerminalAt          *string              `json:"terminal_at"`
-	Completion          *UATaskCompletion    `json:"completion"`
-	Links               []UAResultLink       `json:"links"`
-	Actions             UATaskActions        `json:"actions"`
-	CreatorID           int64                `json:"-"`
-	AssigneeID          int64                `json:"-"`
-	WellID              *int64               `json:"-"`
-	Organization        OrganizationScope    `json:"-"`
-	AppScope            string               `json:"-"`
-	CohortVersion       string               `json:"-"`
+	DeviationContext    *DeviationContext      `json:"deviation_context,omitempty"`
+	Observations        []TelemetryObservation `json:"observations,omitempty"`
+	Priority            TaskPriority           `json:"priority"`
+	SourceKind          TaskSourceKind         `json:"source_kind"`
+	AssignmentRequired  bool                   `json:"assignment_required"`
+	Source              *ModelTaskSource       `json:"source"`
+	SourceCohortVersion string                 `json:"-"`
+	ID                  int64                  `json:"task_id,string"`
+	Revision            int64                  `json:"revision,string"`
+	Visibility          string                 `json:"visibility"`
+	Title               string                 `json:"title"`
+	Description         string                 `json:"description"`
+	Creator             *UAEmployee            `json:"creator"`
+	Assignee            *UAEmployee            `json:"assignee"`
+	DueDate             string                 `json:"due_date"`
+	Timezone            string                 `json:"timezone"`
+	Overdue             bool                   `json:"overdue"`
+	Status              string                 `json:"status"`
+	WellLocations       []UATaskWellLocation   `json:"well_locations"`
+	Wells               []UATaskWell           `json:"wells"`
+	Well                *UATaskWell            `json:"well"`
+	WellUnavailable     bool                   `json:"well_unavailable"`
+	CreatedAt           string                 `json:"created_at"`
+	UpdatedAt           string                 `json:"updated_at"`
+	StartedAt           *string                `json:"started_at"`
+	TerminalAt          *string                `json:"terminal_at"`
+	Completion          *UATaskCompletion      `json:"completion"`
+	Links               []UAResultLink         `json:"links"`
+	Actions             UATaskActions          `json:"actions"`
+	CreatorID           int64                  `json:"-"`
+	AssigneeID          int64                  `json:"-"`
+	WellID              *int64                 `json:"-"`
+	Organization        OrganizationScope      `json:"-"`
+	AppScope            string                 `json:"-"`
+	CohortVersion       string                 `json:"-"`
 }
 type UATaskCreate struct {
 	RequestID   string
@@ -324,7 +326,7 @@ func TransitionUATask(t UATask, in UATaskCommand, a UATaskAuthority, now time.Ti
 		t.Status = "in_progress"
 		t.StartedAt = &stamp
 	case "complete":
-		if !a.AvailableResult && (in.CompletionNote == nil || strings.TrimSpace(*in.CompletionNote) == "") {
+		if (t.DeviationContext != nil || !a.AvailableResult) && (in.CompletionNote == nil || strings.TrimSpace(*in.CompletionNote) == "") {
 			return UATaskChange{}, UAErrorf(Invalid, "invalid_request")
 		}
 		kind := "self_reported"

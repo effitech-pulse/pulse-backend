@@ -97,6 +97,13 @@ func uaSweepTx(ctx context.Context, tx pgx.Tx, now time.Time, batchSize int) (ou
 			}
 		}
 	}
+	if out.Changed < int64(batchSize) {
+		n, e := uaDeviationRetentionTx(ctx, tx, now, int64(batchSize)-out.Changed)
+		if e != nil {
+			return out, e
+		}
+		out.Changed += n
+	}
 	for _, step := range uaRetentionDeletes {
 		remaining := int64(batchSize) - out.Changed
 		if remaining == 0 {

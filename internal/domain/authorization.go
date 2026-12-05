@@ -87,6 +87,8 @@ func buildPermissionRegistry() []PermissionDefinition {
 	add("equipment_passports.update equipment_passports.history.read equipment_passports.export", "equipment_passports.read", "organization", "Паспорт оборудования")
 	add("equipment_passports.import", "equipment_passports.update", "organization", "Импорт паспорта оборудования")
 	add("telemetry.read", "wells.read", "organization", "Телеметрия")
+	add("telemetry.observations.read", "telemetry.read", "organization", "Наблюдения")
+	add("telemetry.observations.create telemetry.observations.export", "telemetry.observations.read", "organization", "Наблюдения")
 	add("telemetry.import telemetry.compat.read", "telemetry.read", "organization", "Телеметрия")
 	add("telemetry.compat.score", "telemetry.compat.read checks.run", "organization", "Проверка телеметрии по внешнему идентификатору")
 	add("risks.read", "wells.read", "organization", "Риски")

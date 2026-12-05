@@ -225,6 +225,9 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if e = r.modelTaskSourceTx(ctx, tx, s, a, t); e != nil {
 		return e
 	}
+	if e = r.deviationTaskContextTx(ctx, tx, s, t); e != nil {
+		return e
+	}
 	t.Actions = domain.UATaskCurrentActions(*t, auth)
 	if t.SourceKind == domain.TaskSourceModelAlert && a.Require("alerts.review") != nil {
 		t.Actions.Start = false
@@ -489,6 +492,9 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 	if e != nil {
 		return out, e
 	}
+	if e = lockDeviationTaskCase(ctx, tx, id); e != nil {
+		return out, e
+	}
 	if e = lockModelTaskState(ctx, tx, id); e != nil {
 		return out, e
 	}
@@ -519,6 +525,9 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			r.uaCommitKnownConflictTx(ctx, tx, domain.UAActionID("ua_tasks."+in.Action))
 		}
 		return out, domain.UAErrorf(domain.Duplicate, "revision_conflict")
+	}
+	if e = r.deviationCommandTx(ctx, tx, s, v.Authorization, t, in); e != nil {
+		return out, e
 	}
 	var org *domain.OrganizationScope
 	if in.Action == "reassign" {
