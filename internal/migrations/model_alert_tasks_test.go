@@ -25,7 +25,7 @@ func TestModelAlertTaskSchema31UpgradeAndConstraints(t *testing.T) {
 	uaWOExpectedSQLFailure(t, p, "23514", `UPDATE ua_task SET priority='urgent'`)
 	uaWOExpectedSQLFailure(t, p, "23514", `UPDATE ua_task SET completion_conclusion='yes'`)
 	var version int
-	if e := p.QueryRow(ctx, `SELECT max(version) FROM backend_schema_migration`).Scan(&version); e != nil || version != 31 {
+	if e := p.QueryRow(ctx, `SELECT max(version) FROM backend_schema_migration`).Scan(&version); e != nil || version != CurrentVersion {
 		t.Fatalf("version %d %v", version, e)
 	}
 }
