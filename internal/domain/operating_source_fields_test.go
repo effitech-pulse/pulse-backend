@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,6 +45,18 @@ func TestOperatingSourceStrictNumberThreshold(t *testing.T) {
 	}{{`15`, false}, {`15.1`, true}, {`0`, false}} {
 		if got := operatingSourceMatches(q, fields, map[string]OperatingSourceValue{"s:n": {Value: json.RawMessage(tc.value), Status: "present"}}); got != tc.want {
 			t.Fatalf("%s got %t", tc.value, got)
+		}
+	}
+}
+
+func TestSourceContainsLengthCountsCharacters(t *testing.T) {
+	field := OperatingSourceColumn{FieldID: "s:label", Type: "string", FilterEnabled: true, Operators: []string{"contains"}}
+	for _, size := range []int{0, 500, 501} {
+		text := strings.Repeat("я", size)
+		query := OperatingSourceQuery{Query: TableQuery{Version: 1, Filters: []TableFilter{{Field: field.FieldID, Op: "contains", Value: &text}}}}
+		err := ValidateOperatingSourceQuery(query, []OperatingSourceColumn{field})
+		if (err == nil) != (size == 500) {
+			t.Fatalf("contains length %d, error=%v", size, err)
 		}
 	}
 }

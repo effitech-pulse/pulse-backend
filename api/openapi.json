@@ -35908,7 +35908,8 @@
             ],
             "properties": {
               "field": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "op": {
                 "type": "string",
@@ -35918,7 +35919,8 @@
               },
               "value": {
                 "type": "string",
-                "maxLength": 120
+                "maxLength": 500,
+                "minLength": 1
               }
             }
           },
@@ -35932,7 +35934,8 @@
             ],
             "properties": {
               "field": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "op": {
                 "type": "string",
@@ -35943,22 +35946,24 @@
               "values": {
                 "type": "array",
                 "maxItems": 100,
-                "items": {
-                  "anyOf": [
-                    {
+                "minItems": 1,
+                "oneOf": [
+                  {
+                    "items": {
                       "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
                     }
-                  ]
-                }
+                  },
+                  {
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "items": {
+                      "type": "boolean"
+                    }
+                  }
+                ]
               }
             }
           },
@@ -35971,7 +35976,8 @@
             ],
             "properties": {
               "field": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "op": {
                 "type": "string",
@@ -35980,22 +35986,24 @@
                 ]
               },
               "from": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
+                "oneOf": [
                   {
                     "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 ]
               },
               "to": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
+                "oneOf": [
                   {
                     "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 ]
               }
@@ -36011,56 +36019,27 @@
                   "to"
                 ]
               }
-            ]
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "field",
-              "op"
             ],
-            "properties": {
-              "field": {
-                "type": "string"
-              },
-              "op": {
-                "type": "string",
-                "enum": [
-                  "overlap"
-                ]
-              },
-              "from": {
-                "anyOf": [
-                  {
+            "oneOf": [
+              {
+                "properties": {
+                  "from": {
                     "type": "string"
                   },
-                  {
-                    "type": "number"
-                  }
-                ]
-              },
-              "to": {
-                "anyOf": [
-                  {
+                  "to": {
                     "type": "string"
-                  },
-                  {
-                    "type": "number"
                   }
-                ]
-              }
-            },
-            "anyOf": [
-              {
-                "required": [
-                  "from"
-                ]
+                }
               },
               {
-                "required": [
-                  "to"
-                ]
+                "properties": {
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  }
+                }
               }
             ]
           },
@@ -36069,7 +36048,8 @@
             "additionalProperties": false,
             "properties": {
               "field": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "op": {
                 "enum": [
@@ -36092,7 +36072,8 @@
               "values"
             ]
           }
-        ]
+        ],
+        "description": "Allowed operators and operand types depend on the current field dictionary. Range bounds are inclusive; from must be less than or equal to to. Both bounds use the field type. gt and lt take exactly one numeric value."
       },
       "OperatingSourceQuery": {
         "type": "object",

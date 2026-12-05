@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // OperatingSourceQuery — расширение текущего WO-R1 с условиями до пагинации.
@@ -166,7 +167,7 @@ func ValidateOperatingSourceQuery(q OperatingSourceQuery, fields []OperatingSour
 				return bad()
 			}
 		case "contains":
-			if f.Type != "string" || filter.Value == nil || len(*filter.Value) == 0 || len(*filter.Value) > 500 || len(filter.Values) > 0 || len(filter.From) > 0 || len(filter.To) > 0 {
+			if f.Type != "string" || filter.Value == nil || len(*filter.Value) == 0 || utf8.RuneCountInString(*filter.Value) > 500 || len(filter.Values) > 0 || len(filter.From) > 0 || len(filter.To) > 0 {
 				return bad()
 			}
 		default:
