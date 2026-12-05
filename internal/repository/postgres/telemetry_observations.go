@@ -78,7 +78,7 @@ func observationAccessTx(ctx context.Context, tx pgx.Tx, s domain.UAScope, a dom
 		}
 	}
 	var linked bool
-	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM telemetry_measurement WHERE source_id=$1 AND well_id=$2)`, o.SourceID, "pulse:"+strconv.FormatInt(o.WellID, 10)).Scan(&linked); e != nil {
+	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=$2)`, o.SourceID, "pulse:"+strconv.FormatInt(o.WellID, 10)).Scan(&linked); e != nil {
 		return e
 	}
 	if !linked {

@@ -27,6 +27,7 @@ var featureMigrations = []featureMigration{
 	{Version: 32, SQL: deviationsSchema, Validate: validateDeviationsSchema},
 	{Version: 33, SQL: uaDeviationTasksSchema, Validate: validateUADeviationTasksSchema},
 	{Version: 34, SQL: sourceFieldsSchema, Validate: validateSourceFieldsSchema},
+	{Version: 35, SQL: sourceCollisionsSchema, Validate: validateSourceCollisionsSchema},
 }
 
 // RegisteredVersions возвращает точные ID миграций текущего checkout, включая разрывы.

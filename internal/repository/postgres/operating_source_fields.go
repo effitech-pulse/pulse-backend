@@ -391,7 +391,7 @@ const operatingSourceMeasurementSQL = `
  FROM unnest($2::text[]) AS well(well_id)
  CROSS JOIN unnest($4::text[]) AS field(key)
  CROSS JOIN LATERAL (
-  SELECT values, quality, measured_at FROM telemetry_measurement
+  SELECT values, quality, measured_at FROM telemetry_source_measurement
   WHERE source_id=$1 AND well_id=well.well_id AND measured_at<=$3
     AND jsonb_exists(values,field.key)
   ORDER BY measured_at DESC LIMIT 1

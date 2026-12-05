@@ -14,7 +14,7 @@ import (
 
 func sourceFieldHasHistoryTx(ctx context.Context, tx pgx.Tx, source, key string) (bool, error) {
 	var captured bool
-	q := sqlBuilder.Select("1").From("telemetry_measurement").Where(sq.Eq{"source_id": source}).Where(sq.Expr("jsonb_exists(values,?)", key)).Limit(1)
+	q := sqlBuilder.Select("1").From("telemetry_source_measurement").Where(sq.Eq{"source_id": source}).Where(sq.Expr("jsonb_exists(values,?)", key)).Limit(1)
 	raw, args, e := build(sqlBuilder.Select().Column(sq.Expr("EXISTS(?)", q)))
 	if e != nil {
 		return false, e

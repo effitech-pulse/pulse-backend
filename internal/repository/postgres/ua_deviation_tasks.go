@@ -370,7 +370,7 @@ func (r *Repository) DeviationTaskResultsBatch(ctx context.Context, s domain.UAS
     FROM ua_deviation_observation l JOIN telemetry_observation o USING(observation_id)
     JOIN ua_deviation_task d ON d.task_id=l.task_id JOIN telemetry_source os ON os.id=o.source_id AND os.archived_at IS NULL
     WHERE l.task_id=ANY($1::bigint[]) AND l.removed_revision IS NULL AND NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=o.author_id) AND o.well_id=d.well_id AND o.app_scope=d.app_scope AND o.cohort_version=d.cohort_version
-    AND EXISTS(SELECT 1 FROM telemetry_measurement m WHERE m.source_id=o.source_id AND m.well_id='pulse:'||o.well_id::text)
+    AND EXISTS(SELECT 1 FROM telemetry_source_measurement m WHERE m.source_id=o.source_id AND m.well_id='pulse:'||o.well_id::text)
     AND NOT EXISTS(SELECT 1 FROM unnest(o.channels)c WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(os.config->'mappings')m WHERE m->>'parameter'=c)) ORDER BY o.observation_id`, taskIDs)
 			if e != nil {
 				return out, e

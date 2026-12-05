@@ -356,6 +356,11 @@ func (r *Repository) CommitTelemetry(ctx context.Context, w domain.TelemetryWrit
 	}
 	log.Accepted += attrAccepted
 	log.Duplicates += attrDuplicates
+	if seed == nil {
+		if err = retainSourceCollisions(ctx, tx, numeric); err != nil {
+			return log, err
+		}
+	}
 	if seed != nil {
 		err = r.telemetryWriteAuthority(ctx, tx, w)
 	} else {
@@ -434,7 +439,11 @@ func (r *Repository) TelemetryFromSource(ctx context.Context, well, source strin
 	ctx, finish := observability.Database(ctx, "telemetry.read")
 	defer func() { finish(err) }()
 	out = domain.TelemetryResult{Points: []domain.Measurement{}}
-	query := sqlBuilder.Select("well_id", "measured_at", "values", "quality").From("telemetry_measurement").Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001)
+	table := "telemetry_measurement"
+	if source != "" {
+		table = "telemetry_source_measurement"
+	}
+	query := sqlBuilder.Select("well_id", "measured_at", "values", "quality").From(table).Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001)
 	if source != "" {
 		query = query.Where(sq.Eq{"source_id": source})
 	}

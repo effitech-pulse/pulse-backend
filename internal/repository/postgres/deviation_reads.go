@@ -368,8 +368,8 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 		}
 		return inputs, identities, nil
 	}
-	rows, e := tx.Query(ctx, `WITH facts AS (SELECT DISTINCT ON(well_id) well_id,measured_at,values,quality FROM telemetry_measurement WHERE source_id=$1 AND well_id=ANY($2::text[]) AND measured_at<=$3 AND jsonb_exists(values,$4) ORDER BY well_id,measured_at DESC)
- SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at,r.quality FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
+	rows, e := tx.Query(ctx, `WITH facts AS (SELECT DISTINCT ON(well_id) well_id,measured_at,values,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=ANY($2::text[]) AND measured_at<=$3 AND jsonb_exists(values,$4) ORDER BY well_id,measured_at DESC)
+ SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at,r.quality FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
 	if e != nil {
 		return nil, nil, e
 	}
