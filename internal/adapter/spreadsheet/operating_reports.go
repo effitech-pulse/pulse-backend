@@ -105,6 +105,13 @@ func (OperatingReportEncoder) EncodeOperatingReport(ctx context.Context, w io.Wr
 	if workAllowed {
 		headers = append(headers, "Работа ID")
 	}
+	for _, field := range document.Report.SourceColumns {
+		label := field.Name + " [" + field.SourceID + "]"
+		if field.Unit != "" {
+			label += " (" + field.Unit + ")"
+		}
+		headers = append(headers, label, label+": статус", label+": время", label+": действует с", label+": действует до", label+": причина")
+	}
 	if e := set("Скважины", 1, headers); e != nil {
 		return e
 	}
@@ -145,8 +152,55 @@ func (OperatingReportEncoder) EncodeOperatingReport(ctx context.Context, w io.Wr
 			}
 			values = append(values, ref)
 		}
+		for _, field := range document.Report.SourceColumns {
+			v := r.SourceValues[field.FieldID]
+			text := ""
+			if v.Status == "present" && len(v.Value) > 0 && string(v.Value) != "null" {
+				if field.Type == "string" || field.Type == "datetime" {
+					_ = json.Unmarshal(v.Value, &text)
+				} else {
+					text = string(v.Value)
+				}
+			}
+			at, from, to := "", "", ""
+			if v.ObservedAt != nil {
+				at = operatingExcelTime(*v.ObservedAt)
+			}
+			if v.ValidFrom != nil {
+				from = operatingExcelTime(*v.ValidFrom)
+			}
+			if v.ValidTo != nil {
+				to = operatingExcelTime(*v.ValidTo)
+			}
+			values = append(values, text, v.Status, at, from, to, v.Reason)
+		}
 		if e := set("Скважины", n+2, values); e != nil {
 			return e
+		}
+		sourceStart := len(values) - len(document.Report.SourceColumns)*6
+		for index, field := range document.Report.SourceColumns {
+			v := r.SourceValues[field.FieldID]
+			if v.Status != "present" || len(v.Value) == 0 || string(v.Value) == "null" {
+				continue
+			}
+			cell, _ := excelize.CoordinatesToCellName(sourceStart+index*6+1, n+2)
+			if field.Type == "number" {
+				var number float64
+				if json.Unmarshal(v.Value, &number) != nil {
+					return fmt.Errorf("invalid source numeric value")
+				}
+				if e := f.SetCellFloat("Скважины", cell, number, -1, 64); e != nil {
+					return e
+				}
+			} else if field.Type == "boolean" {
+				var value bool
+				if json.Unmarshal(v.Value, &value) != nil {
+					return fmt.Errorf("invalid source boolean value")
+				}
+				if e := f.SetCellBool("Скважины", cell, value); e != nil {
+					return e
+				}
+			}
 		}
 		if period {
 			if e := operatingExcelNumbers(f, "Скважины", n+2, 14, values[13:22]); e != nil {

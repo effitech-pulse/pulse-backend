@@ -36,13 +36,14 @@ type OperatingSelection struct {
 	IncludeArchived bool         `json:"include_archived"`
 }
 type OperatingQuery struct {
-	Mode      string             `json:"mode"`
-	Timezone  string             `json:"timezone"`
-	From      *OperatingTime     `json:"from,omitempty"`
-	To        *OperatingTime     `json:"to,omitempty"`
-	AsOf      *OperatingTime     `json:"as_of,omitempty"`
-	Selection OperatingSelection `json:"selection"`
-	Query     TableQuery         `json:"query"`
+	SourceFields *OperatingSourceQuery `json:"source_fields,omitempty"`
+	Mode         string                `json:"mode"`
+	Timezone     string                `json:"timezone"`
+	From         *OperatingTime        `json:"from,omitempty"`
+	To           *OperatingTime        `json:"to,omitempty"`
+	AsOf         *OperatingTime        `json:"as_of,omitempty"`
+	Selection    OperatingSelection    `json:"selection"`
+	Query        TableQuery            `json:"query"`
 }
 type OperatingReportRequest struct {
 	OperatingQuery
@@ -66,6 +67,7 @@ type OperatingWell struct {
 	TimelineRevision PassportRevision    `json:"timeline_revision"`
 }
 type OperatingSnapshot struct {
+	SourceFields     OperatingSourceSnapshot
 	CurrentIntervals []OperatingInterval
 	Wells            []OperatingWell
 	Intervals        []OperatingInterval
@@ -96,6 +98,7 @@ type OperatingStateBasis struct {
 	WorkRefRedacted bool           `json:"work_ref_redacted"`
 }
 type OperatingRow struct {
+	SourceValues map[string]OperatingSourceValue `json:"source_values,omitempty"`
 	OperatingWell
 	State      OperatingState      `json:"state"`
 	StateBasis OperatingStateBasis `json:"state_basis"`
@@ -111,16 +114,17 @@ type OperatingGroup struct {
 	Summary     OperatingSummary           `json:"summary"`
 }
 type OperatingReport struct {
-	SchemaVersion   string           `json:"schema_version"`
-	ViewID          string           `json:"view_id"`
-	CapturedAt      OperatingTime    `json:"captured_at"`
-	Basis           string           `json:"basis"`
-	NormalizedQuery OperatingQuery   `json:"normalized_query"`
-	Totals          OperatingSummary `json:"totals"`
-	Groups          []OperatingGroup `json:"groups"`
-	Items           []OperatingRow   `json:"items"`
-	NextCursor      *string          `json:"next_cursor"`
-	Guard           OperatingGuard   `json:"-"`
+	SourceColumns   []OperatingSourceColumn `json:"source_columns,omitempty"`
+	SchemaVersion   string                  `json:"schema_version"`
+	ViewID          string                  `json:"view_id"`
+	CapturedAt      OperatingTime           `json:"captured_at"`
+	Basis           string                  `json:"basis"`
+	NormalizedQuery OperatingQuery          `json:"normalized_query"`
+	Totals          OperatingSummary        `json:"totals"`
+	Groups          []OperatingGroup        `json:"groups"`
+	Items           []OperatingRow          `json:"items"`
+	NextCursor      *string                 `json:"next_cursor"`
+	Guard           OperatingGuard          `json:"-"`
 }
 type OperatingReportExport struct {
 	Report        OperatingReport

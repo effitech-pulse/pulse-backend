@@ -106,6 +106,7 @@ func writeOperatingError(c *gin.Context, e error) {
 	_ = writeJSON(c, status, operatingProblemDTO{Code: code, Message: code})
 }
 func (s *Server) registerOperatingRoutes(api *gin.RouterGroup) {
+	api.GET("/operating-reports/source-fields/catalog", s.operatingWrap(s.operatingSourceFieldCatalog))
 	api.POST("/operating-reports/deviations/export", s.operatingWrap(s.deviationExport))
 	api.PUT("/operating-reports/deviations/pairs/:pair_id", s.operatingWrap(s.deviationSavePair))
 	api.GET("/operating-reports/deviations/catalog", s.operatingWrap(s.deviationCatalog))

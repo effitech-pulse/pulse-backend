@@ -303,20 +303,46 @@ func (r *Repository) SaveDeviationPair(ctx context.Context, p domain.DeviationPa
 // Measurements from earlier software carry no source-profile ID. A channel reused
 // with a different meaning therefore requires a new field key before comparison.
 func compatibleDeviationHistory(ctx context.Context, tx pgx.Tx, pair domain.DeviationPair) (bool, error) {
-	var compatible bool
-	err := tx.QueryRow(ctx, `
-SELECT NOT EXISTS (
- SELECT 1 FROM telemetry_source_profile h
- JOIN telemetry_source s ON s.id=h.source_id
- CROSS JOIN LATERAL jsonb_array_elements(h.config->'mappings') old
- JOIN LATERAL jsonb_array_elements(s.config->'mappings') cur ON cur->>'parameter'=old->>'parameter'
- WHERE h.source_id=$1 AND old->>'parameter'=ANY($2::text[])
- AND (old IS DISTINCT FROM cur
-      OR h.config->>'well_identity' IS DISTINCT FROM s.config->>'well_identity'
-      OR h.config->>'well_field' IS DISTINCT FROM s.config->>'well_field'
-      OR h.config->>'time_field' IS DISTINCT FROM s.config->>'time_field')
-)`, pair.SourceID, []string{pair.MeasurementChannel, pair.SetpointChannel, pair.RunningField}).Scan(&compatible)
-	return compatible, err
+	var raw []byte
+	if err := tx.QueryRow(ctx, `SELECT config FROM telemetry_source WHERE id=$1`, pair.SourceID).Scan(&raw); err != nil {
+		return false, err
+	}
+	var current domain.TelemetrySource
+	if err := json.Unmarshal(raw, &current); err != nil {
+		return false, err
+	}
+	rows, err := tx.Query(ctx, `SELECT config FROM telemetry_source_profile WHERE source_id=$1 ORDER BY version LIMIT 1001`, pair.SourceID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	keys := []string{pair.MeasurementChannel, pair.SetpointChannel, pair.RunningField}
+	count := 0
+	for rows.Next() {
+		count++
+		if count > 1000 {
+			return false, domain.OperatingError(domain.Invalid, "report_too_large")
+		}
+		if err = rows.Scan(&raw); err != nil {
+			return false, err
+		}
+		var profile domain.TelemetrySource
+		if err = json.Unmarshal(raw, &profile); err != nil {
+			return false, err
+		}
+		for _, key := range keys {
+			existed := slices.ContainsFunc(profile.Mappings, func(mapping domain.Mapping) bool { return mapping.Parameter == key })
+			if !existed {
+				continue
+			}
+			// Publication metadata does not change the stored channel. Physical units,
+			// conversion, channel role and source well/time bindings remain immutable.
+			if !domain.SourceFieldHistoryCompatible(current, profile, key) {
+				return false, nil
+			}
+		}
+	}
+	return true, rows.Err()
 }
 
 // deviationInputsTx читает весь разрешённый фонд тремя bounded запросами до пагинации.

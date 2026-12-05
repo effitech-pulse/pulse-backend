@@ -167,6 +167,19 @@ func (r *Repository) readOperatingSnapshot(ctx context.Context, p domain.Operati
 			return out, e
 		}
 	}
+	if q.SourceFields != nil {
+		if e = a.Require("integrations.read", "telemetry.read"); e != nil {
+			return out, domain.OperatingError(domain.Forbidden, "permission_required")
+		}
+		wellIDs := make([]domain.PassportID, len(ids))
+		for n, id := range ids {
+			wellIDs[n] = domain.PassportID(id)
+		}
+		out.SourceFields, e = readOperatingSourceFieldsTx(ctx, tx, *q.SourceFields, wellIDs, q.AsOf.Time)
+		if e != nil {
+			return out, e
+		}
+	}
 	out.CanReadWork = a.Require("work_records.read") == nil
 	var captured time.Time
 	if e = tx.QueryRow(ctx, "SELECT transaction_timestamp()").Scan(&captured); e != nil {
@@ -192,7 +205,8 @@ func (r *Repository) readOperatingSnapshot(ctx context.Context, p domain.Operati
 		SourceIdentity string
 		Wells          []domain.OperatingWell
 		Intervals      []domain.OperatingInterval
-	}{a, source, sourceIdentity, out.Wells, redacted})
+		SourceFields   domain.OperatingSourceSnapshot
+	}{a, source, sourceIdentity, out.Wells, redacted, out.SourceFields})
 	out.Guard = domain.OperatingGuard{Fingerprint: fingerprint, Authority: a, Wells: out.Wells, Query: q, Source: source, SessionHash: domain.OperatingSessionHash(ctx)}
 	return out, tx.Commit(ctx)
 }

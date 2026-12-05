@@ -51,6 +51,13 @@ func (t *OperatingTime) UnmarshalJSON(b []byte) error {
 func operatingValidState(s OperatingState) bool { return slices.Contains(OperatingStates, s) }
 func NormalizeOperatingQuery(q OperatingQuery, now time.Time) (OperatingQuery, error) {
 	bad := func() (OperatingQuery, error) { return q, OperatingError(Invalid, "validation_error") }
+	if q.SourceFields != nil {
+		copy := *q.SourceFields
+		q.SourceFields = &copy
+		if q.Mode != "current" || NormalizeOperatingSourceQuery(q.SourceFields) != nil {
+			return bad()
+		}
+	}
 	if q.Timezone == "" {
 		q.Timezone = "Europe/Moscow"
 	}
@@ -327,6 +334,20 @@ func CalculateOperatingReport(q OperatingQuery, input OperatingSnapshot) (Operat
 	if len(input.Wells) > MaxOperatingWells || len(input.Intervals) > MaxOperatingIntervals {
 		return r, OperatingError(Invalid, "report_too_large")
 	}
+	var sourceEvaluator operatingSourceEvaluator
+	if q.SourceFields != nil {
+		sourceEvaluator = newOperatingSourceEvaluator(*q.SourceFields, input.SourceFields.Fields)
+		if e := ValidateOperatingSourceQuery(*q.SourceFields, input.SourceFields.Fields); e != nil {
+			return r, e
+		}
+		for _, id := range q.SourceFields.Columns {
+			for _, f := range input.SourceFields.Fields {
+				if f.FieldID == id {
+					r.SourceColumns = append(r.SourceColumns, f)
+				}
+			}
+		}
+	}
 	byWell := map[PassportID][]OperatingInterval{}
 	for _, i := range input.Intervals {
 		byWell[i.WellID] = append(byWell[i.WellID], i)
@@ -365,24 +386,42 @@ func CalculateOperatingReport(q OperatingQuery, input OperatingSnapshot) (Operat
 		}
 		row.StateBasis = operatingBasis(basis, input.CanReadWork)
 		include := true
+		if q.SourceFields != nil {
+			values := input.SourceFields.Values[w.WellID]
+			include = sourceEvaluator.matches(values)
+			row.SourceValues = map[string]OperatingSourceValue{}
+			for _, id := range q.SourceFields.Columns {
+				value, ok := values[id]
+				if !ok {
+					value = OperatingSourceValue{Value: json.RawMessage("null"), Status: "missing", Reason: "missing_value"}
+				}
+				row.SourceValues[id] = value
+			}
+		}
 		for _, f := range q.Query.Filters {
 			if f.Field != "state" {
 				continue
 			}
-			include = false
+			stateMatch := false
 			for _, raw := range f.Values {
 				var s OperatingState
 				_ = json.Unmarshal(raw, &s)
 				if s == row.State {
-					include = true
+					stateMatch = true
 				}
 			}
+			include = include && stateMatch
 		}
 		if include {
 			r.Items = append(r.Items, row)
 		}
 	}
-	slices.SortFunc(r.Items, func(a, b OperatingRow) int {
+	slices.SortStableFunc(r.Items, func(a, b OperatingRow) int {
+		if q.SourceFields != nil {
+			if c := sourceEvaluator.compare(input.SourceFields.Values[a.WellID], input.SourceFields.Values[b.WellID]); c != 0 {
+				return c
+			}
+		}
 		for _, s := range q.Query.Sort {
 			c := 0
 			switch s.Field {
