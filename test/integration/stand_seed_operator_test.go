@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/migrations"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
@@ -96,7 +97,7 @@ func TestStandSeedOperatorCaptureVerify(t *testing.T) {
 		t.Fatal(e)
 	}
 	active, _, e := r.CohortMembers(ctx, "stand-fleet-v1")
-	if e != nil || observed.CohortSHA256 != active.ManifestSHA256 || observed.SchemaVersion != 30 || observed.DatabaseIdentity == "" {
+	if e != nil || observed.CohortSHA256 != active.ManifestSHA256 || observed.SchemaVersion != migrations.CurrentVersion || observed.DatabaseIdentity == "" {
 		t.Fatal(observed, e)
 	}
 	raw, _ := json.Marshal([]struct {
