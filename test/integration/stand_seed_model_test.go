@@ -348,7 +348,7 @@ func TestStandSeedModelCaptureCheckpointPublish(t *testing.T) {
 	if e = r.CompleteStandSeedOperation(ctx, manifestOp, domain.StandSeedReceipt{ReceiptID: request.RequestID, Payload: body}); e != nil {
 		t.Fatal(e)
 	}
-	operator, e := bootstrap.OpenStandSeedOperator(ctx, standDomainFixturePlan(t), bootstrap.StandSeedOperatorOptions{DatabaseURL: os.Getenv("TEST_DATABASE_URL"), TargetID: b.TargetID, RuntimeEvidencePath: proofPath, OperatorCredentialsPath: credentials, Application: config.Config{}, Model: bootstrap.StandSeedModelOptions{Stage: "publish", BatchSize: 25, ArchiveDirectory: archiveDirectory, ExecutionPinPath: pinPath, ExecutionPinSHA256: hex.EncodeToString(pinDigest[:]), PreparationSourcesPath: sourcesPath}})
+	operator, e := bootstrap.OpenStandSeedOperator(ctx, standDomainFixturePlan(t), bootstrap.StandSeedOperatorOptions{DatabaseURL: pool.Config().ConnString(), TargetID: b.TargetID, RuntimeEvidencePath: proofPath, OperatorCredentialsPath: credentials, Application: config.Config{}, Model: bootstrap.StandSeedModelOptions{Stage: "publish", BatchSize: 25, ArchiveDirectory: archiveDirectory, ExecutionPinPath: pinPath, ExecutionPinSHA256: hex.EncodeToString(pinDigest[:]), PreparationSourcesPath: sourcesPath}})
 	if e != nil {
 		t.Fatal(e)
 	}

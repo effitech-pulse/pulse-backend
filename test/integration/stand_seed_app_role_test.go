@@ -22,13 +22,7 @@ import (
 
 // TestStandSeedActualApplicationRole exercises actual app LOGIN connections, never SET ROLE.
 func TestStandSeedActualApplicationRole(t *testing.T) {
-	rawDSN := os.Getenv("TEST_DATABASE_URL")
-	if rawDSN == "" {
-		t.Skip("isolated exact TEST_DATABASE_URL required")
-	}
-	if !standSeedDSNAllowed(rawDSN, "/pulse_standseed_app_role_test") {
-		t.Fatal("exact own backend test database required")
-	}
+	rawDSN := standPrivateTestDatabase(t)
 	ctx := context.Background()
 	cfg, e := pgxpool.ParseConfig(rawDSN)
 	if e != nil {

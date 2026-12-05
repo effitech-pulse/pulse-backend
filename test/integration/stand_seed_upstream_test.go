@@ -22,7 +22,14 @@ func standUpstreamFixture(t *testing.T, preserve ...bool) (*pgxpool.Pool, *postg
 }
 func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
 	t.Helper()
+	keep := len(preserve) == 1 && preserve[0]
+	if keep && t.Name() != "TestStandSeedStorageDataHandoff" && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
+		t.Fatal("only explicit Data handoff can persist fixture")
+	}
 	dsn := os.Getenv("TEST_DATABASE_URL")
+	if !keep {
+		dsn = standPrivateTestDatabase(t)
+	}
 	if dsn == "" {
 		t.Skip("isolated TEST_DATABASE_URL required")
 	}
@@ -30,10 +37,6 @@ func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool
 	admin, e := pgxpool.New(ctx, dsn)
 	if e != nil {
 		t.Fatal(e)
-	}
-	keep := len(preserve) == 1 && preserve[0]
-	if keep && t.Name() != "TestStandSeedStorageDataHandoff" && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
-		t.Fatal("only explicit Data handoff can persist fixture")
 	}
 	var occupied bool
 	if e = admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname IN ('dev_stand','stand_seed_ingress','stand_seed_dataset','dev_ingress','dev_dataset'))`).Scan(&occupied); e != nil || occupied {

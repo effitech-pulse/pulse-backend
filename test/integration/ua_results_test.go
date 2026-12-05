@@ -5,18 +5,47 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/effitech-pulse/pulse-backend/internal/domain"
-	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
-	"github.com/effitech-pulse/pulse-backend/internal/service"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
+	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
 func uaSourceSetup(t *testing.T, p *pgxpool.Pool, r *postgres.Repository, ctx context.Context) (context.Context, *service.UATasks, *service.UAResults) {
+	t.Helper()
+	return uaSourceSetupWithClock(t, p, r, ctx, uaSourceReadClock(t, p, time.Now))
+}
+
+// Work/passport stamps come from PostgreSQL; manual/check source attribution
+// uses Go. Content/ACL/link fixtures read after both current clocks, so a VM clock
+// offset cannot make an already committed source look like a future result.
+// Time-window behavior is tested separately with an explicitly controlled clock.
+func uaSourceReadClock(t *testing.T, p *pgxpool.Pool, hostNow func() time.Time) func() time.Time {
+	t.Helper()
+	return func() time.Time {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		var databaseNow time.Time
+		if e := p.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&databaseNow); e != nil {
+			t.Errorf("read UA fixture database clock: %v", e)
+			return hostNow().UTC()
+		}
+		host := hostNow().UTC()
+		if databaseNow.After(host) {
+			return databaseNow.UTC()
+		}
+		return host
+	}
+}
+
+func uaSourceSetupWithClock(t *testing.T, p *pgxpool.Pool, r *postgres.Repository, ctx context.Context, now func() time.Time) (context.Context, *service.UATasks, *service.UAResults) {
 	t.Helper()
 	principal, _ := domain.CurrentPrincipal(ctx)
 	id := *principal.AccountID
@@ -36,6 +65,7 @@ func uaSourceSetup(t *testing.T, p *pgxpool.Pool, r *postgres.Repository, ctx co
 	principal = domain.Principal{AccountID: &id, Authenticated: true, Mechanism: "session", Name: principal.Name, Authorization: &a}
 	ctx = domain.WithRBACMode(domain.WithPrincipal(ctx, principal), domain.RBACEnforce)
 	opts := service.UAOptions{AuthMode: "local", CursorKey: bytes.Repeat([]byte{'k'}, 32), Policy: domain.UAPolicy{Approved: true, Version: "p1", Purpose: "Работа", ContactText: "Отдел поддержки организации", NoticeText: "Данные работы", EmployeeRecipients: []string{"Уполномоченный руководитель"}}}
+	opts.Now = now
 	tasks, e := service.NewUATasks(r, opts)
 	if e != nil {
 		t.Fatal(e)
@@ -692,5 +722,39 @@ func TestUAResultCompletionLocksCurrentWorkBasis(t *testing.T) {
 	}
 	if e = <-done; e != nil {
 		t.Fatal(e)
+	}
+}
+
+// Content/link tests use two writers: PostgreSQL stamps passport/work records,
+// while application source attribution stamps manual checks. This case exposes
+// the test fixture's upper-bound assumption without sleeping or racing clocks.
+func TestUAResultSourceReadClockWithHostBehindDatabase(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	hostBehind := func() time.Time { return time.Now().Add(-time.Hour) }
+	ctx, _, results := uaSourceSetupWithClock(t, p, r, ctx, uaSourceReadClock(t, p, hostBehind))
+	receipt := workCommit(t, r, ctx, workPrepare(t, r, ctx, workFact()))
+	page, e := results.List(ctx, domain.UAResultQuery{View: "self"})
+	if e != nil || len(page.Items) != 1 || page.Items[0].Kind != "work_event" {
+		t.Fatalf("committed work receipt %s not visible under source clock: page=%+v error=%v", receipt.RecordedAt.Format(time.RFC3339Nano), page, e)
+	}
+}
+
+func TestUAResultReadClockHidesFutureWorkEvent(t *testing.T) {
+	p, r, ctx := workFixture(t)
+	readAt := time.Now().UTC()
+	ctx, _, results := uaSourceSetupWithClock(t, p, r, ctx, func() time.Time { return readAt })
+	receipt := workCommit(t, r, ctx, workPrepare(t, r, ctx, workFact()))
+	for _, tt := range []struct {
+		name   string
+		offset time.Duration
+		want   int
+	}{{"before", -time.Microsecond, 0}, {"equal", 0, 1}, {"after", time.Microsecond, 1}} {
+		t.Run(tt.name, func(t *testing.T) {
+			readAt = receipt.RecordedAt.Add(tt.offset)
+			page, e := results.List(ctx, domain.UAResultQuery{View: "self"})
+			if e != nil || len(page.Items) != tt.want {
+				t.Fatalf("read_at=%s recorded_at=%s items=%d want=%d error=%v", readAt.Format(time.RFC3339Nano), receipt.RecordedAt.Format(time.RFC3339Nano), len(page.Items), tt.want, e)
+			}
+		})
 	}
 }

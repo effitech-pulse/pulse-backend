@@ -4,25 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/effitech-pulse/pulse-backend/internal/bootstrap"
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
 	"github.com/effitech-pulse/pulse-backend/internal/migrations"
 	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"os"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestDevSeedRealDomainAndReadyNoOp(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("own TEST_DATABASE_URL required")
-	}
+	dsn := standPrivateTestDatabase(t)
 	ctx := context.Background()
 	admin, e := pgxpool.New(ctx, dsn)
 	if e != nil {

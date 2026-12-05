@@ -3,7 +3,6 @@ package integration
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,10 +17,7 @@ import (
 
 func devLiveFixture(t *testing.T) (*pgxpool.Pool, *postgres.Repository, string) {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("isolated TEST_DATABASE_URL required")
-	}
+	dsn := standPrivateTestDatabase(t)
 	ctx := context.Background()
 	admin, e := pgxpool.New(ctx, dsn)
 	if e != nil {
