@@ -127,11 +127,11 @@ func (r *Repository) readOperatingSnapshot(ctx context.Context, p domain.Operati
 			v := domain.OperatingTime{Time: *archived}
 			w.ArchivedAt = &v
 		}
-		if ngdu > 0 && ngduName != nil {
-			w.NGDU = &domain.OperatingReference{ID: domain.PassportID(ngdu), Name: *ngduName}
+		if ngduName != nil {
+			w.NGDU = &domain.OperatingReference{ID: domain.OperatingReferenceID(ngdu), Name: *ngduName}
 		}
-		if department > 0 && departmentName != nil {
-			w.Department = &domain.OperatingReference{ID: domain.PassportID(department), Name: *departmentName}
+		if departmentName != nil {
+			w.Department = &domain.OperatingReference{ID: domain.OperatingReferenceID(department), Name: *departmentName}
 		}
 		out.Wells = append(out.Wells, w)
 		ids = append(ids, id)

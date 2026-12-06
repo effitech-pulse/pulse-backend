@@ -158,3 +158,62 @@ func TestOperatingArchiveFilterNormalization(t *testing.T) {
 		})
 	}
 }
+
+func TestOperatingSignedReferenceSelectionWire(t *testing.T) {
+	for _, selection := range []string{
+		`{"ngdu_ids":["-900","0","-900"],"department_ids":["0","-900"]}`,
+		`{"ngdu_ids":["-9223372036854775808"],"department_ids":["9223372036854775807"]}`,
+	} {
+		var q OperatingQuery
+		if err := json.Unmarshal([]byte(`{"mode":"current","selection":`+selection+`}`), &q); err != nil {
+			t.Fatal(err)
+		}
+		normalized, err := NormalizeOperatingQuery(q, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(normalized)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var again OperatingQuery
+		if err = json.Unmarshal(raw, &again); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, selection := range []string{
+		`{"well_ids":["0"]}`, `{"well_ids":["-900"]}`,
+		`{"ngdu_ids":["-0"]}`, `{"department_ids":["01"]}`,
+		`{"ngdu_ids":["9223372036854775808"]}`, `{"ngdu_ids":[-900]}`,
+	} {
+		var q OperatingQuery
+		if err := json.Unmarshal([]byte(`{"mode":"current","selection":`+selection+`}`), &q); err == nil {
+			t.Fatalf("invalid IDs accepted: %s", selection)
+		}
+	}
+}
+
+func TestOperatingGroupsKeepMissingAndZeroReferencesDistinct(t *testing.T) {
+	now := time.Now()
+	q, err := NormalizeOperatingQuery(OperatingQuery{Mode: "current"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := OperatingSnapshot{Wells: []OperatingWell{
+		{WellID: 1},
+		{WellID: 2, NGDU: &OperatingReference{ID: 0, Name: "Zero"}},
+		{WellID: 3, NGDU: &OperatingReference{ID: 0, Name: "Zero"}, Department: &OperatingReference{ID: 0, Name: "Zero department"}},
+		{WellID: 4, NGDU: &OperatingReference{ID: -900, Name: "Signed"}, Department: &OperatingReference{ID: -900, Name: "Signed department"}},
+	}}
+	report, err := CalculateOperatingReport(q, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Groups) != 3 || report.Groups[0].NGDU.ID != -900 || report.Groups[1].NGDU.ID != 0 || report.Groups[2].NGDU != nil {
+		t.Fatalf("missing and zero NGDU mixed: %+v", report.Groups)
+	}
+	zero := report.Groups[1]
+	if zero.Summary.WellCount != 2 || len(zero.Departments) != 2 || zero.Departments[0].Department == nil || zero.Departments[0].Department.ID != 0 || zero.Departments[1].Department != nil || zero.Departments[0].Summary.WellCount != 1 || zero.Departments[1].Summary.WellCount != 1 {
+		t.Fatalf("missing and zero department mixed: %+v", zero)
+	}
+}

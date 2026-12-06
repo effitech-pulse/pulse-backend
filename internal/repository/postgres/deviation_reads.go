@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -39,18 +40,24 @@ func deviationPairTx(ctx context.Context, tx pgx.Tx, id string) (domain.Deviatio
 	}
 	fact, set, running := false, false, false
 	for _, m := range source.Mappings {
-		if m.Parameter == p.MeasurementChannel && !m.IsSet && m.Unit == p.Unit {
+		options := domain.SourceMappingOptions(m)
+		if m.Parameter == p.MeasurementChannel && options.Type == "number" && options.Purpose == "measurement" && m.Unit == p.Unit {
 			fact = true
 		}
-		if m.Parameter == p.SetpointChannel && m.IsSet && m.Unit == p.SetpointUnit {
+		if m.Parameter == p.SetpointChannel && options.Type == "number" && options.Purpose == "setpoint" && m.Unit == p.SetpointUnit {
 			set = true
 		}
-		if m.Parameter == p.RunningField && !m.IsSet {
+		if m.Parameter == p.RunningField && options.Type == "number" && options.Purpose == "measurement" {
 			running = true
 		}
 	}
 	if !fact || !set || !running {
 		return p, domain.OperatingError(domain.Unavailable, "invalid_pair_configuration")
+	}
+	// Existing task snapshots stay immutable; new reports cannot use the
+	// relative capability recorded by older Celsius configurations.
+	if p.Unit == "°C" {
+		p.RelativeAllowed = false
 	}
 	return p, nil
 }
@@ -96,6 +103,10 @@ func (r *Repository) DeviationCatalog(ctx context.Context, p domain.OperatingPol
 	for _, id := range ids {
 		pair, e := deviationPairTx(ctx, tx, id)
 		if e != nil {
+			var configErr *domain.PassportError
+			if errors.As(e, &configErr) && configErr.Code == "invalid_pair_configuration" {
+				continue
+			}
 			return nil, e
 		}
 		out = append(out, pair)
@@ -281,7 +292,7 @@ func (r *Repository) SaveDeviationPair(ctx context.Context, p domain.DeviationPa
 	if !a.FullApplicationScope() {
 		return p, domain.OperatingError(domain.Forbidden, "permission_required")
 	}
-	if p.PairID == "" || len(p.PairID) > 100 || math.IsNaN(p.RunningThreshold) || math.IsInf(p.RunningThreshold, 0) {
+	if p.Unit != p.SetpointUnit || (p.RelativeAllowed && p.Unit == "°C") || p.PairID == "" || len(p.PairID) > 100 || math.IsNaN(p.RunningThreshold) || math.IsInf(p.RunningThreshold, 0) {
 		return p, domain.OperatingError(domain.Invalid, "validation_error")
 	}
 	raw, e := json.Marshal(p)
@@ -295,6 +306,10 @@ func (r *Repository) SaveDeviationPair(ctx context.Context, p domain.DeviationPa
 	}
 	p, e = deviationPairTx(ctx, tx, p.PairID)
 	if e != nil {
+		var configErr *domain.PassportError
+		if errors.As(e, &configErr) && configErr.Code == "invalid_pair_configuration" {
+			return p, domain.OperatingError(domain.Invalid, "validation_error")
+		}
 		return p, e
 	}
 	return p, tx.Commit(ctx)
@@ -345,7 +360,7 @@ func compatibleDeviationHistory(ctx context.Context, tx pgx.Tx, pair domain.Devi
 	return true, rows.Err()
 }
 
-// deviationInputsTx читает весь разрешённый фонд тремя bounded запросами до пагинации.
+// deviationInputsTx читает весь разрешённый фонд bounded запросами до пагинации.
 func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, wells []domain.OperatingWell, asOf time.Time) (map[domain.PassportID]domain.DeviationInput, map[domain.PassportID]string, error) {
 	inputs := map[domain.PassportID]domain.DeviationInput{}
 	identities := map[domain.PassportID]string{}
@@ -369,17 +384,17 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 		return inputs, identities, nil
 	}
 	rows, e := tx.Query(ctx, `WITH facts AS (SELECT DISTINCT ON(well_id) well_id,measured_at,values,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=ANY($2::text[]) AND measured_at<=$3 AND jsonb_exists(values,$4) ORDER BY well_id,measured_at DESC)
- SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at,r.quality FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
+ SELECT f.well_id,f.measured_at,f.values,f.quality,r.values,r.measured_at,r.quality,s.values,s.measured_at,s.quality FROM facts f LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=f.measured_at AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) r ON TRUE LEFT JOIN LATERAL(SELECT values,measured_at,quality FROM telemetry_source_measurement WHERE source_id=$1 AND well_id=f.well_id AND measured_at<=$3 AND jsonb_exists(values,$5) ORDER BY measured_at DESC LIMIT 1) s ON TRUE`, p.SourceID, wellKeys, asOf, p.MeasurementChannel, p.RunningField)
 	if e != nil {
 		return nil, nil, e
 	}
 	for rows.Next() {
 		var well string
-		var raw, runningRaw []byte
-		var runningQuality *string
-		var runningAt *time.Time
+		var raw, runningRaw, sliceRaw []byte
+		var runningQuality, sliceQuality *string
+		var runningAt, sliceAt *time.Time
 		var i domain.DeviationInput
-		if e = rows.Scan(&well, &i.MeasuredAt, &raw, &i.Quality, &runningRaw, &runningAt, &runningQuality); e != nil {
+		if e = rows.Scan(&well, &i.MeasuredAt, &raw, &i.Quality, &runningRaw, &runningAt, &runningQuality, &sliceRaw, &sliceAt, &sliceQuality); e != nil {
 			rows.Close()
 			return nil, nil, e
 		}
@@ -404,6 +419,23 @@ func deviationInputsTx(ctx context.Context, tx pgx.Tx, p domain.DeviationPair, w
 		if running := runningValues[p.RunningField]; running != nil && runningQuality != nil && (*runningQuality == "" || *runningQuality == "good") && runningAt != nil && i.MeasuredAt.Sub(*runningAt) <= time.Duration(p.MaxAgeSeconds)*time.Second {
 			b := *running > p.RunningThreshold
 			i.Running = &b
+		}
+		// Confirm operation at both the fact and the requested slice. A later
+		// unknown sample must not fall back to an older good frequency. Keep the
+		// established stale_measurement reason when the fact itself has expired.
+		if i.Running != nil && *i.Running && asOf.Sub(i.MeasuredAt) <= time.Duration(p.MaxAgeSeconds)*time.Second {
+			sliceValues := map[string]*float64{}
+			if len(sliceRaw) > 0 {
+				if e = json.Unmarshal(sliceRaw, &sliceValues); e != nil {
+					rows.Close()
+					return nil, nil, e
+				}
+			}
+			i.Running = nil
+			if running := sliceValues[p.RunningField]; running != nil && sliceQuality != nil && (*sliceQuality == "" || *sliceQuality == "good") && sliceAt != nil && asOf.Sub(*sliceAt) <= time.Duration(p.MaxAgeSeconds)*time.Second {
+				b := *running > p.RunningThreshold
+				i.Running = &b
+			}
 		}
 		inputs[domain.PassportID(id)] = i
 		identities[domain.PassportID(id)] = fmt.Sprintf("%s/%d/%s", p.SourceID, id, i.MeasuredAt.UTC().Format(time.RFC3339Nano))

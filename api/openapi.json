@@ -30336,7 +30336,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "$ref": "#/components/schemas/OperatingID"
+            "$ref": "#/components/schemas/OperatingReferenceID"
           },
           "name": {
             "type": "string"
@@ -30354,13 +30354,13 @@
           "ngdu_ids": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OperatingID"
+              "$ref": "#/components/schemas/OperatingReferenceID"
             }
           },
           "department_ids": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OperatingID"
+              "$ref": "#/components/schemas/OperatingReferenceID"
             }
           },
           "well_ids": {
@@ -36362,6 +36362,11 @@
             }
           }
         }
+      },
+      "OperatingReferenceID": {
+        "type": "string",
+        "pattern": "^(0|-?[1-9][0-9]*)$",
+        "description": "Signed int64 decimal string for NGDU and department dictionary keys; zero and negative local keys are valid."
       }
     },
     "securitySchemes": {

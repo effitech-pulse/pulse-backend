@@ -44,6 +44,33 @@ func TestOperatingReportHTTP(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	if _, e = p.Exec(ctx, `INSERT INTO ngdu(id,name)VALUES(-900,'Signed NGDU'),(0,'Zero NGDU') ON CONFLICT(id) DO NOTHING; INSERT INTO department(id,name) OVERRIDING SYSTEM VALUE VALUES(-900,'Signed department'),(0,'Zero department') ON CONFLICT(id) DO NOTHING; UPDATE well SET ngdu=-900,department=-900 WHERE id=1`); e != nil {
+		t.Fatal(e)
+	}
+	for _, selection := range []string{
+		`{"ngdu_ids":["-900"],"department_ids":["-900"]}`,
+		`{"ngdu_ids":["0"],"department_ids":["0"]}`,
+	} {
+		response := authRequest(t, h, "POST", "/api/v1/operating-reports/query", `{"mode":"current","selection":`+selection+`}`, cookie, 200)
+		var selected domain.OperatingReport
+		if e = json.Unmarshal(response.Body.Bytes(), &selected); e != nil {
+			t.Fatal(e)
+		}
+		if len(selected.Items) != 1 || selected.Items[0].NGDU == nil || selected.Items[0].Department == nil {
+			t.Fatalf("signed/zero selection: %s", response.Body.String())
+		}
+		if selected.Items[0].NGDU.ID != selected.NormalizedQuery.Selection.NGDUIDs[0] || selected.Items[0].Department.ID != selected.NormalizedQuery.Selection.DepartmentIDs[0] {
+			t.Fatalf("normalized refs changed: %s", response.Body.String())
+		}
+		raw, e := json.Marshal(selected.NormalizedQuery)
+		if e != nil {
+			t.Fatal(e)
+		}
+		authRequest(t, h, "POST", "/api/v1/operating-reports/query", string(raw), cookie, 200)
+	}
+	for _, selection := range []string{`{"well_ids":["0"]}`, `{"well_ids":["-900"]}`} {
+		authRequest(t, h, "POST", "/api/v1/operating-reports/query", `{"mode":"current","selection":`+selection+`}`, cookie, 400)
+	}
 	first := authRequest(t, h, "POST", "/api/v1/operating-reports/query", `{"mode":"current","page_size":1}`, cookie, 200)
 	if first.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("cache")
