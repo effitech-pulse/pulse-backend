@@ -65,7 +65,6 @@ external_facts AS (
  AND (u.grant_kind='organization' OR (u.grant_ngdu=e.ngdu_id AND (u.grant_kind='ngdu' OR (e.org_kind='department' AND u.grant_department=e.department_id))))
  AND ?
 ),
-facts AS (SELECT * FROM native_facts UNION ALL SELECT * FROM external_facts),
 coverage_by_employee AS (SELECT u.account_id,
  (SELECT f>=?::timestamptz FROM params) AND NOT EXISTS(
  SELECT 1 FROM tasks t,params p WHERE t.created_at<p.z
@@ -73,7 +72,9 @@ coverage_by_employee AS (SELECT u.account_id,
  AND NOT EXISTS(SELECT 1 FROM ua_task_event h WHERE h.task_id=t.task_id AND h.revision=1)) complete FROM employees u),
 coverage AS (SELECT COALESCE(bool_and(complete),true) complete FROM coverage_by_employee),
 external_coverage AS (SELECT f>=?::timestamptz complete FROM params),
-version AS (SELECT 'team-v1:'||md5(COALESCE((SELECT string_agg(row_to_json(u)::text,',' ORDER BY u.account_id) FROM employees u),'')||COALESCE((SELECT string_agg(f.metric||f.employee_id::text||f.detail::text,',' ORDER BY f.metric,f.employee_id,f.id) FROM facts f),'')||COALESCE((SELECT string_agg(account_id::text||complete::text,',' ORDER BY account_id) FROM coverage_by_employee),'')||(SELECT complete::text FROM external_coverage)||(SELECT extract(epoch FROM f)::text||extract(epoch FROM z)::text FROM params)) view_id)
+` + teamReportReviewsSQL + `
+facts AS (SELECT * FROM native_facts UNION ALL SELECT * FROM external_facts UNION ALL SELECT * FROM review_facts),
+version AS (SELECT 'team-v1:'||md5(COALESCE((SELECT string_agg(row_to_json(u)::text,',' ORDER BY u.account_id) FROM employees u),'')||COALESCE((SELECT string_agg(f.metric||f.employee_id::text||f.detail::text,',' ORDER BY f.metric,f.employee_id,f.id) FROM facts f),'')||COALESCE((SELECT string_agg(account_id::text||complete::text,',' ORDER BY account_id) FROM coverage_by_employee),'')||(SELECT complete::text FROM external_coverage)||COALESCE((SELECT string_agg(row_to_json(c)::text,',' ORDER BY c.account_id) FROM review_coverage c),'')||COALESCE((SELECT string_agg(row_to_json(r)::text,',' ORDER BY r.submission_id) FROM review_rows r),'')||(SELECT fingerprint FROM review_access)||(SELECT extract(epoch FROM f)::text||extract(epoch FROM z)::text FROM params)) view_id)
 `
 
 func (r *Repository) teamReportQuery(ctx context.Context, tx pgx.Tx, s domain.UAScope, q domain.TeamReportQuery, a domain.AuthorizationSnapshot) (sq.Sqlizer, error) {
@@ -101,13 +102,18 @@ func (r *Repository) teamReportQuery(ctx context.Context, tx pgx.Tx, s domain.UA
 		well = well.Where(sq.Eq{"hw.id": s.WellIDs})
 	}
 	extOrg := uaOrgPredicate(a.Organization, "e")
-	prefix := sq.Expr(teamReportSQL, q.FromTime, q.ToTime, q.To, employee, tasks, well, s.AppScope, s.CohortVersion, extOrg, uaNow(s).UTC().AddDate(0, 0, -365), uaNow(s).UTC().AddDate(0, 0, -90))
+	access, e := json.Marshal(a)
+	if e != nil {
+		return nil, e
+	}
+	prefix := sq.Expr(teamReportSQL, q.FromTime, q.ToTime, q.To, employee, tasks, well, s.AppScope, s.CohortVersion, extOrg, uaNow(s).UTC().AddDate(0, 0, -365), uaNow(s).UTC().AddDate(0, 0, -90), string(access), sqlBuilder.Select("t.*").From("tasks t").Where(uaTaskPredicate(a, s, "t")), teamReportReviewRows(s, a, well), uaNow(s).UTC().AddDate(0, 0, -365))
 	return prefix, nil
 }
 
 type teamReportSession struct {
-	tx     pgx.Tx
-	prefix sq.Sqlizer
+	tx            pgx.Tx
+	prefix        sq.Sqlizer
+	authorization domain.AuthorizationSnapshot
 }
 
 func (r *Repository) teamReportSession(ctx context.Context, s domain.UAScope, q domain.TeamReportQuery) (teamReportSession, error) {
@@ -135,7 +141,7 @@ func (r *Repository) teamReportSession(ctx context.Context, s domain.UAScope, q 
 	if e != nil {
 		return fail(e)
 	}
-	return teamReportSession{tx, prefix}, nil
+	return teamReportSession{tx, prefix, frame.Authorization}, nil
 }
 func teamReportWindow(q domain.TeamReportQuery) domain.TeamReportWindow {
 	return domain.TeamReportWindow{From: q.From, To: q.To, Timezone: "Europe/Moscow"}
@@ -163,7 +169,13 @@ func (r *Repository) ReadTeamReport(ctx context.Context, s domain.UAScope, q dom
  count(*) FILTER(WHERE f.metric='opening_open')::text opening_open,count(*) FILTER(WHERE f.metric='closing_open')::text closing_open,
  count(*) FILTER(WHERE f.metric='closing_overdue')::text closing_overdue,count(*) FILTER(WHERE f.metric='assigned_tasks')::text assigned_tasks,
  count(*) FILTER(WHERE f.metric='completed_tasks')::text completed_tasks,count(*) FILTER(WHERE f.metric='completion_events')::text completion_events,
- count(*) FILTER(WHERE f.metric='actions')::text actions FROM employees u JOIN coverage_by_employee cov ON cov.account_id=u.account_id LEFT JOIN facts f ON f.employee_id=u.account_id
+ count(*) FILTER(WHERE f.metric='actions')::text actions,
+ (SELECT count(*) FROM review_facts r WHERE r.employee_id=u.account_id AND r.metric='first_accepted') first_accepted,
+ (SELECT count(*) FROM review_facts r WHERE r.employee_id=u.account_id AND r.metric='first_returned') first_returned,
+ (SELECT count(*) FROM review_facts r WHERE r.employee_id=u.account_id AND r.metric='closing_pending_reviews') closing_pending_reviews,
+ (SELECT count(*) FROM review_facts r WHERE r.employee_id=u.account_id AND r.metric='other_review_decisions') other_review_decisions,
+ (SELECT to_char(started_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM review_coverage r WHERE r.account_id=u.account_id) tracking_started_at,
+ (SELECT reason FROM review_coverage r WHERE r.account_id=u.account_id) review_reason FROM employees u JOIN coverage_by_employee cov ON cov.account_id=u.account_id LEFT JOIN facts f ON f.employee_id=u.account_id
  WHERE (?::bigint IS NULL OR u.account_id=?::bigint) GROUP BY u.account_id,u.display_name,u.active,cov.complete) c)`, q.EmployeeID, q.EmployeeID).Columns("version.view_id", "coverage.complete", `(SELECT complete FROM external_coverage)`).From("version,coverage").PrefixExpr(session.prefix)
 	raw, args, e := build(query)
 	if e != nil {
@@ -175,17 +187,23 @@ func (r *Repository) ReadTeamReport(ctx context.Context, s domain.UAScope, q dom
 		return out, e
 	}
 	var values []struct {
-		AccountID        string `json:"account_id"`
-		DisplayName      string `json:"display_name"`
-		Active           bool   `json:"active"`
-		Complete         bool   `json:"complete"`
-		OpeningOpen      string `json:"opening_open"`
-		ClosingOpen      string `json:"closing_open"`
-		ClosingOverdue   string `json:"closing_overdue"`
-		AssignedTasks    string `json:"assigned_tasks"`
-		CompletedTasks   string `json:"completed_tasks"`
-		CompletionEvents string `json:"completion_events"`
-		Actions          string `json:"actions"`
+		AccountID             string `json:"account_id"`
+		DisplayName           string `json:"display_name"`
+		Active                bool   `json:"active"`
+		Complete              bool   `json:"complete"`
+		OpeningOpen           string `json:"opening_open"`
+		ClosingOpen           string `json:"closing_open"`
+		ClosingOverdue        string `json:"closing_overdue"`
+		AssignedTasks         string `json:"assigned_tasks"`
+		CompletedTasks        string `json:"completed_tasks"`
+		CompletionEvents      string `json:"completion_events"`
+		Actions               string `json:"actions"`
+		FirstAccepted         int64  `json:"first_accepted"`
+		FirstReturned         int64  `json:"first_returned"`
+		ClosingPendingReviews int64  `json:"closing_pending_reviews"`
+		OtherReviewDecisions  int64  `json:"other_review_decisions"`
+		TrackingStartedAt     string `json:"tracking_started_at"`
+		ReviewReason          string `json:"review_reason"`
 	}
 	if len(employees) > 0 {
 		if e = json.Unmarshal(employees, &values); e != nil {
@@ -205,7 +223,7 @@ func (r *Repository) ReadTeamReport(ctx context.Context, s domain.UAScope, q dom
 			why := "external_history_expired"
 			actions = domain.TeamReportMetric{Reason: &why}
 		}
-		out.Employees = append(out.Employees, domain.TeamReportEmployee{Employee: domain.UAEmployee{AccountID: id, DisplayName: v.DisplayName, Active: v.Active}, OpeningOpen: teamReportMetric(v.OpeningOpen, v.Complete), ClosingOpen: teamReportMetric(v.ClosingOpen, v.Complete), ClosingOverdue: teamReportMetric(v.ClosingOverdue, v.Complete), AssignedTasks: teamReportMetric(v.AssignedTasks, v.Complete), CompletedTasks: teamReportMetric(v.CompletedTasks, v.Complete), CompletionEvents: teamReportMetric(v.CompletionEvents, v.Complete), Actions: actions, Quality: domain.TeamReportQuality{Reason: "review_verdict_unavailable"}})
+		out.Employees = append(out.Employees, domain.TeamReportEmployee{Employee: domain.UAEmployee{AccountID: id, DisplayName: v.DisplayName, Active: v.Active}, OpeningOpen: teamReportMetric(v.OpeningOpen, v.Complete), ClosingOpen: teamReportMetric(v.ClosingOpen, v.Complete), ClosingOverdue: teamReportMetric(v.ClosingOverdue, v.Complete), AssignedTasks: teamReportMetric(v.AssignedTasks, v.Complete), CompletedTasks: teamReportMetric(v.CompletedTasks, v.Complete), CompletionEvents: teamReportMetric(v.CompletionEvents, v.Complete), Actions: actions, Quality: teamReportQuality(v.FirstAccepted, v.FirstReturned, v.ClosingPendingReviews, v.OtherReviewDecisions, v.TrackingStartedAt, v.ReviewReason)})
 	}
 	if !out.Coverage.Complete {
 		why := "history_incomplete"
@@ -236,7 +254,7 @@ func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope
 	out.Window = teamReportWindow(q)
 	out.Items = []domain.TeamReportDetail{}
 	detail := sqlBuilder.Select("f.detail", `to_char(f.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'|'||f.id sort_key`).From("facts f").Where(sq.Eq{"f.employee_id": *q.EmployeeID, "f.metric": q.Metric}).Where(sq.Expr(`(?='' OR to_char(f.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'|'||f.id<?)`, q.AfterKey, q.AfterKey)).OrderBy("f.recorded_at DESC", "f.id DESC").Limit(uint64(q.Limit + 1))
-	query := sqlBuilder.Select("version.view_id").Column(sq.Expr("(?)", sqlBuilder.Select("jsonb_agg(row_to_json(d) ORDER BY d.sort_key DESC)").FromSelect(detail, "d"))).Column("(SELECT EXISTS(SELECT 1 FROM employees WHERE account_id=?))", *q.EmployeeID).Column("(SELECT complete FROM coverage_by_employee WHERE account_id=?)", *q.EmployeeID).Column("(SELECT complete FROM external_coverage)").From("version").PrefixExpr(session.prefix)
+	query := sqlBuilder.Select("version.view_id").Column(sq.Expr("(?)", sqlBuilder.Select("jsonb_agg(row_to_json(d) ORDER BY d.sort_key DESC)").FromSelect(detail, "d"))).Column("(SELECT EXISTS(SELECT 1 FROM employees WHERE account_id=?))", *q.EmployeeID).Column("(SELECT complete FROM coverage_by_employee WHERE account_id=?)", *q.EmployeeID).Column("(SELECT complete FROM external_coverage)").Column("(SELECT reason FROM review_coverage WHERE account_id=?)", *q.EmployeeID).From("version").PrefixExpr(session.prefix)
 	raw, args, e := build(query)
 	if e != nil {
 		return out, e
@@ -244,8 +262,9 @@ func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope
 	var payload []byte
 	var exists bool
 	var nativeComplete *bool
+	var reviewReason *string
 	var externalComplete bool
-	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&out.ViewID, &payload, &exists, &nativeComplete, &externalComplete); e != nil {
+	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&out.ViewID, &payload, &exists, &nativeComplete, &externalComplete, &reviewReason); e != nil {
 		return out, e
 	}
 	if !exists {
@@ -258,6 +277,9 @@ func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope
 	} else if q.Metric == "actions" && !externalComplete {
 		why := "external_history_expired"
 		out.Coverage = domain.TeamReportCoverage{Reason: &why}
+	}
+	if teamReportReviewMetric(q.Metric) {
+		out.Coverage = domain.TeamReportCoverage{Complete: reviewReason == nil, Reason: reviewReason}
 	}
 	if out.ViewID != q.ExpectedViewID {
 		return out, domain.UAErrorf(domain.Duplicate, "report_changed")
@@ -276,6 +298,9 @@ func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope
 		out.AfterKey = rows[len(rows)-1].SortKey
 	}
 	for _, row := range rows {
+		if e = r.teamReportHydrateReview(ctx, session.tx, s, session.authorization, q.Metric, &row.Detail); e != nil {
+			return out, e
+		}
 		out.Items = append(out.Items, row.Detail)
 	}
 	return out, session.tx.Commit(ctx)

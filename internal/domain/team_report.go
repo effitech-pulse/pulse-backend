@@ -25,8 +25,16 @@ type TeamReportMetric struct {
 	Reason *string `json:"reason"`
 }
 type TeamReportQuality struct {
-	Available bool   `json:"available"`
-	Reason    string `json:"reason"`
+	Available              bool               `json:"available"`
+	Reason                 string             `json:"reason"`
+	Coverage               TeamReportCoverage `json:"coverage"`
+	TrackingStartedAt      string             `json:"tracking_started_at"`
+	FirstAccepted          TeamReportMetric   `json:"first_accepted"`
+	FirstReturned          TeamReportMetric   `json:"first_returned"`
+	FirstReviewed          TeamReportMetric   `json:"first_reviewed"`
+	FirstAcceptancePercent *string            `json:"first_acceptance_percent"`
+	ClosingPendingReviews  TeamReportMetric   `json:"closing_pending_reviews"`
+	OtherReviewDecisions   TeamReportMetric   `json:"other_review_decisions"`
 }
 type TeamReportCoverage struct {
 	Complete bool    `json:"complete"`
@@ -57,6 +65,7 @@ type TeamReport struct {
 	Employees []TeamReportEmployee `json:"employees"`
 }
 type TeamReportDetail struct {
+	Review     *UATaskSubmission `json:"review"`
 	ID         string            `json:"id"`
 	OccurredAt string            `json:"occurred_at"`
 	SourceID   string            `json:"source_id"`
@@ -101,7 +110,7 @@ func NormalizeTeamReportQuery(q TeamReportQuery, now time.Time, details bool) (T
 			return bad()
 		}
 		switch q.Metric {
-		case "actions", "opening_open", "closing_open", "closing_overdue", "assigned_tasks", "completed_tasks", "completion_events":
+		case "first_accepted", "first_returned", "first_reviewed", "closing_pending_reviews", "other_review_decisions", "actions", "opening_open", "closing_open", "closing_overdue", "assigned_tasks", "completed_tasks", "completion_events":
 		default:
 			return bad()
 		}
