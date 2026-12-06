@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -22,7 +21,7 @@ func uaTrackSubmissionTx(ctx context.Context, tx pgx.Tx, before, next domain.UAT
 	if action != "complete" || before.Status == "completed" {
 		return nil
 	}
-	snapshot, e := json.Marshal(domain.UATaskSnapshot(next))
+	snapshot, e := taskSubmissionSnapshotTx(ctx, tx, next)
 	if e != nil {
 		return e
 	}
@@ -126,6 +125,10 @@ func (r *Repository) ReviewTask(ctx context.Context, s domain.UAScope, id int64,
 			return out, domain.UAErrorf(domain.Duplicate, "submission_conflict")
 		}
 		if in.Verdict == "returned" {
+			modelReviews, e := r.modelSubmissionReturnTx(ctx, tx, v.Authorization, in.SubmissionID, id, true)
+			if e != nil {
+				return out, e
+			}
 			cmd := domain.UATaskCommand{Action: "reopen", DueDate: t.DueDate, Reason: reason}
 			if e = r.deviationCommandTx(ctx, tx, s, v.Authorization, t, cmd); e != nil {
 				return out, e
@@ -158,6 +161,9 @@ func (r *Repository) ReviewTask(ctx context.Context, s domain.UAScope, id int64,
 				if _, e = tx.Exec(ctx, `UPDATE ua_model_task_state SET open_task_id=$5 WHERE app_scope=$1 AND cohort_version=$2 AND source_cohort_version=$3 AND well_id=$4`, next.AppScope, next.CohortVersion, next.SourceCohortVersion, next.WellID, next.ID); e != nil {
 					return out, e
 				}
+			}
+			if e = reopenModelSubmissionTx(ctx, tx, t, modelReviews, actor, in.RequestID, reason, uaNow(s)); e != nil {
+				return out, e
 			}
 			if e = uaSaveTaskEvent(ctx, tx, actor, "reopen", reason, &t, next, uaNow(s)); e != nil {
 				return out, e

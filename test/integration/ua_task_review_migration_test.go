@@ -8,6 +8,8 @@ import (
 
 func TestUATaskReviewMigrationRejectsDrift(t *testing.T) {
 	for _, tc := range []struct{ name, sql string }{
+		{"reason_policy", `ALTER TABLE ua_task_submission_resolution DROP CONSTRAINT ua_task_submission_resolution_check`},
+		{"guard_body", `CREATE OR REPLACE FUNCTION ua_task_review_history_guard()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF TG_OP='DELETE' THEN RETURN OLD;END IF;RETURN NEW;END$$`},
 		{"attempt_identity", `ALTER TABLE ua_task_submission DROP CONSTRAINT ua_task_submission_task_id_attempt_no_key`},
 		{"resolution_identity", `ALTER TABLE ua_task_submission_resolution DROP CONSTRAINT ua_task_submission_resolution_pkey`},
 		{"snapshot_type", `ALTER TABLE ua_task_submission ALTER COLUMN snapshot TYPE text`},

@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -64,7 +65,7 @@ func validateTaskReviewsSchema(ctx context.Context, tx pgx.Tx) error {
 	}
 	for _, g := range []struct{ table, trigger string }{{"ua_task_submission", "ua_task_submission_immutable"}, {"ua_task_submission_resolution", "ua_task_resolution_immutable"}} {
 		var valid bool
-		if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid=to_regclass($1) AND t.tgname=$2 AND t.tgenabled='O' AND t.tgtype=27 AND p.proname='ua_task_review_history_guard')`, g.table, g.trigger).Scan(&valid); e != nil {
+		if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid=to_regclass($1) AND t.tgname=$2 AND t.tgenabled='O' AND t.tgtype=27 AND p.oid=to_regprocedure('ua_task_review_history_guard()'))`, g.table, g.trigger).Scan(&valid); e != nil {
 			return e
 		}
 		if !valid {
@@ -74,7 +75,7 @@ func validateTaskReviewsSchema(ctx context.Context, tx pgx.Tx) error {
 	for table, checks := range map[string][]string{
 		"ua_task_review_tracking":       {"CHECK (id)"},
 		"ua_task_submission":            {"CHECK ((attempt_no > 0))", "CHECK ((attempt_number > 0))", "CHECK ((completion_revision > 0))"},
-		"ua_task_submission_resolution": {"CHECK ((kind = ANY (ARRAY['accepted'::text, 'returned'::text, 'withdrawn'::text])))", "CHECK ((task_revision > 0))", "CHECK ((char_length(reason) <= 1000))"},
+		"ua_task_submission_resolution": {"CHECK ((kind = ANY (ARRAY['accepted'::text, 'returned'::text, 'withdrawn'::text])))", "CHECK ((task_revision > 0))", "CHECK ((char_length(reason) <= 1000))", "CHECK ((((kind = 'accepted'::text) AND (reason IS NULL)) OR ((kind = ANY (ARRAY['returned'::text, 'withdrawn'::text])) AND (reason IS NOT NULL) AND (char_length(btrim(reason)) > 0)) OR ((actor_id IS NULL) AND (reason IS NULL))))"},
 	} {
 		for _, check := range checks {
 			var valid bool
@@ -86,7 +87,20 @@ func validateTaskReviewsSchema(ctx context.Context, tx pgx.Tx) error {
 			}
 		}
 	}
+	// Compare trusted source body as well as trigger wiring: a same-named no-op
+	// function would otherwise silently remove the maintenance-only boundary.
+	_, guardSource, found := strings.Cut(taskReviewsSchema, "CREATE FUNCTION ua_task_review_history_guard()RETURNS trigger LANGUAGE plpgsql AS $$")
+	guardBody, _, closed := strings.Cut(guardSource, "$$;")
+	if !found || !closed {
+		return fmt.Errorf("invalid task review guard source")
+	}
 	var valid bool
+	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('ua_task_review_history_guard()') AND p.prosrc=$1 AND NOT p.prosecdef AND p.proconfig IS NULL AND p.prorettype='trigger'::regtype AND l.lanname='plpgsql')`, guardBody).Scan(&valid); e != nil {
+		return e
+	}
+	if !valid {
+		return fmt.Errorf("invalid task review maintenance guard body")
+	}
 	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='ua_task_submission' AND column_name='submission_id' AND is_identity='YES' AND identity_generation='ALWAYS')`).Scan(&valid); e != nil {
 		return e
 	}

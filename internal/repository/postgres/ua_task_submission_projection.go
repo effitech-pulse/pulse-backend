@@ -131,6 +131,16 @@ func (r *Repository) uaReadSubmissionTx(ctx context.Context, tx pgx.Tx, s domain
 				return out, e
 			}
 			out.Actions.Return = !blocked
+			if out.Actions.Return {
+				if _, e = r.modelSubmissionReturnTx(ctx, tx, a, id, out.TaskID, false); e != nil {
+					var ue *domain.UAError
+					var de *domain.Error
+					if !errors.As(e, &ue) && !errors.As(e, &de) {
+						return out, e
+					}
+					out.Actions.Return = false
+				}
+			}
 		} else {
 			var ue *domain.UAError
 			if !errors.As(e, &ue) {
