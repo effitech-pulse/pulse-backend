@@ -19735,7 +19735,12 @@
                 "assigned_tasks",
                 "completed_tasks",
                 "completion_events",
-                "actions"
+                "actions",
+                "first_accepted",
+                "first_returned",
+                "first_reviewed",
+                "closing_pending_reviews",
+                "other_review_decisions"
               ]
             }
           },
@@ -19797,6 +19802,218 @@
           },
           "503": {
             "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ua/task-reviews": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "uaTaskReviewQueue",
+        "summary": "Очередь сдач, ожидающих решения руководителя",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19,
+              "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Очередь сдач, ожидающих решения руководителя",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskReviewQueue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required"
+          },
+          "403": {
+            "description": "Feature or permission unavailable"
+          },
+          "404": {
+            "description": "Employee unavailable"
+          },
+          "409": {
+            "description": "Report changed"
+          },
+          "422": {
+            "description": "Invalid query or cursor"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ua/tasks/{task_id}/submissions": {
+      "get": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "uaTaskSubmissions",
+        "summary": "Сдачи поручения и решения по ним",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19,
+              "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Сдачи поручения и решения по ним",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskSubmissionPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required"
+          },
+          "403": {
+            "description": "Feature or permission unavailable"
+          },
+          "404": {
+            "description": "Employee unavailable"
+          },
+          "409": {
+            "description": "Report changed"
+          },
+          "422": {
+            "description": "Invalid query or cursor"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ua/tasks/{task_id}/review": {
+      "post": {
+        "tags": [
+          "ua"
+        ],
+        "operationId": "uaTaskReview",
+        "summary": "Принять конкретную сдачу или вернуть её на доработку",
+        "x-authorization-scope": "CAPABILITY",
+        "x-authorization-permissions": [],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19,
+              "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Принять конкретную сдачу или вернуть её на доработку",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UATaskReviewResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Personal session required"
+          },
+          "403": {
+            "description": "Feature or permission unavailable"
+          },
+          "404": {
+            "description": "Employee unavailable"
+          },
+          "409": {
+            "description": "Report changed"
+          },
+          "422": {
+            "description": "Invalid query or cursor"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UATaskReviewCommand"
+              }
+            }
           }
         }
       }
@@ -32548,6 +32765,46 @@
             "items": {
               "$ref": "#/components/schemas/TelemetryObservation"
             }
+          },
+          "result_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "latest_submission_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "maxLength": 19,
+                    "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pending_submission_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "maxLength": 19,
+                    "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_review": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "latest_submission_id",
+              "pending_submission_id",
+              "can_review"
+            ]
           }
         },
         "required": [
@@ -36641,7 +36898,15 @@
         "additionalProperties": false,
         "required": [
           "available",
-          "reason"
+          "reason",
+          "coverage",
+          "tracking_started_at",
+          "first_acceptance_percent",
+          "first_accepted",
+          "first_returned",
+          "first_reviewed",
+          "closing_pending_reviews",
+          "other_review_decisions"
         ],
         "properties": {
           "available": {
@@ -36652,6 +36917,38 @@
             "enum": [
               "review_verdict_unavailable"
             ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/TeamReportCoverage"
+          },
+          "tracking_started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "first_acceptance_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_accepted": {
+            "$ref": "#/components/schemas/TeamReportMetric"
+          },
+          "first_returned": {
+            "$ref": "#/components/schemas/TeamReportMetric"
+          },
+          "first_reviewed": {
+            "$ref": "#/components/schemas/TeamReportMetric"
+          },
+          "closing_pending_reviews": {
+            "$ref": "#/components/schemas/TeamReportMetric"
+          },
+          "other_review_decisions": {
+            "$ref": "#/components/schemas/TeamReportMetric"
           }
         }
       },
@@ -36809,6 +37106,9 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "review": {
+            "$ref": "#/components/schemas/UATaskSubmission"
           }
         }
       },
@@ -36843,6 +37143,358 @@
             "$ref": "#/components/schemas/TeamReportCoverage"
           }
         }
+      },
+      "UATaskSubmission": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "completion_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "attempt_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "maxLength": 19,
+                "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UAEmployee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UAEmployee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UATaskCompletion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UAResultLink"
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "returned",
+              "withdrawn"
+            ]
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "returned",
+                      "withdrawn"
+                    ]
+                  },
+                  "recorded_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/UAEmployee"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "recorded_at",
+                  "actor",
+                  "reason"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "accept": {
+                "type": "boolean"
+              },
+              "return": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "accept",
+              "return"
+            ]
+          }
+        },
+        "required": [
+          "submission_id",
+          "task_id",
+          "completion_revision",
+          "attempt_number",
+          "submitted_at",
+          "submitted_by",
+          "assignee",
+          "completion",
+          "links",
+          "state",
+          "resolution",
+          "actions"
+        ]
+      },
+      "UATaskReviewQueue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "task_id": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 19,
+                  "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                },
+                "task_revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$",
+                  "maxLength": 19,
+                  "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "submission": {
+                  "$ref": "#/components/schemas/UATaskSubmission"
+                }
+              },
+              "required": [
+                "task_id",
+                "task_revision",
+                "title",
+                "due_date",
+                "submission"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ]
+      },
+      "UATaskSubmissionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UATaskSubmission"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "UATaskReviewResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/UATaskReceipt"
+          },
+          "task": {
+            "$ref": "#/components/schemas/UATask"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/UATaskSubmission"
+          }
+        },
+        "required": [
+          "receipt",
+          "task",
+          "submission"
+        ]
+      },
+      "UATaskReviewCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "submission_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "maxLength": 19,
+            "description": "Canonical positive signed int64 decimal string, ≤9223372036854775807"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "returned"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "expected_revision",
+          "submission_id",
+          "verdict"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "verdict": {
+                  "const": "returned"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "reason": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "securitySchemes": {
