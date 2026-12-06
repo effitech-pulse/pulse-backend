@@ -150,6 +150,7 @@ var uaErasureDeletes = []struct{ table, predicate string }{
 	{"ua_intent_delivery", `subject_id=$1`}, {"ua_intent", `subject_id=$1 AND NOT EXISTS(SELECT 1 FROM ua_intent_delivery d WHERE d.subject_id=$1)`},
 	{"ua_outcome", `subject_id=$1 OR source_actor_id=$1`}, {"ua_capture_outbox", `subject_id=$1 OR source_actor_id=$1`},
 	{"ua_eligibility_day", `subject_id=$1`}, {"ua_source_fact", `actor_account_id=$1`},
+	{"employee_work_event", `actor_account_id=$1`},
 	{"ua_feedback_close", `actor_id=$1 OR EXISTS(SELECT 1 FROM ua_feedback f WHERE f.feedback_id=t.feedback_id AND f.actor_id=$1)`},
 	{"ua_feedback", `actor_id=$1 AND NOT EXISTS(SELECT 1 FROM ua_feedback_close c WHERE c.feedback_id=t.feedback_id)`},
 	{"ua_policy_notice", `subject_id=$1`}, {"ua_employee_grant", `viewer_id=$1 OR subject_id=$1`}, {"ua_enrollment", `subject_id=$1`},

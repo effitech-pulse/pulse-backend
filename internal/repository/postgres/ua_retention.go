@@ -22,6 +22,7 @@ var uaRetentionDeletes = []struct{ table, predicate string }{
 	{"ua_ingest_rate", `minute_start<$3::timestamptz-interval '1 minute'`},
 	{"ua_capture_outbox", `recorded_at<$1 OR origin_accepted_at<$1`},
 	{"ua_source_fact", `source_recorded_at<$1`},
+	{"employee_work_event", `occurred_at<$1 OR recorded_at<$1`},
 	{"ua_collector_state", `heartbeat_at<$1`},
 	{"ua_feedback_close", `closed_at<$3::timestamptz-interval '180 days' OR EXISTS(SELECT 1 FROM ua_feedback f WHERE f.feedback_id=t.feedback_id AND f.recorded_at<$3::timestamptz-interval '180 days')`},
 	{"ua_feedback", `recorded_at<$3::timestamptz-interval '180 days' AND NOT EXISTS(SELECT 1 FROM ua_feedback_close c WHERE c.feedback_id=t.feedback_id)`},

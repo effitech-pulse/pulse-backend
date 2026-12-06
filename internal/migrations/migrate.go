@@ -110,7 +110,7 @@ var deviationsSchema string
 var uaDeviationTasksSchema string
 
 // CurrentVersion соответствует последней additive migration.
-const CurrentVersion = 35
+const CurrentVersion = 36
 
 // Apply создаёт схему новой БД или принимает БД на проверенном Alembic head.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
