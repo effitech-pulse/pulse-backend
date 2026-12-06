@@ -348,8 +348,12 @@ func (r *Repository) ApplyDeviationObservation(ctx context.Context, s domain.UAS
 
 // Новая проверка не переинтерпретирует сохранённые snapshots и idempotent replay.
 func observationNewSelectionTx(ctx context.Context, tx pgx.Tx, o domain.TelemetryObservation) error {
+	query, args, e := build(sqlBuilder.Select("config").From("telemetry_source").Where(sq.Eq{"id": o.SourceID}))
+	if e != nil {
+		return e
+	}
 	var raw []byte
-	if e := tx.QueryRow(ctx, `SELECT config FROM telemetry_source WHERE id=$1`, o.SourceID).Scan(&raw); e != nil {
+	if e := tx.QueryRow(ctx, query, args...).Scan(&raw); e != nil {
 		return e
 	}
 	var source domain.TelemetrySource
@@ -361,8 +365,15 @@ func observationNewSelectionTx(ctx context.Context, tx pgx.Tx, o domain.Telemetr
 			return domain.UAErrorf(domain.Missing, "resource_unavailable")
 		}
 	}
+	q := sqlBuilder.Select("count(DISTINCT v.key)").From("telemetry_source_measurement m").
+		Join("LATERAL jsonb_each(m.values) v ON jsonb_typeof(v.value)='number'").
+		Where(sq.Eq{"m.source_id": o.SourceID, "m.well_id": "pulse:" + strconv.FormatInt(o.WellID, 10), "v.key": o.Channels})
+	query, args, e = build(q)
+	if e != nil {
+		return e
+	}
 	var count int
-	if e := tx.QueryRow(ctx, `SELECT count(DISTINCT v.key) FROM telemetry_source_measurement m JOIN LATERAL jsonb_each(m.values) v ON jsonb_typeof(v.value)='number' WHERE m.source_id=$1 AND m.well_id=$2 AND v.key=ANY($3::text[])`, o.SourceID, "pulse:"+strconv.FormatInt(o.WellID, 10), o.Channels).Scan(&count); e != nil {
+	if e := tx.QueryRow(ctx, query, args...).Scan(&count); e != nil {
 		return e
 	}
 	if count != len(o.Channels) {
