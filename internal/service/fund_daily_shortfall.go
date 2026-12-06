@@ -54,7 +54,7 @@ func ValidateFundDailyQuery(q domain.FundDailyQuery, now time.Time) error {
 }
 func fundDailyError(e error) error {
 	var de *domain.Error
-	if errors.As(e, &de) && (de.Kind == domain.Forbidden || de.Kind == domain.Unauthorized || de.Kind == domain.Missing) {
+	if errors.As(e, &de) && (de.Kind == domain.Forbidden || de.Kind == domain.Unauthorized) {
 		return e
 	}
 	return dailyUnavailable()

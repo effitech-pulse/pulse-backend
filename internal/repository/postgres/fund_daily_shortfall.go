@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strconv"
 	"time"
 
@@ -42,12 +41,31 @@ func (r *Repository) ReadFundDailySnapshot(ctx context.Context, in service.FundD
 		if in.Profile != nil && (c.Version != in.Profile.CohortVersion || c.ManifestSHA256 != in.Profile.CohortManifestSHA256 || c.ExpectedCount != len(in.Profile.Members)) {
 			return out, fmt.Errorf("daily cohort profile changed")
 		}
-	} else {
-		wells, e = list[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(visibleWellPredicate(a, "")).OrderBy("id").Limit(10001))
+	} else if in.DepartmentID != nil {
+		wells, e = list[domain.Well](ctx, tx, sqlBuilder.Select(wellColumns).From("well").Where(visibleWellPredicate(a, "")).Where(sq.Eq{"department": *in.DepartmentID}).OrderBy("id").Limit(10001))
 		if e != nil {
 			return out, e
 		}
+		if len(wells) > 10000 {
+			return out, fmt.Errorf("daily fund limit exceeded")
+		}
 	}
+	// Options describe the complete authorized fund. Only selected well rows are capped.
+	optionsQuery := sqlBuilder.Select("w.department AS id", "NULLIF(d.name,'') AS name").Distinct().From("well w").LeftJoin("department d ON d.id=w.department").Where(visibleWellPredicate(a, "w")).OrderBy("w.department")
+	if in.CohortVersion != "" {
+		optionsQuery = optionsQuery.Where(sq.Expr("w.id IN (?)", sqlBuilder.Select("well_id").From("app_cohort_member").Where(sq.Eq{"version": in.CohortVersion})))
+	}
+	options, e := list[struct {
+		ID   int64   `json:"id"`
+		Name *string `json:"name"`
+	}](ctx, tx, optionsQuery)
+	if e != nil {
+		return out, e
+	}
+	for _, option := range options {
+		out.Departments = append(out.Departments, domain.FundDailyDepartment{ID: strconv.FormatInt(option.ID, 10), Name: option.Name})
+	}
+
 	if in.Profile != nil {
 		members := map[int64]domain.DailyFlowMember{}
 		for _, m := range in.Profile.Members {
@@ -66,40 +84,16 @@ func (r *Repository) ReadFundDailySnapshot(ctx context.Context, in service.FundD
 			}
 		}
 	}
-	departments := map[int64]bool{}
 	for _, w := range wells {
 		if !a.AllowsWell(w) {
 			continue
 		}
-		departments[w.Department] = true
 		if in.DepartmentID != nil && w.Department == *in.DepartmentID {
 			out.Wells = append(out.Wells, w)
 		}
 	}
 	if len(out.Wells) > 10000 {
 		return out, fmt.Errorf("daily fund limit exceeded")
-	}
-	ids := make([]int64, 0, len(departments))
-	for id := range departments {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	names := map[int64]string{}
-	if len(ids) > 0 {
-		refs, err := list[domain.Reference](ctx, tx, sqlBuilder.Select("id,name").From("department").Where(sq.Eq{"id": ids}))
-		if err != nil {
-			return out, err
-		}
-		for _, ref := range refs {
-			names[ref.ID] = ref.Name
-		}
-	}
-	for _, id := range ids {
-		d := domain.FundDailyDepartment{ID: strconv.FormatInt(id, 10)}
-		if name, ok := names[id]; ok && name != "" {
-			d.Name = &name
-		}
-		out.Departments = append(out.Departments, d)
 	}
 	raw, e := json.Marshal(struct {
 		Authority   domain.AuthorizationSnapshot

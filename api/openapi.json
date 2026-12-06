@@ -20025,7 +20025,7 @@
         ],
         "summary": "Read authorized daily liquid shortfall by department",
         "operationId": "fundDailyShortfall",
-        "description": "One closed Moscow calendar day, 2000-01-01 through 2100-12-31. Current wells.read + telemetry.read, org and cohort scope apply before department options, filtering and aggregation; references.read is not required for scoped department labels. No department means explicit selection_required. Positive expected-minus-actual gaps only, summed in integer hundredths; zero comparable means null total. Sort default desc, ties numeric Pulse ID ascending in both directions. Known test sources remain individually identified; mismatched hashes do not imply incompatibility. Outside source dates returns empty/missing outside_available, preserving requested date. Disabled is distinct from empty and 503. All source reads form one read-only RR snapshot, with current session/epoch/scope revalidation after encoding. No hidden active filter, pagination, generator fallback or partial success. Maximum 10000 selected wells, 2 MiB response and 5 second deadline. Unknown, empty and duplicate query values are rejected. Existing single-well delta and out-of-range 422 behavior are unchanged.",
+        "description": "One closed Moscow calendar day, 2000-01-01 through 2100-12-31. Current wells.read + telemetry.read, org and cohort scope apply before department options, filtering and aggregation; references.read is not required for scoped department labels. No department means explicit selection_required. Positive expected-minus-actual gaps only, summed in integer hundredths; zero comparable means null total. Sort default desc, ties numeric Pulse ID ascending in both directions. Known test sources remain individually identified; mismatched hashes do not imply incompatibility. Outside source dates returns empty/missing outside_available, preserving requested date. Disabled is distinct from empty and 503. All source reads form one read-only RR snapshot, with current session/epoch/scope revalidation after encoding. No hidden active filter, pagination, generator fallback or partial success. Maximum 10000 selected wells, 2 MiB response and 5 second deadline. Unknown, empty and duplicate query values are rejected. Existing single-well delta and out-of-range 422 behavior are unchanged. Department options enumerate the complete scoped DISTINCT set independently of fund size; the 10000-well cap applies after the selected department filter.",
         "parameters": [
           {
             "name": "date",
@@ -37871,8 +37871,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FundDailyDepartment"
-            },
-            "maxItems": 10000
+            }
           },
           "reason": {
             "const": "disabled"
@@ -37912,8 +37911,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FundDailyDepartment"
-            },
-            "maxItems": 10000
+            }
           },
           "state": {
             "const": "selection_required"
@@ -37953,8 +37951,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FundDailyDepartment"
-            },
-            "maxItems": 10000
+            }
           },
           "sort": {
             "enum": [
