@@ -228,6 +228,9 @@ func (r *Repository) uaProjectTask(ctx context.Context, tx pgx.Tx, s domain.UASc
 	if e = r.deviationTaskContextTx(ctx, tx, s, t); e != nil {
 		return e
 	}
+	if e = r.uaProjectTaskReviewTx(ctx, tx, s, a, t); e != nil {
+		return e
+	}
 	t.Actions = domain.UATaskCurrentActions(*t, auth)
 	if t.SourceKind == domain.TaskSourceModelAlert && a.Require("alerts.review") != nil {
 		t.Actions.Start = false
@@ -627,6 +630,15 @@ func (r *Repository) ApplyTaskCommand(ctx context.Context, s domain.UAScope, id 
 			return out, e
 		}
 	}
+	if change.Changed {
+		if e = uaTrackSubmissionTx(ctx, tx, t, next, in.Action, in.Reason, *s.Principal.AccountID, uaNow(s)); e != nil {
+			return out, e
+		}
+		if e = r.uaProjectTaskReviewTx(ctx, tx, s, v.Authorization, &next); e != nil {
+			return out, e
+		}
+	}
+
 	receipt, e = r.uaSaveTaskReceipt(ctx, tx, *s.Principal.AccountID, in.RequestID, in.Action, next, change.Changed, fp, uaNow(s))
 	if e != nil {
 		return out, e

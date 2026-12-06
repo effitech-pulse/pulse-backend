@@ -137,7 +137,7 @@ func (r *Repository) ApplyUADeletion(ctx context.Context, entry domain.UADeletio
 	if _, e = tx.Exec(ctx, `INSERT INTO ua_erasure_work(subject_id,request_id,requested_at,ledger_sequence,ledger_digest)VALUES($1,$2::uuid,$3,$4,$5)ON CONFLICT(subject_id)DO UPDATE SET ledger_sequence=EXCLUDED.ledger_sequence,ledger_digest=EXCLUDED.ledger_digest`, entry.SubjectID, entry.RequestID, entry.RequestedAt, w.Sequence, w.Digest); e != nil {
 		return e
 	}
-	if _, e = tx.Exec(ctx, `INSERT INTO ua_erasure_task(subject_id,task_id)SELECT $1,t.task_id FROM ua_task t WHERE t.visibility='managed' AND(t.creator_id=$1 OR t.assignee_id=$1 OR EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id AND(e.actor_id=$1 OR e.before_state->'assignee'->>'account_id'=$1::text OR e.after_state->'assignee'->>'account_id'=$1::text))OR EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id AND l.actor_account_id=$1))ON CONFLICT DO NOTHING`, entry.SubjectID); e != nil {
+	if _, e = tx.Exec(ctx, `INSERT INTO ua_erasure_task(subject_id,task_id)SELECT $1,t.task_id FROM ua_task t WHERE t.visibility='managed' AND(t.creator_id=$1 OR t.assignee_id=$1 OR EXISTS(SELECT 1 FROM ua_task_event e WHERE e.task_id=t.task_id AND(e.actor_id=$1 OR e.before_state->'assignee'->>'account_id'=$1::text OR e.after_state->'assignee'->>'account_id'=$1::text))OR EXISTS(SELECT 1 FROM ua_task_result_link l WHERE l.task_id=t.task_id AND l.actor_account_id=$1)OR EXISTS(SELECT 1 FROM ua_task_submission s WHERE s.task_id=t.task_id AND(s.submitted_by=$1 OR s.assignee_id=$1)))ON CONFLICT DO NOTHING`, entry.SubjectID); e != nil {
 		return e
 	}
 	if _, e = tx.Exec(ctx, `UPDATE auth_user SET authz_epoch=authz_epoch+1 WHERE id=$1 AND EXISTS(SELECT 1 FROM ua_erasure_work WHERE subject_id=$1 AND completed_at IS NULL)`, entry.SubjectID); e != nil {
@@ -164,7 +164,12 @@ var uaErasureDeletes = []struct{ table, predicate string }{
 }
 
 func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time, batch int64) (int64, error) {
-	changed, e := uaDeviationEraseTx(ctx, tx, subject, batch)
+	changed, e := uaEraseTaskReviewTx(ctx, tx, subject, batch)
+	if e != nil || changed == batch {
+		return changed, e
+	}
+	n, e := uaDeviationEraseTx(ctx, tx, subject, batch-changed)
+	changed += n
 	if e != nil {
 		return changed, e
 	}
@@ -224,7 +229,7 @@ func uaEraseBatchTx(ctx context.Context, tx pgx.Tx, subject int64, now time.Time
 		return changed, nil
 	}
 	cutoff := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -90)
-	n, e := uaClearOriginsTx(ctx, tx, cutoff, subject, batch-changed)
+	n, e = uaClearOriginsTx(ctx, tx, cutoff, subject, batch-changed)
 	if e != nil {
 		return changed, e
 	}

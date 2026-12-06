@@ -307,5 +307,8 @@ func (r *Repository) syncDirectReviewTaskTx(ctx context.Context, tx pgx.Tx, t *d
 	if _, e = tx.Exec(ctx, `UPDATE ua_task SET revision=$2,status=$3,started_at=$4::timestamptz,terminal_at=$5::timestamptz,completion_kind=$6,completion_note=$7,completion_conclusion=$8,updated_at=$9 WHERE task_id=$1`, next.ID, next.Revision, next.Status, next.StartedAt, next.TerminalAt, kind, note, conclusion, now); e != nil {
 		return e
 	}
-	return uaSaveTaskEvent(ctx, tx, t.AssigneeID, action, "", &original, next, now)
+	if e = uaSaveTaskEvent(ctx, tx, t.AssigneeID, action, "", &original, next, now); e != nil {
+		return e
+	}
+	return uaTrackSubmissionTx(ctx, tx, original, next, action, "", t.AssigneeID, now)
 }

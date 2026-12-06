@@ -53,6 +53,7 @@ type UAResultSummary struct {
 	OpenToken        string      `json:"open_token"`
 }
 type UATask struct {
+	ResultReview        UATaskResultReview     `json:"result_review"`
 	DeviationContext    *DeviationContext      `json:"deviation_context,omitempty"`
 	Observations        []TelemetryObservation `json:"observations,omitempty"`
 	Priority            TaskPriority           `json:"priority"`
