@@ -43,6 +43,8 @@ func (s *Server) routes() *gin.Engine {
 	api.GET("/telemetry/observations", s.wrap(s.telemetryObservationList))
 	api.GET("/telemetry/observations/export", s.wrap(s.telemetryObservationExport))
 	api.GET("/telemetry/observations/:observation_id", s.wrap(s.telemetryObservationGet))
+	api.GET("/ua/team-report", s.wrap(s.uaTeamReport))
+	api.GET("/ua/team-report/details", s.wrap(s.uaTeamReportDetails))
 	api.GET("/ua/tasks", s.wrap(s.uaTaskList))
 	api.POST("/ua/tasks", s.wrap(s.uaOrigin(s.uaTaskCreate, "ua_tasks.create")))
 	api.GET("/ua/tasks/:task_id", s.wrap(s.uaTaskGet))

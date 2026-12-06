@@ -33,6 +33,8 @@ var authorizationPolicies = []RoutePolicy{
 	{Method: "GET", Path: "/telemetry/observations", All: []domain.Permission{"telemetry.observations.read", "integrations.read"}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/telemetry/observations/export", All: []domain.Permission{"telemetry.observations.export", "integrations.read"}, ScopeRule: "PRIVATE"},
 	{Method: "GET", Path: "/telemetry/observations/:observation_id", All: []domain.Permission{"telemetry.observations.read", "integrations.read"}, ScopeRule: "PRIVATE"},
+	{Method: "GET", Path: "/ua/team-report", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
+	{Method: "GET", Path: "/ua/team-report/details", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "POST", Path: "/ua/tasks", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/tasks/:task_id", All: []domain.Permission{}, Any: [][]domain.Permission{}, ScopeRule: "CAPABILITY"},
