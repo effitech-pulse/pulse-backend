@@ -32873,7 +32873,9 @@
               "reassign",
               "edit",
               "link",
-              "unlink"
+              "unlink",
+              "review_accept",
+              "review_return"
             ]
           },
           "changed": {

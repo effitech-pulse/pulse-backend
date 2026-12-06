@@ -84,6 +84,23 @@ func (r *Repository) ReadTaskReviewQueue(ctx context.Context, s domain.UAScope, 
 		Where(sq.NotEq{"u.submitted_by": actor, "u.assignee_id": actor}).
 		Where("NOT EXISTS(SELECT 1 FROM ua_task_submission_resolution x WHERE x.submission_id=u.submission_id)").
 		OrderBy("u.submitted_at ASC", "u.submission_id ASC").Limit(uint64(q.Limit + 1))
+	// Check the employee's current organisation before keyset pagination, even
+	// when the task still belongs to a previous department.
+	switch org := a.Organization; {
+	case org == nil:
+		query = query.Where("FALSE")
+	case org.Kind == "organization":
+		query = query.Where("subject.organization_scope->>'kind' IN ('organization','ngdu','department')")
+	case org.Kind == "ngdu":
+		query = query.Where(sq.Expr("subject.organization_scope->>'ngdu_id'=?::bigint::text", *org.NGDUID))
+	case org.Kind == "department":
+		query = query.Where(sq.Expr("subject.organization_scope->>'ngdu_id'=?::bigint::text AND subject.organization_scope->>'department_id'=?::bigint::text", *org.NGDUID, *org.DepartmentID))
+	default:
+		query = query.Where("FALSE")
+	}
+	for _, permission := range []domain.Permission{domain.UAWorkEmployeeRead, domain.UATasksEmployeeManage} {
+		query = query.Where(sq.Expr(`EXISTS(SELECT 1 FROM ua_employee_grant g WHERE g.viewer_id=? AND g.subject_id=u.assignee_id AND g.permission=? AND g.app_scope=? AND g.cohort_version=? AND g.revoked_at IS NULL AND (g.org_kind='organization' OR (g.ngdu_id::text=subject.organization_scope->>'ngdu_id' AND (g.org_kind='ngdu' OR g.department_id::text=subject.organization_scope->>'department_id'))))`, actor, permission, s.AppScope, s.CohortVersion))
+	}
 	if q.EmployeeID != nil {
 		query = query.Where(sq.Eq{"u.assignee_id": *q.EmployeeID})
 	}
