@@ -228,8 +228,8 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 		c.Next()
 		return
 	}
-	// F4 uses effective current permissions in both local RBAC profiles.
-	if private, _ := c.Get("notification_private"); private == true {
+	// Private reads use effective current permissions in both local RBAC profiles.
+	if private, _ := c.Get("notification_private"); private == true || relativeAuth == "/fund/daily-shortfall" {
 		p.Authorization = &view.Authorization
 		c.Request = c.Request.WithContext(domain.WithPrincipal(c.Request.Context(), p))
 		policy, known := authorizationPolicy(c.Request.Method, relativeAuth)

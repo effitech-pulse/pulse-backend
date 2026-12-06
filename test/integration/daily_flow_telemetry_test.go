@@ -23,7 +23,7 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 	cfg.AuthMode = "local"
 	cfg.RBACMode = string(domain.RBACEnforce)
 	app := New(cfg, pool, &fakeML{})
-	app.http.DailyFlow = service.NewStandTelemetryDailyFlow(app.http.Catalog, app.store, spreadsheet.DailyFlowWriter{})
+	app.http.DailyFlow = service.NewStandTelemetryDailyFlow(app.http.Catalog, app.store, spreadsheet.DailyFlowWriter{}).WithFundStore(app.store)
 	access, err := service.NewAccess(app.store, true)
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +73,23 @@ func TestStandTelemetryDailyFlowReadAndExport(t *testing.T) {
 		t.Fatal("wrong current schema accepted")
 	}
 	authRequest(t, h, "GET", "/api/v1/wells/3/daily-flow", "", cookie, 503)
+	authRequest(t, h, "GET", "/api/v1/fund/daily-shortfall?date=2026-10-24&department_id=0", "", cookie, 503)
+	if _, err = pool.Exec(ctx, `UPDATE well SET department=1 WHERE id=3`); err != nil {
+		t.Fatal(err)
+	}
+	fundRead := authRequest(t, h, "GET", "/api/v1/fund/daily-shortfall?date=2026-10-24&department_id=0", "", cookie, 200)
+	var fund domain.FundDailyReport
+	if err = json.Unmarshal(fundRead.Body.Bytes(), &fund); err != nil || fund.Coverage.TotalWells != 2 || fund.Coverage.ComparableWells != 1 || *fund.Summary.TotalShortfall != 83.94 || fund.Shortfalls[0].Actual == nil || *fund.Shortfalls[0].Actual != 0 {
+		t.Fatalf("fund telemetry %s: %v", fundRead.Body, err)
+	}
+	if fund.Shortfalls[0].WellViewID == nil {
+		t.Fatal("missing well view")
+	}
+	oneRead := authRequest(t, h, "GET", "/api/v1/wells/1/daily-flow?start_date=2026-10-24&end_date=2026-10-24", "", cookie, 200)
+	var one domain.DailyFlowView
+	if err = json.Unmarshal(oneRead.Body.Bytes(), &one); err != nil || one.ViewID != *fund.Shortfalls[0].WellViewID || one.Source.DatasetSHA256 != fund.Shortfalls[0].DatasetSHA256 {
+		t.Fatalf("fund telemetry provenance differs: %s", oneRead.Body)
+	}
 	empty := authRequest(t, h, "GET", "/api/v1/wells/2/daily-flow", "", cookie, 200)
 	var emptyView domain.DailyFlowView
 	if err = json.Unmarshal(empty.Body.Bytes(), &emptyView); err != nil || !emptyView.Enabled || len(emptyView.Rows) != 30 || emptyView.Coverage.ActualDays != 0 || emptyView.EndDate != "2026-11-07" {

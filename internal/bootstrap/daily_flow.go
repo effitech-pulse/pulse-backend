@@ -12,7 +12,7 @@ import (
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
-func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catalog, scope service.FundScope, now time.Time, standStores ...standDailyStore) (*service.DailyFlow, error) {
+func assembleDailyFlow(ctx context.Context, c config.Config, catalog *service.Catalog, scope service.FundScope, now time.Time, standStores ...standDailyStore) (*service.DailyFlow, error) {
 	if err := config.ValidateDailyFlow(c); err != nil {
 		return nil, err
 	}
@@ -68,4 +68,17 @@ type standDailyStore interface {
 	service.StandSeedDailyReader
 	service.StandTelemetryDailyReader
 	StandSeedDailyFlowProfile(context.Context, string, string, domain.DailyFlowProfile) (domain.DailyFlowProfile, error)
+}
+
+func buildDailyFlow(ctx context.Context, c config.Config, catalog *service.Catalog, scope service.FundScope, now time.Time, standStores ...standDailyStore) (*service.DailyFlow, error) {
+	flow, e := assembleDailyFlow(ctx, c, catalog, scope, now, standStores...)
+	if e != nil {
+		return nil, e
+	}
+	for _, store := range standStores {
+		if fund, ok := store.(service.FundDailyStore); ok {
+			flow.WithFundStore(fund)
+		}
+	}
+	return flow, nil
 }

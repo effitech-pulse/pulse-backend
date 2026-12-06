@@ -24,6 +24,7 @@ type DailyFlowWorkbookWriter interface {
 	WriteDailyFlow(context.Context, domain.DailyFlowView) ([]byte, error)
 }
 type DailyFlow struct {
+	fundStore      FundDailyStore
 	catalog        *Catalog
 	scope          FundScope
 	provider       DailyFlowProvider

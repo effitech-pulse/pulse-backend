@@ -20017,6 +20017,125 @@
           }
         }
       }
+    },
+    "/api/v1/fund/daily-shortfall": {
+      "get": {
+        "tags": [
+          "daily-flow"
+        ],
+        "summary": "Read authorized daily liquid shortfall by department",
+        "operationId": "fundDailyShortfall",
+        "description": "One closed Moscow calendar day, 2000-01-01 through 2100-12-31. Current wells.read + telemetry.read, org and cohort scope apply before department options, filtering and aggregation; references.read is not required for scoped department labels. No department means explicit selection_required. Positive expected-minus-actual gaps only, summed in integer hundredths; zero comparable means null total. Sort default desc, ties numeric Pulse ID ascending in both directions. Known test sources remain individually identified; mismatched hashes do not imply incompatibility. Outside source dates returns empty/missing outside_available, preserving requested date. Disabled is distinct from empty and 503. All source reads form one read-only RR snapshot, with current session/epoch/scope revalidation after encoding. No hidden active filter, pagination, generator fallback or partial success. Maximum 10000 selected wells, 2 MiB response and 5 second deadline. Unknown, empty and duplicate query values are rejected. Existing single-well delta and out-of-range 422 behavior are unchanged.",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$",
+              "description": "Canonical signed int64, including zero and negative IDs."
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete authorized report, explicit selection_required, empty or disabled.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundDailyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyFlowError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "wells.read and telemetry.read required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyFlowError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource_unavailable: department outside permitted set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyFlowError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "daily_shortfall_invalid_query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyFlowError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "daily_flow_unavailable or daily_flow_incomparable_sources; no partial summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyFlowError"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization-permissions": [
+          "wells.read",
+          "telemetry.read"
+        ],
+        "x-authorization-scope": "W"
+      }
     }
   },
   "components": {
@@ -37495,6 +37614,511 @@
                 }
               }
             }
+          }
+        ]
+      },
+      "FundDailyDepartment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(0|-[1-9][0-9]*|[1-9][0-9]*)$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "FundDailySource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dataset_version": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "test_generated",
+              "stand_synthetic",
+              "stand_telemetry"
+            ]
+          },
+          "synthetic": {
+            "const": true
+          },
+          "label": {
+            "type": "string"
+          },
+          "expected_definition": {
+            "type": "string",
+            "enum": [
+              "synthetic_reference",
+              "stand_physical_nominal_without_degradation_v1",
+              "stand_nominal_without_degradation_v1"
+            ]
+          },
+          "recipe_version": {
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "type": "string"
+          },
+          "available": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "end_date": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "start_date",
+              "end_date"
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "dataset_version",
+          "kind",
+          "synthetic",
+          "label",
+          "expected_definition",
+          "recipe_version",
+          "manifest_sha256",
+          "available"
+        ]
+      },
+      "FundDailyShortfallRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "well_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dataset_sha256": {
+            "type": "string",
+            "description": "Exact provider digest, empty only if unavailable from this provider."
+          },
+          "well_view_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "scenario_code": {
+            "type": "string"
+          },
+          "actual": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "expected": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "well_id",
+          "well_number",
+          "source_id",
+          "dataset_sha256",
+          "well_view_id",
+          "scenario_code",
+          "actual",
+          "expected",
+          "gap"
+        ]
+      },
+      "FundDailyMissingRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "well_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "well_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dataset_sha256": {
+            "type": "string",
+            "description": "Exact provider digest, empty only if unavailable from this provider."
+          },
+          "well_view_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "scenario_code": {
+            "type": "string"
+          },
+          "actual": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "expected": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "missing_actual",
+              "missing_expected",
+              "missing_both",
+              "missing_day",
+              "outside_available"
+            ]
+          }
+        },
+        "required": [
+          "well_id",
+          "well_number",
+          "source_id",
+          "dataset_sha256",
+          "well_view_id",
+          "scenario_code",
+          "actual",
+          "expected",
+          "gap",
+          "reason"
+        ]
+      },
+      "FundDailyDisabled": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "const": false
+          },
+          "schema_version": {
+            "const": "fund-daily-shortfall-v1"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "calendar_timezone": {
+            "const": "Europe/Moscow"
+          },
+          "department_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailyDepartment"
+            },
+            "maxItems": 10000
+          },
+          "reason": {
+            "const": "disabled"
+          }
+        },
+        "required": [
+          "enabled",
+          "schema_version",
+          "date",
+          "calendar_timezone",
+          "department_id",
+          "departments",
+          "reason"
+        ]
+      },
+      "FundDailySelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "const": true
+          },
+          "schema_version": {
+            "const": "fund-daily-shortfall-v1"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "calendar_timezone": {
+            "const": "Europe/Moscow"
+          },
+          "department_id": {
+            "type": "null"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailyDepartment"
+            },
+            "maxItems": 10000
+          },
+          "state": {
+            "const": "selection_required"
+          }
+        },
+        "required": [
+          "enabled",
+          "schema_version",
+          "date",
+          "calendar_timezone",
+          "department_id",
+          "departments",
+          "state"
+        ]
+      },
+      "FundDailyReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "const": true
+          },
+          "schema_version": {
+            "const": "fund-daily-shortfall-v1"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "calendar_timezone": {
+            "const": "Europe/Moscow"
+          },
+          "department_id": {
+            "type": "string"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailyDepartment"
+            },
+            "maxItems": 10000
+          },
+          "sort": {
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "empty"
+            ]
+          },
+          "empty_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_comparable",
+              "outside_available",
+              null
+            ]
+          },
+          "quantity": {
+            "const": "liquid_rate"
+          },
+          "unit": {
+            "const": "m3/day"
+          },
+          "comparability": {
+            "const": "test_liquid_reference_v1"
+          },
+          "mixed_sources": {
+            "type": "boolean"
+          },
+          "view_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "read_complete": {
+            "const": true
+          },
+          "available": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "end_date": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "start_date",
+              "end_date"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailySource"
+            },
+            "maxItems": 10000
+          },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total_wells": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "comparable_wells": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "missing_wells": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "shortfall_wells": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "total_wells",
+              "comparable_wells",
+              "missing_wells",
+              "shortfall_wells"
+            ]
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total_shortfall": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "total_shortfall"
+            ]
+          },
+          "shortfalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailyShortfallRow"
+            },
+            "maxItems": 10000
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FundDailyMissingRow"
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": [
+          "enabled",
+          "schema_version",
+          "date",
+          "calendar_timezone",
+          "department_id",
+          "departments",
+          "sort",
+          "state",
+          "empty_reason",
+          "quantity",
+          "unit",
+          "comparability",
+          "mixed_sources",
+          "view_id",
+          "read_complete",
+          "available",
+          "sources",
+          "coverage",
+          "summary",
+          "shortfalls",
+          "missing"
+        ]
+      },
+      "FundDailyResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FundDailyDisabled"
+          },
+          {
+            "$ref": "#/components/schemas/FundDailySelection"
+          },
+          {
+            "$ref": "#/components/schemas/FundDailyReport"
           }
         ]
       }

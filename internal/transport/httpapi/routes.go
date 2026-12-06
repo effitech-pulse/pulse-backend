@@ -60,6 +60,7 @@ func (s *Server) routes() *gin.Engine {
 	s.registerEquipmentPassportRoutes(api)
 	s.registerWorkRecordRoutes(api)
 	s.registerOperatingRoutes(api)
+	api.GET("/fund/daily-shortfall", s.wrap(s.fundDailyShortfall))
 	api.GET("/wells/:well_id/daily-flow", s.wrap(s.dailyFlowRead))
 	api.GET("/wells/:well_id/daily-flow/export", s.wrap(s.dailyFlowExport))
 	api.POST("/collection-jobs", s.wrap(s.submitCollectionJob))

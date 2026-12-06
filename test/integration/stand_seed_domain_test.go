@@ -492,6 +492,17 @@ func TestStandSeedDomainDailySnapshot(t *testing.T) {
 	if e != nil || len(actual.Rows) != 90 || actual.Rows[0].ActualHundredths == nil || *actual.Rows[0].ActualHundredths != 0 || actual.Rows[0].ExpectedHundredths != nil {
 		t.Fatal("NULL/zero lost", e)
 	}
+	currentWell, e := r.Well(ctx, well)
+	if e != nil {
+		t.Fatal(e)
+	}
+	batch, e := r.ReadFundDailySnapshot(ctx, service.FundDailyRead{DepartmentID: &currentWell.Department, TargetID: standSeedTarget, Recipe: capture.RecipeSHA256, OwnedIDs: []int64{well}})
+	if e != nil || len(batch.Captures) != 1 || batch.Captures[well].InputSHA256 != capture.InputSHA256 || len(batch.Captures[well].Rows) != 90 {
+		t.Fatal("batch daily capture differs", e)
+	}
+	if _, e = r.ReadFundDailySnapshot(ctx, service.FundDailyRead{DepartmentID: &currentWell.Department, TargetID: standSeedTarget, Recipe: strings.Repeat("f", 64), OwnedIDs: []int64{well}}); e == nil {
+		t.Fatal("batch recipe mismatch accepted")
+	}
 	again, e := r.CaptureStandSeedDailyFlow(ctx, op, capture)
 	if e != nil || again.ReceiptID != receipt.ReceiptID {
 		t.Fatal("daily retry changed identity", e)

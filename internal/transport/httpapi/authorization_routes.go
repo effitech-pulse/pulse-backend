@@ -12,6 +12,7 @@ type RoutePolicy struct {
 }
 
 var authorizationPolicies = []RoutePolicy{
+	{Method: "GET", Path: "/fund/daily-shortfall", All: []domain.Permission{"wells.read", "telemetry.read"}, ScopeRule: "W"},
 	{Method: "GET", Path: "/ua/product", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "POST", Path: "/ua/feedback", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
 	{Method: "GET", Path: "/ua/product/feedback", All: []domain.Permission{}, ScopeRule: "CAPABILITY"},
