@@ -2,6 +2,8 @@ package integration
 
 import (
 	"context"
+	"github.com/effitech-pulse/pulse-backend/internal/adapter/workevents"
+	"strings"
 	"testing"
 	"time"
 
@@ -200,4 +202,94 @@ func TestTeamReportEmployeeGrantIsolation(t *testing.T) {
 	if _, e = svc.TeamReportDetails(ctx, q); e == nil {
 		t.Fatal("foreign grant exposed detail")
 	}
+}
+
+func TestTeamReportExternalRetentionCoverage(t *testing.T) {
+	p, _, ctx, actor := uaTasksFixture(t)
+	if _, err := p.Exec(ctx, `INSERT INTO auth_role_permission(role_id,permission_key) SELECT role_id,'ua.work.employee.read' FROM auth_user_role WHERE user_id=$1 ON CONFLICT DO NOTHING`, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO ua_employee_grant(viewer_id,subject_id,permission,app_scope,cohort_version,org_kind) VALUES($1,$1,'ua.work.employee.read','research','','organization')`, actor); err != nil {
+		t.Fatal(err)
+	}
+	r := postgres.New(p)
+	a, err := r.Authorization(ctx, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx = domain.WithPrincipal(ctx, domain.Principal{AccountID: &actor, Authenticated: true, Mechanism: "session", Authorization: &a})
+	op := uaMaintenanceContext(t, p, r, ctx, actor)
+	recorded := time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
+	input := `{"source":"demo-work-journal","event_id":"expired","occurred_at":"2026-08-10T11:00:00Z","employee_key":"a","action":"complete","object_id":"external-v1"}`
+	events, err := workevents.Decode(strings.NewReader(input), map[string]int64{"a": actor}, recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var database string
+	if err = p.QueryRow(ctx, `SELECT current_database()`).Scan(&database); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := r.ImportSyntheticWorkEvents(op, database, domain.UAScope{AppScope: "research", PolicyVersion: "p1"}, events, recorded)
+	if err != nil || receipt.Inserted != 1 {
+		t.Fatal(receipt, err)
+	}
+	svc, err := service.NewUATasks(r, uaIngestOptions(&now, domain.UAIngestLimits{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptyQ := domain.TeamReportQuery{From: "2026-08-09", To: "2026-08-10"}
+	before, err := svc.TeamReport(ctx, emptyQ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metricValue(before.Employees[0].Actions) != "0" || len(before.Sources) != 2 {
+		t.Fatalf("configured empty source %+v", before)
+	}
+	now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	if _, err = r.SweepUA(op, now, 1000); err != nil {
+		t.Fatal(err)
+	}
+	var remaining int
+	if err = p.QueryRow(ctx, `SELECT count(*) FROM employee_work_event`).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatal(remaining, err)
+	}
+	report, err := svc.TeamReport(ctx, domain.TeamReportQuery{From: "2026-08-10", To: "2026-08-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Coverage.Complete && report.Employees[0].Actions.Value != nil {
+		t.Fatalf("erased external history advertised complete: %+v", report)
+	}
+	if metricValue(report.Employees[0].ClosingOpen) != "0" || report.Employees[0].Actions.Value != nil || report.Employees[0].Actions.Reason == nil || *report.Employees[0].Actions.Reason != "external_history_expired" {
+		t.Fatalf("independent native/external coverage %+v", report)
+	}
+	if len(report.Sources) != 2 || report.Sources[1].ID != "demo-work-journal" || report.Sources[1].Label != "Тестовый журнал работ" || report.Sources[1].Coverage.Complete || !report.Sources[0].Coverage.Complete {
+		t.Fatalf("retained source catalog %+v", report.Sources)
+	}
+	after, err := svc.TeamReport(ctx, emptyQ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.ViewID == after.ViewID {
+		t.Fatal("TTL coverage change not fingerprinted")
+	}
+	detailQ := emptyQ
+	detailQ.EmployeeID = &actor
+	detailQ.Metric = "actions"
+	detailQ.ExpectedViewID = before.ViewID
+	if _, err = svc.TeamReportDetails(ctx, detailQ); err == nil {
+		t.Fatal("old view accepted after TTL horizon change")
+	}
+	detailQ.ExpectedViewID = after.ViewID
+	details, err := svc.TeamReportDetails(ctx, detailQ)
+	if err != nil || details.Coverage.Complete || len(details.Items) != 0 || details.Coverage.Reason == nil || *details.Coverage.Reason != "external_history_expired" {
+		t.Fatalf("expired actions details %+v %v", details, err)
+	}
+	detailQ.Metric = "closing_open"
+	details, err = svc.TeamReportDetails(ctx, detailQ)
+	if err != nil || !details.Coverage.Complete {
+		t.Fatalf("native details %+v %v", details, err)
+	}
+
 }

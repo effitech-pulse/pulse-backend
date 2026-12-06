@@ -36819,7 +36819,8 @@
           "window",
           "view_id",
           "items",
-          "next_cursor"
+          "next_cursor",
+          "coverage"
         ],
         "properties": {
           "window": {
@@ -36837,6 +36838,9 @@
           "next_cursor": {
             "type": "string",
             "nullable": true
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/TeamReportCoverage"
           }
         }
       }

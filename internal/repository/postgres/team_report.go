@@ -67,12 +67,13 @@ external_facts AS (
 ),
 facts AS (SELECT * FROM native_facts UNION ALL SELECT * FROM external_facts),
 coverage_by_employee AS (SELECT u.account_id,
- (SELECT f>=?::timestamptz-interval '365 days' FROM params) AND NOT EXISTS(
+ (SELECT f>=?::timestamptz FROM params) AND NOT EXISTS(
  SELECT 1 FROM tasks t,params p WHERE t.created_at<p.z
  AND (t.assignee_id=u.account_id OR EXISTS(SELECT 1 FROM ua_task_event h WHERE h.task_id=t.task_id AND h.after_state->'assignee'->>'account_id'=u.account_id::text))
  AND NOT EXISTS(SELECT 1 FROM ua_task_event h WHERE h.task_id=t.task_id AND h.revision=1)) complete FROM employees u),
 coverage AS (SELECT COALESCE(bool_and(complete),true) complete FROM coverage_by_employee),
-version AS (SELECT 'team-v1:'||md5(COALESCE((SELECT string_agg(row_to_json(u)::text,',' ORDER BY u.account_id) FROM employees u),'')||COALESCE((SELECT string_agg(f.metric||f.employee_id::text||f.detail::text,',' ORDER BY f.metric,f.employee_id,f.id) FROM facts f),'')||COALESCE((SELECT string_agg(account_id::text||complete::text,',' ORDER BY account_id) FROM coverage_by_employee),'')||(SELECT extract(epoch FROM f)::text||extract(epoch FROM z)::text FROM params)) view_id)
+external_coverage AS (SELECT f>=?::timestamptz complete FROM params),
+version AS (SELECT 'team-v1:'||md5(COALESCE((SELECT string_agg(row_to_json(u)::text,',' ORDER BY u.account_id) FROM employees u),'')||COALESCE((SELECT string_agg(f.metric||f.employee_id::text||f.detail::text,',' ORDER BY f.metric,f.employee_id,f.id) FROM facts f),'')||COALESCE((SELECT string_agg(account_id::text||complete::text,',' ORDER BY account_id) FROM coverage_by_employee),'')||(SELECT complete::text FROM external_coverage)||(SELECT extract(epoch FROM f)::text||extract(epoch FROM z)::text FROM params)) view_id)
 `
 
 func (r *Repository) teamReportQuery(ctx context.Context, tx pgx.Tx, s domain.UAScope, q domain.TeamReportQuery, a domain.AuthorizationSnapshot) (sq.Sqlizer, error) {
@@ -100,7 +101,7 @@ func (r *Repository) teamReportQuery(ctx context.Context, tx pgx.Tx, s domain.UA
 		well = well.Where(sq.Eq{"hw.id": s.WellIDs})
 	}
 	extOrg := uaOrgPredicate(a.Organization, "e")
-	prefix := sq.Expr(teamReportSQL, q.FromTime, q.ToTime, q.To, employee, tasks, well, s.AppScope, s.CohortVersion, extOrg, uaNow(s))
+	prefix := sq.Expr(teamReportSQL, q.FromTime, q.ToTime, q.To, employee, tasks, well, s.AppScope, s.CohortVersion, extOrg, uaNow(s).UTC().AddDate(0, 0, -365), uaNow(s).UTC().AddDate(0, 0, -90))
 	return prefix, nil
 }
 
@@ -163,13 +164,14 @@ func (r *Repository) ReadTeamReport(ctx context.Context, s domain.UAScope, q dom
  count(*) FILTER(WHERE f.metric='closing_overdue')::text closing_overdue,count(*) FILTER(WHERE f.metric='assigned_tasks')::text assigned_tasks,
  count(*) FILTER(WHERE f.metric='completed_tasks')::text completed_tasks,count(*) FILTER(WHERE f.metric='completion_events')::text completion_events,
  count(*) FILTER(WHERE f.metric='actions')::text actions FROM employees u JOIN coverage_by_employee cov ON cov.account_id=u.account_id LEFT JOIN facts f ON f.employee_id=u.account_id
- WHERE (?::bigint IS NULL OR u.account_id=?::bigint) GROUP BY u.account_id,u.display_name,u.active,cov.complete) c)`, q.EmployeeID, q.EmployeeID).Columns("version.view_id", "coverage.complete", `(SELECT jsonb_agg(DISTINCT source_id) FROM external_facts)`).From("version,coverage").PrefixExpr(session.prefix)
+ WHERE (?::bigint IS NULL OR u.account_id=?::bigint) GROUP BY u.account_id,u.display_name,u.active,cov.complete) c)`, q.EmployeeID, q.EmployeeID).Columns("version.view_id", "coverage.complete", `(SELECT complete FROM external_coverage)`).From("version,coverage").PrefixExpr(session.prefix)
 	raw, args, e := build(query)
 	if e != nil {
 		return out, e
 	}
-	var employees, sources []byte
-	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&employees, &out.ViewID, &out.Coverage.Complete, &sources); e != nil {
+	var employees []byte
+	var externalComplete bool
+	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&employees, &out.ViewID, &out.Coverage.Complete, &externalComplete); e != nil {
 		return out, e
 	}
 	var values []struct {
@@ -198,23 +200,28 @@ func (r *Repository) ReadTeamReport(ctx context.Context, s domain.UAScope, q dom
 		if e != nil {
 			return out, e
 		}
-		out.Employees = append(out.Employees, domain.TeamReportEmployee{Employee: domain.UAEmployee{AccountID: id, DisplayName: v.DisplayName, Active: v.Active}, OpeningOpen: teamReportMetric(v.OpeningOpen, v.Complete), ClosingOpen: teamReportMetric(v.ClosingOpen, v.Complete), ClosingOverdue: teamReportMetric(v.ClosingOverdue, v.Complete), AssignedTasks: teamReportMetric(v.AssignedTasks, v.Complete), CompletedTasks: teamReportMetric(v.CompletedTasks, v.Complete), CompletionEvents: teamReportMetric(v.CompletionEvents, v.Complete), Actions: teamReportMetric(v.Actions, v.Complete), Quality: domain.TeamReportQuality{Reason: "review_verdict_unavailable"}})
+		actions := teamReportMetric(v.Actions, v.Complete)
+		if v.Complete && !externalComplete {
+			why := "external_history_expired"
+			actions = domain.TeamReportMetric{Reason: &why}
+		}
+		out.Employees = append(out.Employees, domain.TeamReportEmployee{Employee: domain.UAEmployee{AccountID: id, DisplayName: v.DisplayName, Active: v.Active}, OpeningOpen: teamReportMetric(v.OpeningOpen, v.Complete), ClosingOpen: teamReportMetric(v.ClosingOpen, v.Complete), ClosingOverdue: teamReportMetric(v.ClosingOverdue, v.Complete), AssignedTasks: teamReportMetric(v.AssignedTasks, v.Complete), CompletedTasks: teamReportMetric(v.CompletedTasks, v.Complete), CompletionEvents: teamReportMetric(v.CompletionEvents, v.Complete), Actions: actions, Quality: domain.TeamReportQuality{Reason: "review_verdict_unavailable"}})
 	}
 	if !out.Coverage.Complete {
 		why := "history_incomplete"
 		out.Coverage.Reason = &why
 	}
 	out.Sources = append(out.Sources, domain.TeamReportSource{ID: "pulse-tasks", Label: "Поручения Pulse", Coverage: out.Coverage})
-	var ids []string
-	if len(sources) > 0 {
-		if e = json.Unmarshal(sources, &ids); e != nil {
-			return out, e
+	externalCoverage := domain.TeamReportCoverage{Complete: externalComplete}
+	if !externalComplete {
+		why := "external_history_expired"
+		externalCoverage.Reason = &why
+		out.Coverage.Complete = false
+		if out.Coverage.Reason == nil {
+			out.Coverage.Reason = &why
 		}
 	}
-	for _, id := range ids {
-		why := "source_coverage_unknown"
-		out.Sources = append(out.Sources, domain.TeamReportSource{ID: id, Label: id, Synthetic: true, Coverage: domain.TeamReportCoverage{Reason: &why}})
-	}
+	out.Sources = append(out.Sources, domain.TeamReportSource{ID: "demo-work-journal", Label: "Тестовый журнал работ", Synthetic: true, Coverage: externalCoverage})
 	return out, session.tx.Commit(ctx)
 }
 func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope, q domain.TeamReportQuery) (out domain.TeamReportDetails, err error) {
@@ -229,18 +236,28 @@ func (r *Repository) ReadTeamReportDetails(ctx context.Context, s domain.UAScope
 	out.Window = teamReportWindow(q)
 	out.Items = []domain.TeamReportDetail{}
 	detail := sqlBuilder.Select("f.detail", `to_char(f.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'|'||f.id sort_key`).From("facts f").Where(sq.Eq{"f.employee_id": *q.EmployeeID, "f.metric": q.Metric}).Where(sq.Expr(`(?='' OR to_char(f.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'|'||f.id<?)`, q.AfterKey, q.AfterKey)).OrderBy("f.recorded_at DESC", "f.id DESC").Limit(uint64(q.Limit + 1))
-	query := sqlBuilder.Select("version.view_id").Column(sq.Expr("(?)", sqlBuilder.Select("jsonb_agg(row_to_json(d) ORDER BY d.sort_key DESC)").FromSelect(detail, "d"))).Column("(SELECT EXISTS(SELECT 1 FROM employees WHERE account_id=?))", *q.EmployeeID).From("version").PrefixExpr(session.prefix)
+	query := sqlBuilder.Select("version.view_id").Column(sq.Expr("(?)", sqlBuilder.Select("jsonb_agg(row_to_json(d) ORDER BY d.sort_key DESC)").FromSelect(detail, "d"))).Column("(SELECT EXISTS(SELECT 1 FROM employees WHERE account_id=?))", *q.EmployeeID).Column("(SELECT complete FROM coverage_by_employee WHERE account_id=?)", *q.EmployeeID).Column("(SELECT complete FROM external_coverage)").From("version").PrefixExpr(session.prefix)
 	raw, args, e := build(query)
 	if e != nil {
 		return out, e
 	}
 	var payload []byte
 	var exists bool
-	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&out.ViewID, &payload, &exists); e != nil {
+	var nativeComplete *bool
+	var externalComplete bool
+	if e = session.tx.QueryRow(ctx, raw, args...).Scan(&out.ViewID, &payload, &exists, &nativeComplete, &externalComplete); e != nil {
 		return out, e
 	}
 	if !exists {
 		return out, domain.UAErrorf(domain.Missing, "resource_unavailable")
+	}
+	out.Coverage = domain.TeamReportCoverage{Complete: nativeComplete != nil && *nativeComplete}
+	if !out.Coverage.Complete {
+		why := "history_incomplete"
+		out.Coverage.Reason = &why
+	} else if q.Metric == "actions" && !externalComplete {
+		why := "external_history_expired"
+		out.Coverage = domain.TeamReportCoverage{Reason: &why}
 	}
 	if out.ViewID != q.ExpectedViewID {
 		return out, domain.UAErrorf(domain.Duplicate, "report_changed")

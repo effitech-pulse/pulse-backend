@@ -72,6 +72,7 @@ type TeamReportDetail struct {
 	Reason     *string           `json:"reason"`
 }
 type TeamReportDetails struct {
+	Coverage   TeamReportCoverage `json:"coverage"`
 	Window     TeamReportWindow   `json:"window"`
 	ViewID     string             `json:"view_id"`
 	Items      []TeamReportDetail `json:"items"`
