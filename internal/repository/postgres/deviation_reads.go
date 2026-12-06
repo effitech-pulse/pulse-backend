@@ -19,6 +19,16 @@ import (
 )
 
 func deviationPairTx(ctx context.Context, tx pgx.Tx, id string) (domain.DeviationPair, error) {
+	return deviationPairForUseTx(ctx, tx, id, true)
+}
+
+// deviationPairBindingsTx проверяет действующую связь источника и каналов для
+// сохранённого основания. Изменение роли словаря не переписывает старый снимок.
+func deviationPairBindingsTx(ctx context.Context, tx pgx.Tx, id string) (domain.DeviationPair, error) {
+	return deviationPairForUseTx(ctx, tx, id, false)
+}
+
+func deviationPairForUseTx(ctx context.Context, tx pgx.Tx, id string, calculation bool) (domain.DeviationPair, error) {
 	var p domain.DeviationPair
 	var raw []byte
 	if e := tx.QueryRow(ctx, `SELECT config FROM deviation_pair WHERE pair_id=$1 AND enabled FOR SHARE`, id).Scan(&raw); e != nil {
@@ -41,13 +51,13 @@ func deviationPairTx(ctx context.Context, tx pgx.Tx, id string) (domain.Deviatio
 	fact, set, running := false, false, false
 	for _, m := range source.Mappings {
 		options := domain.SourceMappingOptions(m)
-		if m.Parameter == p.MeasurementChannel && options.Type == "number" && options.Purpose == "measurement" && m.Unit == p.Unit {
+		if m.Parameter == p.MeasurementChannel && (!calculation || (options.Type == "number" && options.Purpose == "measurement")) && m.Unit == p.Unit {
 			fact = true
 		}
-		if m.Parameter == p.SetpointChannel && options.Type == "number" && options.Purpose == "setpoint" && m.Unit == p.SetpointUnit {
+		if m.Parameter == p.SetpointChannel && (!calculation || (options.Type == "number" && options.Purpose == "setpoint")) && m.Unit == p.SetpointUnit {
 			set = true
 		}
-		if m.Parameter == p.RunningField && options.Type == "number" && options.Purpose == "measurement" {
+		if m.Parameter == p.RunningField && (!calculation || (options.Type == "number" && options.Purpose == "measurement")) {
 			running = true
 		}
 	}
@@ -140,11 +150,11 @@ func deviationContextAccessForAuthorization(ctx context.Context, tx pgx.Tx, poli
 	if _, e := passportWells(ctx, tx, policy, a, []domain.PassportID{c.WellID}, false); e != nil {
 		return e
 	}
-	p, e := deviationPairTx(ctx, tx, c.PairID)
+	p, e := deviationPairBindingsTx(ctx, tx, c.PairID)
 	if e != nil {
 		return e
 	}
-	if p.SourceID != c.SourceID || p.MeasurementFieldID != c.MeasurementFieldID || p.SetpointFieldID != c.SetpointFieldID {
+	if p.SourceID != c.SourceID || p.MeasurementFieldID != c.MeasurementFieldID || p.SetpointFieldID != c.SetpointFieldID || p.MeasurementChannel != c.MeasurementChannel || p.SetpointChannel != c.SetpointChannel {
 		return domain.OperatingError(domain.Forbidden, "permission_required")
 	}
 	return nil

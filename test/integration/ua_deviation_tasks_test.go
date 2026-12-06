@@ -177,3 +177,84 @@ func TestDeviationSourceChangedAndACLRevoked(t *testing.T) {
 		t.Fatal("task context leaked after source revocation")
 	}
 }
+
+func TestDeviationSavedTaskSurvivesDictionaryRoleChange(t *testing.T) {
+	p, tasks, ctx, actor, well, basis, token := deviationFixture(t)
+	created, err := tasks.CreateDeviation(ctx, domain.DeviationTaskCreate{RequestID: uaReq(99701), ContextToken: token, AssigneeID: actor, Title: "Проверить", DueDate: "2026-12-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source domain.TelemetrySource
+	var raw []byte
+	if err = p.QueryRow(ctx, `SELECT config FROM telemetry_source WHERE id='obs'`).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(raw, &source); err != nil {
+		t.Fatal(err)
+	}
+	source.Mappings[0].ReportField = &domain.SourceFieldOptions{Name: "Нагрузка", Type: "number", Purpose: "attribute"}
+	raw, _ = json.Marshal(source)
+	if _, err = p.Exec(ctx, `UPDATE telemetry_source SET config=$1 WHERE id='obs'`, raw); err != nil {
+		t.Fatal(err)
+	}
+	task, err := tasks.Get(ctx, created.Task.ID)
+	if err != nil || task.DeviationContext == nil || task.DeviationContext.Fact != basis.Fact {
+		t.Fatalf("saved task lost: %+v %v", task, err)
+	}
+	page, err := tasks.List(ctx, domain.UATaskQuery{View: "self"})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("saved task broke list: %+v %v", page, err)
+	}
+	if _, err = tasks.CreateDeviation(ctx, domain.DeviationTaskCreate{RequestID: uaReq(99702), ContextToken: token, AssigneeID: actor, Title: "Новая проверка", DueDate: "2026-12-10"}); err == nil {
+		t.Fatal("new calculation allowed after role change")
+	}
+	started, err := tasks.Command(ctx, task.ID, domain.UATaskCommand{RequestID: uaReq(99703), ExpectedRevision: task.Revision, Action: "start"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := "Исторический замер проверен"
+	completed, err := tasks.Command(ctx, task.ID, domain.UATaskCommand{RequestID: uaReq(99704), ExpectedRevision: started.Task.Revision, Action: "complete", CompletionNote: &note})
+	if err != nil {
+		t.Fatal(err)
+	}
+	history, err := tasks.History(ctx, task.ID, domain.UAPageQuery{})
+	if err != nil || len(history.Items) != 3 {
+		t.Fatalf("saved history lost: %+v %v", history, err)
+	}
+	results, err := tasks.DeviationResults(ctx, well, basis.MeasurementFieldID, basis.SetpointFieldID)
+	if err != nil || results.LatestCompleted == nil || results.LatestCompleted.ID != completed.Task.ID {
+		t.Fatalf("saved result lost: %+v %v", results, err)
+	}
+	rows, err := tasks.EnrichDeviationRows(ctx, domain.DeviationQuery{PairID: "load", View: "checks"}, []domain.DeviationRow{{WellID: domain.PassportID(well)}})
+	if err != nil || len(rows) != 1 || rows[0].Results.LatestCompleted == nil {
+		t.Fatalf("saved checks lost: %+v %v", rows, err)
+	}
+	// Keeping the snapshot readable does not bypass channel existence.
+	source.Mappings[0].Parameter = "other_channel"
+	missingChannel, _ := json.Marshal(source)
+	if _, err = p.Exec(ctx, `UPDATE telemetry_source SET config=$1 WHERE id='obs'`, missingChannel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tasks.Get(ctx, task.ID); err == nil {
+		t.Fatal("saved task bypassed current channel binding")
+	}
+	if _, err = p.Exec(ctx, `UPDATE telemetry_source SET config=$1 WHERE id='obs'`, raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Exec(ctx, `UPDATE deviation_pair SET enabled=false WHERE pair_id='load'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tasks.Get(ctx, task.ID); err == nil {
+		t.Fatal("saved task bypassed disabled pair")
+	}
+	if _, err = p.Exec(ctx, `UPDATE deviation_pair SET enabled=true WHERE pair_id='load'`); err != nil {
+		t.Fatal(err)
+	}
+	// Current permissions still guard historical evidence.
+	if _, err = p.Exec(ctx, `DELETE FROM auth_role_permission WHERE permission_key='integrations.read'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tasks.Get(ctx, task.ID); err == nil {
+		t.Fatal("saved task bypassed current source ACL")
+	}
+}
