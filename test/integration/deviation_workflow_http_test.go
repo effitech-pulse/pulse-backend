@@ -118,13 +118,25 @@ func TestDeviationWorkflowHTTP(t *testing.T) {
 		return out
 	}
 	started := command("start", created.Task.Revision, 503, "")
+	var catalog domain.WellTelemetrySources
+	sourcesPath := fmt.Sprintf("/api/v1/wells/%d/telemetry/sources", report.Items[0].WellID)
+	request(operator, "GET", sourcesPath, nil, &catalog)
+	if len(catalog.Items) != 1 || catalog.Items[0].SourceID != source.ID || len(catalog.Items[0].Channels) != 3 {
+		t.Fatalf("sources: %+v", catalog)
+	}
+	request(operator, "GET", sourcesPath+"?unexpected=1", nil, nil, http.StatusUnprocessableEntity)
 	var observation domain.TelemetryObservation
 	measuredAt, _ := time.Parse(time.RFC3339, stamp)
-	request(operator, "POST", "/api/v1/telemetry/observations", map[string]any{"request_id": uaReq(504), "well_id": fmt.Sprint(report.Items[0].WellID), "source_id": source.ID, "channels": []string{"Ped_load"}, "from": measuredAt.Add(-time.Minute), "to": measuredAt.Add(time.Minute), "comment": "В этот момент нагрузка снизилась"}, &observation, http.StatusCreated)
+	request(operator, "POST", "/api/v1/telemetry/observations", map[string]any{"request_id": uaReq(504), "well_id": fmt.Sprint(report.Items[0].WellID), "source_id": source.ID, "channels": []string{"Ped_load"}, "from": measuredAt.Add(-time.Minute).Add(123456 * time.Microsecond), "to": measuredAt.Add(time.Minute).Add(654321 * time.Microsecond), "comment": "В этот момент нагрузка снизилась"}, &observation, http.StatusCreated)
 	var exported domain.TelemetryObservationPage
 	request(operator, "GET", fmt.Sprintf("/api/v1/telemetry/observations/export?well_id=%d&source_id=%s", report.Items[0].WellID, url.QueryEscape(source.ID)), nil, &exported)
 	if len(exported.Items) != 1 || exported.Items[0].ID != observation.ID || exported.Items[0].Comment != observation.Comment || exported.Items[0].RecordedAt.IsZero() {
 		t.Fatalf("exported observation: %+v", exported)
+	}
+	var exact domain.TelemetryObservation
+	request(operator, "GET", fmt.Sprintf("/api/v1/telemetry/observations/%d", observation.ID), nil, &exact)
+	if !exact.From.Equal(measuredAt.Add(-time.Minute).Add(123456*time.Microsecond)) || !exact.To.Equal(measuredAt.Add(time.Minute).Add(654321*time.Microsecond)) || exact.AuthorID != op {
+		t.Fatalf("exact observation: %+v", exact)
 	}
 	var linked domain.UATaskCommandResult
 	request(operator, "POST", fmt.Sprintf("/api/v1/ua/deviation-tasks/%d/commands", created.Task.ID), map[string]any{"action": "link_observation", "request_id": uaReq(505), "expected_revision": fmt.Sprint(started.Task.Revision), "observation_id": fmt.Sprint(observation.ID)}, &linked)

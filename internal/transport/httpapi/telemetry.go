@@ -208,3 +208,15 @@ func (s *Server) integrationRemove(c *gin.Context) error {
 	c.Status(204)
 	return nil
 }
+
+func (s *Server) appTelemetrySources(c *gin.Context) error {
+	if e := uaReadRequest(c); e != nil {
+		return e
+	}
+	well, e := s.appTelemetryWell(c)
+	if e != nil {
+		return e
+	}
+	out, e := s.Integrations.ReadAppSources(c.Request.Context(), well)
+	return respond(c, 200, out, e)
+}

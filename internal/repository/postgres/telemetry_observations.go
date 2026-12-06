@@ -130,6 +130,12 @@ func (r *Repository) CreateTelemetryObservation(ctx context.Context, s domain.UA
 	if !errors.Is(e, pgx.ErrNoRows) {
 		return out, e
 	}
+	if in.From.Nanosecond()%1000 != 0 || in.To.Nanosecond()%1000 != 0 {
+		return out, domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	if e = observationNewSelectionTx(ctx, tx, out); e != nil {
+		return out, e
+	}
 	out, e = scanObservation(tx.QueryRow(ctx, `INSERT INTO telemetry_observation(app_scope,cohort_version,well_id,source_id,channels,from_at,to_at,comment,author_id,request_id,fingerprint)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11)RETURNING `+observationColumns, s.AppScope, s.CohortVersion, in.WellID, in.SourceID, in.Channels, in.From, in.To, in.Comment, a.AccountID, in.RequestID, fp))
 	if e != nil {
 		return out, e
@@ -338,4 +344,29 @@ func (r *Repository) ApplyDeviationObservation(ctx context.Context, s domain.UAS
 		return out, e
 	}
 	return domain.UATaskCommandResult{Receipt: receipt, Task: task}, tx.Commit(ctx)
+}
+
+// Новая проверка не переинтерпретирует сохранённые snapshots и idempotent replay.
+func observationNewSelectionTx(ctx context.Context, tx pgx.Tx, o domain.TelemetryObservation) error {
+	var raw []byte
+	if e := tx.QueryRow(ctx, `SELECT config FROM telemetry_source WHERE id=$1`, o.SourceID).Scan(&raw); e != nil {
+		return e
+	}
+	var source domain.TelemetrySource
+	if e := json.Unmarshal(raw, &source); e != nil {
+		return e
+	}
+	for _, key := range o.Channels {
+		if !slices.ContainsFunc(source.Mappings, func(m domain.Mapping) bool { return m.Parameter == key && domain.TelemetryMeasurementMapping(m) }) {
+			return domain.UAErrorf(domain.Missing, "resource_unavailable")
+		}
+	}
+	var count int
+	if e := tx.QueryRow(ctx, `SELECT count(DISTINCT v.key) FROM telemetry_source_measurement m JOIN LATERAL jsonb_each(m.values) v ON jsonb_typeof(v.value)='number' WHERE m.source_id=$1 AND m.well_id=$2 AND v.key=ANY($3::text[])`, o.SourceID, "pulse:"+strconv.FormatInt(o.WellID, 10), o.Channels).Scan(&count); e != nil {
+		return e
+	}
+	if count != len(o.Channels) {
+		return domain.UAErrorf(domain.Missing, "resource_unavailable")
+	}
+	return nil
 }

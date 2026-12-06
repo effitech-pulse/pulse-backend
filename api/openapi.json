@@ -19612,6 +19612,49 @@
           }
         }
       }
+    },
+    "/api/v1/wells/{well_id}/telemetry/sources": {
+      "get": {
+        "summary": "Источники фактических измерений скважины",
+        "tags": [
+          "Pulse wells"
+        ],
+        "parameters": [
+          {
+            "name": "well_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Каталог доступных измерений; пустой items при отсутствии данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WellTelemetrySources"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing current operation permission/prerequisite/grant authority."
+          }
+        },
+        "x-authorization-scope": "W",
+        "x-authorization-permissions": [
+          "wells.read",
+          "telemetry.read",
+          "integrations.read"
+        ],
+        "description": "Current wells.read, telemetry.read, integrations.read and well/cohort scope. Includes archived sources and collision records; numeric measurement channels only. Bounds [from,to), to=max+1µs; current label/unit. No query parameters.",
+        "operationId": "wellTelemetrySources"
+      }
     }
   },
   "components": {
@@ -35676,11 +35719,13 @@
           },
           "from": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": " RFC3339 with explicit offset; new commands require microsecond precision or coarser. Submicrosecond values are rejected, never rounded."
           },
           "to": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": " RFC3339 with explicit offset; new commands require microsecond precision or coarser. Submicrosecond values are rejected, never rounded."
           },
           "comment": {
             "type": "string"
@@ -36367,6 +36412,69 @@
         "type": "string",
         "pattern": "^(0|-?[1-9][0-9]*)$",
         "description": "Signed int64 decimal string for NGDU and department dictionary keys; zero and negative local keys are valid."
+      },
+      "WellTelemetrySources": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_id",
+                "name",
+                "channels",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "source_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "channels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "channel",
+                      "label",
+                      "unit"
+                    ],
+                    "properties": {
+                      "channel": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "to": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Exclusive last numeric measurement time + 1 microsecond."
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
