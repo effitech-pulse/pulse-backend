@@ -25,10 +25,14 @@ type workplaceInputDTO struct {
 	Reference    domain.Field[workplaceReferenceDTO] `json:"reference"`
 }
 type profileInputDTO struct {
-	Revision  domain.Field[decimal]           `json:"revision"`
-	JobTitle  domain.Field[string]            `json:"job_title"`
-	Workplace domain.Field[workplaceInputDTO] `json:"workplace"`
-	ManagerID domain.Field[decimal]           `json:"manager_id"`
+	FirstName  domain.Field[string]            `json:"first_name"`
+	LastName   domain.Field[string]            `json:"last_name"`
+	MiddleName domain.Field[string]            `json:"middle_name"`
+	BirthDate  domain.Field[string]            `json:"birth_date"`
+	Revision   domain.Field[decimal]           `json:"revision"`
+	JobTitle   domain.Field[string]            `json:"job_title"`
+	Workplace  domain.Field[workplaceInputDTO] `json:"workplace"`
+	ManagerID  domain.Field[decimal]           `json:"manager_id"`
 }
 
 func (p *profileInputDTO) UnmarshalJSON(raw []byte) error {
@@ -37,6 +41,7 @@ func (p *profileInputDTO) UnmarshalJSON(raw []byte) error {
 	if e := strictProfileJSON(raw, &v); e != nil {
 		return e
 	}
+	p.FirstName, p.LastName, p.MiddleName, p.BirthDate = v.FirstName, v.LastName, v.MiddleName, v.BirthDate
 	p.Revision = v.Revision
 	p.JobTitle = v.JobTitle
 	p.Workplace = v.Workplace
@@ -51,7 +56,7 @@ func strictProfileJSON(raw []byte, dest any) error {
 	}
 	for k, v := range obj {
 		switch k {
-		case "revision", "job_title", "manager_id":
+		case "revision", "job_title", "manager_id", "first_name", "last_name", "middle_name", "birth_date":
 		case "workplace":
 			if m, ok := v.(map[string]any); ok {
 				for key := range m {
@@ -97,7 +102,7 @@ func (p profileInputDTO) value() domain.ProfileInput {
 		Present: p.Workplace.Present, Null: p.Workplace.Null,
 		Value: domain.WorkplaceInput{Organization: w.Organization, Division: w.Division, Department: w.Department, Reference: reference},
 	}
-	return domain.ProfileInput{Revision: domain.Field[int64]{Present: p.Revision.Present, Null: p.Revision.Null, Value: int64(p.Revision.Value)}, JobTitle: p.JobTitle, Workplace: workplace, ManagerID: domain.Field[int64]{Present: p.ManagerID.Present, Null: p.ManagerID.Null, Value: int64(p.ManagerID.Value)}}
+	return domain.ProfileInput{FirstName: p.FirstName, LastName: p.LastName, MiddleName: p.MiddleName, BirthDate: p.BirthDate, Revision: domain.Field[int64]{Present: p.Revision.Present, Null: p.Revision.Null, Value: int64(p.Revision.Value)}, JobTitle: p.JobTitle, Workplace: workplace, ManagerID: domain.Field[int64]{Present: p.ManagerID.Present, Null: p.ManagerID.Null, Value: int64(p.ManagerID.Value)}}
 }
 func (s *Server) people(c *gin.Context) error {
 	c.Header("Cache-Control", "no-store")

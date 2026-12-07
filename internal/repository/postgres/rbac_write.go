@@ -51,9 +51,20 @@ type accessAuditUser struct {
 	GroupIDs      []int64                      `json:"group_ids"`
 }
 type profileAudit struct {
-	AccountID int64 `json:"account_id"`
-	domain.ManagedProfile
+	AccountID  int64            `json:"account_id"`
+	Revision   int64            `json:"revision,string"`
+	FirstName  *string          `json:"first_name"`
+	LastName   *string          `json:"last_name"`
+	MiddleName *string          `json:"middle_name"`
+	JobTitle   *string          `json:"job_title"`
+	Workplace  domain.Workplace `json:"workplace"`
+	ManagerID  *int64           `json:"manager_id,string"`
 }
+
+func auditProfile(id int64, p domain.ManagedProfile) *profileAudit {
+	return &profileAudit{AccountID: id, Revision: p.Revision, FirstName: p.FirstName, LastName: p.LastName, MiddleName: p.MiddleName, JobTitle: p.JobTitle, Workplace: p.Workplace, ManagerID: p.ManagerID}
+}
+
 type accessAuditState struct {
 	Profile *profileAudit        `json:"profile,omitempty"`
 	Users   []accessAuditUser    `json:"users"`
@@ -119,9 +130,9 @@ func writeAccessEvent(ctx context.Context, tx pgx.Tx, actorID int64, before, aft
 	if len(profile) > 0 && profile[0] != nil {
 		p := profile[0]
 		if p.Before != nil {
-			beforeState.Profile = &profileAudit{ids[0], p.Before.Profile}
+			beforeState.Profile = auditProfile(ids[0], p.Before.Profile)
 		}
-		afterState.Profile = &profileAudit{ids[0], p.After.Profile}
+		afterState.Profile = auditProfile(ids[0], p.After.Profile)
 	}
 	b, e := json.Marshal(beforeState)
 	if e != nil {
