@@ -57,7 +57,7 @@ func TestDeviationWorkflowHTTP(t *testing.T) {
 		t.Fatal(e)
 	}
 	exec(`UPDATE auth_user SET password_hash=$1 WHERE id IN ($2,$3)`, string(hash), manager, op)
-	exec(`INSERT INTO well(ngdu,department,well_number,unitek_id) VALUES(0,0,'D-906',906)`)
+	exec(`INSERT INTO ngdu(id,name)VALUES(-900,'Signed NGDU'); INSERT INTO department(id,name)VALUES(-900,'Signed department'); INSERT INTO well(ngdu,department,well_number,unitek_id) VALUES(-900,-900,'D-906',906)`)
 	handler := app.Handler()
 	supervisor := loginCookie(t, handler, "tasks-self")
 	operator := loginCookie(t, handler, "deviation-field")
@@ -92,7 +92,7 @@ func TestDeviationWorkflowHTTP(t *testing.T) {
 	request(supervisor, "POST", integrations+"/"+source.ID+"/ingest", map[string]any{"records": []any{map[string]any{"device": "906", "dt": "2025-08-05T21:13:10Z", "setting": 40, "temp_limit": 80}, map[string]any{"device": "906", "dt": stamp, "load": 31.1, "temp": 98, "freq": 42.9}}}, nil)
 	pair := domain.DeviationPair{PairID: "test-load", SourceID: source.ID, MeasurementChannel: "Ped_load", SetpointChannel: "set_Underload_setting", Unit: "%", SetpointUnit: "%", AbsoluteUnit: "п.п.", Direction: "below", MaxAgeSeconds: 3600, RunningField: "F_out", RunningThreshold: 1, Demo: true, MappingVersion: "1", MeasurementFieldID: source.ID + ":Ped_load", SetpointFieldID: source.ID + ":set_Underload_setting"}
 	request(supervisor, "PUT", "/api/v1/operating-reports/deviations/pairs/"+pair.PairID, pair, nil)
-	query := map[string]any{"as_of": stamp, "pair_id": pair.PairID, "direction": "below", "mode": "absolute", "threshold": 5, "view": "deviations"}
+	query := map[string]any{"as_of": stamp, "pair_id": pair.PairID, "direction": "below", "mode": "absolute", "threshold": 5, "view": "deviations", "selection": map[string]any{"ngdu_ids": []string{"-900"}, "department_ids": []string{"-900"}}}
 	var report domain.DeviationReport
 	request(supervisor, "POST", "/api/v1/operating-reports/deviations/query", query, &report)
 	if len(report.Items) != 1 || report.Items[0].ContextToken == "" || report.Items[0].Context.Setpoint != 40 {
@@ -118,13 +118,25 @@ func TestDeviationWorkflowHTTP(t *testing.T) {
 		return out
 	}
 	started := command("start", created.Task.Revision, 503, "")
+	var catalog domain.WellTelemetrySources
+	sourcesPath := fmt.Sprintf("/api/v1/wells/%d/telemetry/sources", report.Items[0].WellID)
+	request(operator, "GET", sourcesPath, nil, &catalog)
+	if len(catalog.Items) != 1 || catalog.Items[0].SourceID != source.ID || len(catalog.Items[0].Channels) != 3 {
+		t.Fatalf("sources: %+v", catalog)
+	}
+	request(operator, "GET", sourcesPath+"?unexpected=1", nil, nil, http.StatusUnprocessableEntity)
 	var observation domain.TelemetryObservation
 	measuredAt, _ := time.Parse(time.RFC3339, stamp)
-	request(operator, "POST", "/api/v1/telemetry/observations", map[string]any{"request_id": uaReq(504), "well_id": fmt.Sprint(report.Items[0].WellID), "source_id": source.ID, "channels": []string{"Ped_load"}, "from": measuredAt.Add(-time.Minute), "to": measuredAt.Add(time.Minute), "comment": "В этот момент нагрузка снизилась"}, &observation, http.StatusCreated)
+	request(operator, "POST", "/api/v1/telemetry/observations", map[string]any{"request_id": uaReq(504), "well_id": fmt.Sprint(report.Items[0].WellID), "source_id": source.ID, "channels": []string{"Ped_load"}, "from": measuredAt.Add(-time.Minute).Add(123456 * time.Microsecond), "to": measuredAt.Add(time.Minute).Add(654321 * time.Microsecond), "comment": "В этот момент нагрузка снизилась"}, &observation, http.StatusCreated)
 	var exported domain.TelemetryObservationPage
 	request(operator, "GET", fmt.Sprintf("/api/v1/telemetry/observations/export?well_id=%d&source_id=%s", report.Items[0].WellID, url.QueryEscape(source.ID)), nil, &exported)
 	if len(exported.Items) != 1 || exported.Items[0].ID != observation.ID || exported.Items[0].Comment != observation.Comment || exported.Items[0].RecordedAt.IsZero() {
 		t.Fatalf("exported observation: %+v", exported)
+	}
+	var exact domain.TelemetryObservation
+	request(operator, "GET", fmt.Sprintf("/api/v1/telemetry/observations/%d", observation.ID), nil, &exact)
+	if !exact.From.Equal(measuredAt.Add(-time.Minute).Add(123456*time.Microsecond)) || !exact.To.Equal(measuredAt.Add(time.Minute).Add(654321*time.Microsecond)) || exact.AuthorID != op {
+		t.Fatalf("exact observation: %+v", exact)
 	}
 	var linked domain.UATaskCommandResult
 	request(operator, "POST", fmt.Sprintf("/api/v1/ua/deviation-tasks/%d/commands", created.Task.ID), map[string]any{"action": "link_observation", "request_id": uaReq(505), "expected_revision": fmt.Sprint(started.Task.Revision), "observation_id": fmt.Sprint(observation.ID)}, &linked)
@@ -160,6 +172,12 @@ func TestDeviationWorkflowHTTP(t *testing.T) {
 	second.SetpointChannel = "set_Demo_temperature_limit"
 	second.MeasurementFieldID = source.ID + ":" + second.MeasurementChannel
 	second.SetpointFieldID = source.ID + ":" + second.SetpointChannel
+	invalid := second
+	invalid.RelativeAllowed = true
+	request(supervisor, "PUT", "/api/v1/operating-reports/deviations/pairs/"+second.PairID, invalid, nil, http.StatusUnprocessableEntity)
+	invalid = second
+	invalid.SetpointUnit = "°F"
+	request(supervisor, "PUT", "/api/v1/operating-reports/deviations/pairs/"+second.PairID, invalid, nil, http.StatusUnprocessableEntity)
 	request(supervisor, "PUT", "/api/v1/operating-reports/deviations/pairs/"+second.PairID, second, nil)
 	query["as_of"] = stamp
 	query["view"] = "deviations"

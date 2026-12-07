@@ -182,7 +182,7 @@ func lockDeviationTaskCase(ctx context.Context, tx pgx.Tx, id int64) error {
 	if e != nil {
 		return e
 	}
-	if _, e = deviationPairTx(ctx, tx, pairID); e != nil {
+	if _, e = deviationPairBindingsTx(ctx, tx, pairID); e != nil {
 		return e
 	}
 	_, e = tx.Exec(ctx, `SELECT 1 FROM ua_deviation_case c JOIN ua_deviation_task d USING(app_scope,cohort_version,well_id,measurement_field_id,setpoint_field_id)WHERE d.task_id=$1 FOR UPDATE OF c`, id)
@@ -310,7 +310,7 @@ func (r *Repository) DeviationTaskResultsBatch(ctx context.Context, s domain.UAS
 	if v.Authorization.Require("operating_reports.read", "telemetry.read", "integrations.read") != nil {
 		return out, domain.UAErrorf(domain.Forbidden, "permission_required")
 	}
-	pair, e := deviationPairTx(ctx, tx, pairID)
+	pair, e := deviationPairBindingsTx(ctx, tx, pairID)
 	if e != nil {
 		return out, e
 	}

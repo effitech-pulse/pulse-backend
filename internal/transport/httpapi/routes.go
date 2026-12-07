@@ -121,6 +121,7 @@ func (s *Server) routes() *gin.Engine {
 	api.POST("/wells/import", s.wrap(s.importWells))
 	api.GET("/wells/export", s.wrap(s.uaOrigin(s.exportWells, "wells.export")))
 	api.GET("/wells/:well_id/telemetry", s.wrap(s.uaOrigin(s.appTelemetryRead, "telemetry.apply", "telemetry.compare", "well_card.open_tab")))
+	api.GET("/wells/:well_id/telemetry/sources", s.wrap(s.appTelemetrySources))
 	api.GET("/wells/:well_id/telemetry/bounds", s.wrap(s.appTelemetryBounds))
 	api.POST("/wells/:well_id/telemetry/score", s.wrap(s.appTelemetryScore))
 	api.GET("/wells/:well_id/checks", s.wrap(s.manualChecks))

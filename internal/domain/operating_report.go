@@ -29,11 +29,11 @@ type OperatingGuard struct {
 	Source      string
 }
 type OperatingSelection struct {
-	NGDUIDs         []PassportID `json:"ngdu_ids"`
-	DepartmentIDs   []PassportID `json:"department_ids"`
-	WellIDs         []PassportID `json:"well_ids"`
-	Search          string       `json:"search"`
-	IncludeArchived bool         `json:"include_archived"`
+	NGDUIDs         []OperatingReferenceID `json:"ngdu_ids"`
+	DepartmentIDs   []OperatingReferenceID `json:"department_ids"`
+	WellIDs         []PassportID           `json:"well_ids"`
+	Search          string                 `json:"search"`
+	IncludeArchived bool                   `json:"include_archived"`
 }
 type OperatingQuery struct {
 	SourceFields *OperatingSourceQuery `json:"source_fields,omitempty"`
@@ -54,8 +54,8 @@ type OperatingReportRequest struct {
 }
 type OperatingExportRequest = OperatingReportRequest
 type OperatingReference struct {
-	ID   PassportID `json:"id"`
-	Name string     `json:"name"`
+	ID   OperatingReferenceID `json:"id"`
+	Name string               `json:"name"`
 }
 type OperatingWell struct {
 	WellID           PassportID          `json:"well_id"`

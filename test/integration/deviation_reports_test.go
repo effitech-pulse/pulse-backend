@@ -2,10 +2,12 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
+	"github.com/effitech-pulse/pulse-backend/internal/repository/postgres"
 	"github.com/effitech-pulse/pulse-backend/internal/service"
 )
 
@@ -105,5 +107,52 @@ func TestDeviationReportHistoryAndConfiguration(t *testing.T) {
 	points, _ := service.MapTelemetryAt([]map[string]any{{"w": "1", "t": at, "f": 0., "s": 65.}, {"w": "1", "t": later, "f": 50.}}, domain.TelemetrySource{WellField: "w", TimeField: "t", Mappings: []domain.Mapping{{Field: "f", Parameter: "Ped_load", Scale: 1}, {Field: "s", Parameter: "set_Underload_setting", IsSet: true, Scale: 1}}}, later)
 	if len(points) != 2 || len(points[0].Setpoints) != 1 || len(points[1].Setpoints) != 0 {
 		t.Fatalf("sparse: %+v", points)
+	}
+}
+
+func TestDeviationReportRequiresRunningAtMeasurementAndSlice(t *testing.T) {
+	for _, tc := range []struct {
+		name, initial, later, quality, reason string
+		offset                                time.Duration
+	}{
+		{"later stop", "50", "0", "good", "idle", 30 * time.Second},
+		{"later unknown", "50", "null", "good", "unknown_state", 30 * time.Second},
+		{"later bad quality", "50", "50", "bad", "unknown_state", 30 * time.Second},
+		{"future stop ignored", "50", "0", "good", "", 2 * time.Minute},
+		{"future unknown ignored", "50", "null", "good", "", 2 * time.Minute},
+		{"stopped at measurement", "0", "50", "good", "idle", 30 * time.Second},
+		{"unknown at measurement", "null", "50", "good", "unknown_state", 30 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool, _, ctx, _, well, basis, _ := deviationFixture(t)
+			wellKey := fmt.Sprintf("pulse:%d", well)
+			if _, err := pool.Exec(ctx, `UPDATE telemetry_measurement SET values=jsonb_set(values,'{F_out}',$1::jsonb) WHERE source_id='obs' AND well_id=$2`, tc.initial, wellKey); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx, `INSERT INTO telemetry_measurement(well_id,measured_at,values,quality,source_id)VALUES($1,$2,jsonb_build_object('F_out',$3::jsonb),$4,'obs')`, wellKey, basis.MeasuredAt.Add(tc.offset), tc.later, tc.quality); err != nil {
+				t.Fatal(err)
+			}
+			q := basis.Query
+			q.View = "all"
+			report, err := postgres.New(pool).ReadDeviationReport(ctx, domain.OperatingPolicy{AppScope: "research"}, q, []domain.OperatingWell{{WellID: domain.PassportID(well)}})
+			if err != nil || len(report.Items) != 1 {
+				t.Fatalf("report=%+v err=%v", report, err)
+			}
+			row := report.Items[0]
+			if tc.reason == "" {
+				if row.Status != "deviation" {
+					t.Fatalf("future state leaked: %+v", row)
+				}
+				return
+			}
+			if row.Status != "unavailable" || row.Reason != tc.reason || row.Context != nil {
+				t.Fatalf("state ignored: %+v", row)
+			}
+			q.View = "deviations"
+			report, err = postgres.New(pool).ReadDeviationReport(ctx, domain.OperatingPolicy{AppScope: "research"}, q, []domain.OperatingWell{{WellID: domain.PassportID(well)}})
+			if err != nil || len(report.Items) != 0 {
+				t.Fatalf("excluded state in deviations: %+v %v", report, err)
+			}
+		})
 	}
 }

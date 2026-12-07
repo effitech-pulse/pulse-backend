@@ -96,21 +96,30 @@ func NormalizeOperatingQuery(q OperatingQuery, now time.Time) (OperatingQuery, e
 	} else {
 		return bad()
 	}
-	arrays := []*[]PassportID{&q.Selection.NGDUIDs, &q.Selection.DepartmentIDs, &q.Selection.WellIDs}
+	if len(q.Selection.WellIDs) > 10000 {
+		return bad()
+	}
+	q.Selection.WellIDs = slices.Clone(q.Selection.WellIDs)
+	for _, id := range q.Selection.WellIDs {
+		if id <= 0 {
+			return bad()
+		}
+	}
+	slices.Sort(q.Selection.WellIDs)
+	q.Selection.WellIDs = slices.Compact(q.Selection.WellIDs)
+	if q.Selection.WellIDs == nil {
+		q.Selection.WellIDs = []PassportID{}
+	}
+	arrays := []*[]OperatingReferenceID{&q.Selection.NGDUIDs, &q.Selection.DepartmentIDs}
 	for _, p := range arrays {
 		if len(*p) > 10000 {
 			return bad()
 		}
 		*p = slices.Clone(*p)
-		for _, id := range *p {
-			if id <= 0 {
-				return bad()
-			}
-		}
 		slices.Sort(*p)
 		*p = slices.Compact(*p)
 		if *p == nil {
-			*p = []PassportID{}
+			*p = []OperatingReferenceID{}
 		}
 	}
 	if !utf8.ValidString(q.Selection.Search) || utf8.RuneCountInString(q.Selection.Search) > 200 {
@@ -447,48 +456,52 @@ func CalculateOperatingReport(q OperatingQuery, input OperatingSnapshot) (Operat
 	})
 	period := q.Mode == "period"
 	r.Totals = operatingSummary(r.Items, period)
-	groupRows := map[PassportID][]OperatingRow{}
-	refs := map[PassportID]*OperatingReference{}
+	type referenceKey struct {
+		ID      OperatingReferenceID
+		Present bool
+	}
+	groupRows := map[referenceKey][]OperatingRow{}
+	refs := map[referenceKey]*OperatingReference{}
 	for _, row := range r.Items {
-		id := PassportID(0)
+		id := referenceKey{}
 		if row.NGDU != nil {
-			id = row.NGDU.ID
+			id = referenceKey{ID: row.NGDU.ID, Present: true}
 		}
 		groupRows[id] = append(groupRows[id], row)
 		refs[id] = row.NGDU
 	}
-	keys := make([]PassportID, 0, len(groupRows))
+	keys := make([]referenceKey, 0, len(groupRows))
 	for id := range groupRows {
 		keys = append(keys, id)
 	}
-	slices.SortFunc(keys, func(a, b PassportID) int {
+	slices.SortFunc(keys, func(a, b referenceKey) int {
 		c := operatingNullableCompare(operatingName(refs[a]), operatingName(refs[b]), "asc")
 		if c == 0 {
-			return cmp.Compare(a, b)
+			return cmp.Compare(a.ID, b.ID)
 		}
 		return c
 	})
 	for _, id := range keys {
 		rows := groupRows[id]
 		g := OperatingGroup{NGDU: refs[id], Summary: operatingSummary(rows, period), Departments: []OperatingDepartmentGroup{}}
-		departments := map[PassportID][]OperatingRow{}
-		drefs := map[PassportID]*OperatingReference{}
+		departments := map[referenceKey][]OperatingRow{}
+		drefs := map[referenceKey]*OperatingReference{}
 		for _, row := range rows {
-			d := PassportID(0)
+			d := referenceKey{}
 			if row.Department != nil {
-				d = row.Department.ID
+				d = referenceKey{ID: row.Department.ID, Present: true}
 			}
 			departments[d] = append(departments[d], row)
 			drefs[d] = row.Department
 		}
-		ds := []PassportID{}
+		ds := []referenceKey{}
 		for d := range departments {
 			ds = append(ds, d)
 		}
-		slices.SortFunc(ds, func(a, b PassportID) int {
+		slices.SortFunc(ds, func(a, b referenceKey) int {
 			c := operatingNullableCompare(operatingName(drefs[a]), operatingName(drefs[b]), "asc")
 			if c == 0 {
-				return cmp.Compare(a, b)
+				return cmp.Compare(a.ID, b.ID)
 			}
 			return c
 		})

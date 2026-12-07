@@ -11,12 +11,9 @@ import (
 )
 
 func TestStandSeedCapacityProofWithoutStatistics(t *testing.T) {
-	p, r, b := standUpstreamFixture(t)
+	p, r, b := standUpstreamFixtureWithoutStatistics(t)
 	ctx := legacyResearchFixtureContext()
 	if e := r.PublishStandSeedUpstream(ctx, b.TargetID, "", "", b); e != nil {
-		t.Fatal(e)
-	}
-	if _, e := p.Exec(ctx, `ALTER TABLE telemetry_measurement SET(autovacuum_enabled=false);ALTER TABLE stand_seed_ingress.live_measurement SET(autovacuum_enabled=false);ALTER TABLE stand_seed_ingress.measurement_ack SET(autovacuum_enabled=false)`); e != nil {
 		t.Fatal(e)
 	}
 	values := map[string]*float64{}
@@ -127,12 +124,9 @@ func TestStandSeedCapacityProofWithoutStatistics(t *testing.T) {
 }
 
 func TestStandSeedFreshReaderWithoutStatistics(t *testing.T) {
-	p, r, b := standUpstreamFixture(t)
+	p, r, b := standUpstreamFixtureWithoutStatistics(t)
 	ctx := legacyResearchFixtureContext()
 	if e := r.PublishStandSeedUpstream(ctx, b.TargetID, "", "", b); e != nil {
-		t.Fatal(e)
-	}
-	if _, e := p.Exec(ctx, `ALTER TABLE dev_stand.well SET(autovacuum_enabled=false);ALTER TABLE dev_stand.app_cohort SET(autovacuum_enabled=false);ALTER TABLE dev_stand.app_cohort_member SET(autovacuum_enabled=false);ALTER TABLE dev_stand.stand_seed_upstream_binding SET(autovacuum_enabled=false);ALTER TABLE stand_seed_ingress.member SET(autovacuum_enabled=false);ALTER TABLE stand_seed_ingress.live_state SET(autovacuum_enabled=false);ALTER TABLE stand_seed_ingress.live_measurement SET(autovacuum_enabled=false)`); e != nil {
 		t.Fatal(e)
 	}
 	values := map[string]*float64{}

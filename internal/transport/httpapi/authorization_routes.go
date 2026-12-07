@@ -128,6 +128,7 @@ var authorizationPolicies = []RoutePolicy{
 	{Method: "POST", Path: "/wells/import", All: []domain.Permission{"wells.import"}, Any: [][]domain.Permission{}, ScopeRule: "WT", Public: false},
 	{Method: "GET", Path: "/wells/export", All: []domain.Permission{"wells.export"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
 	{Method: "GET", Path: "/wells/:well_id/telemetry", All: []domain.Permission{"telemetry.read"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
+	{Method: "GET", Path: "/wells/:well_id/telemetry/sources", All: []domain.Permission{"wells.read", "telemetry.read", "integrations.read"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
 	{Method: "GET", Path: "/wells/:well_id/telemetry/bounds", All: []domain.Permission{"telemetry.read"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
 	{Method: "POST", Path: "/wells/:well_id/telemetry/score", All: []domain.Permission{"checks.run"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},
 	{Method: "GET", Path: "/wells/:well_id/checks", All: []domain.Permission{"checks.read"}, Any: [][]domain.Permission{}, ScopeRule: "W", Public: false},

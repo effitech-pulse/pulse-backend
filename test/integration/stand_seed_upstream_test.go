@@ -22,6 +22,17 @@ func standUpstreamFixture(t *testing.T, preserve ...bool) (*pgxpool.Pool, *postg
 }
 func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
 	t.Helper()
+	return standUpstreamFixtureConfigured(t, overrideT0, false, preserve...)
+}
+
+// standUpstreamFixtureWithoutStatistics отключает autoanalyze до первой загрузки фикстуры.
+func standUpstreamFixtureWithoutStatistics(t *testing.T) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
+	t.Helper()
+	return standUpstreamFixtureConfigured(t, time.Time{}, true)
+}
+
+func standUpstreamFixtureConfigured(t *testing.T, overrideT0 time.Time, withoutStatistics bool, preserve ...bool) (*pgxpool.Pool, *postgres.Repository, domain.StandSeedBinding) {
+	t.Helper()
 	keep := len(preserve) == 1 && preserve[0]
 	if keep && t.Name() != "TestStandSeedStorageDataHandoff" && t.Name() != "TestStandSeedDataHandoff" && t.Name() != "TestStandSeedNativeCapacityPrepare" {
 		t.Fatal("only explicit Data handoff can persist fixture")
@@ -68,6 +79,15 @@ func standUpstreamFixtureAt(t *testing.T, overrideT0 time.Time, preserve ...bool
 	})
 	if e = migrations.Apply(ctx, p); e != nil {
 		t.Fatal(e)
+	}
+	if withoutStatistics {
+		// Поздний ALTER после seed/publication оставляет окно для autoanalyze и
+		// не удаляет уже созданную статистику. Все эти таблицы ещё пусты здесь.
+		for _, table := range []string{"dev_stand.well", "dev_stand.app_cohort", "dev_stand.app_cohort_member", "dev_stand.stand_seed_upstream_binding", "dev_stand.telemetry_measurement", "stand_seed_ingress.member", "stand_seed_ingress.live_state", "stand_seed_ingress.live_measurement", "stand_seed_ingress.measurement_ack"} {
+			if _, e = p.Exec(ctx, "ALTER TABLE "+table+" SET(autovacuum_enabled=false)"); e != nil {
+				t.Fatal(e)
+			}
+		}
 	}
 	r := postgres.New(p)
 	raw, e := os.ReadFile("../../configs/stand-seed-v1.json")
