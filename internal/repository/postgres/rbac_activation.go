@@ -122,6 +122,7 @@ func (r *Repository) ActivateRBAC(ctx context.Context) error {
 	if err = ensureAccessManager(graph); err != nil {
 		return err
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	_ = users // locks above protect the entire maintenance cutover
 	if _, err = execute(ctx, tx, sqlBuilder.Update("auth_user").Set("authz_epoch", sq.Expr("authz_epoch+1"))); err != nil {
 		return err
@@ -132,5 +133,6 @@ func (r *Repository) ActivateRBAC(ctx context.Context) error {
 	if _, err = execute(ctx, tx, sqlBuilder.Update("auth_rbac_state").Set("activated_at", sq.Expr("clock_timestamp()")).Set("revision", sq.Expr("revision+1")).Where(sq.Eq{"id": true})); err != nil {
 		return fmt.Errorf("activate RBAC: %w", err)
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	return tx.Commit(ctx)
 }

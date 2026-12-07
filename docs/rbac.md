@@ -268,3 +268,64 @@ join/N+1, общий deadline5s для acquisition/actor/SELECT, максиму�
 `organization_tree_timeout`. Частичного200/неполных totals нет. Ошибки не раскрывают
 SQL. Клиент может сузить поиск или вернуться к списку;404/405/501 старого сервера
 означают unsupported, без автоматического cursor-all fallback.
+
+### Место работы по НГДУ/ЦДНГ · schema21
+
+`profile.workplace.reference` — nullable `{ngdu_id: string, department_id: string|null}`.
+Это информационная принадлежность сотрудника; права, роли и область скважин задаются
+отдельно. Сохраняются компания и три прежних текстовых поля профиля; backfill по
+имени или scope не выполняется. ID — каноническая signed int64 строка, включая `0`
+и отрицательные значения; `-0`, leading zero, дроби и экспоненты отклоняются.
+Отсутствующее reference при update сохраняет связь, явный null снимает её.
+Новая пара проверяется по существующим well; неизменённая связь сохраняется после
+исчезновения последней скважины пары. `reference_names` — текущие названия JOIN
+справочников, read-only: отправка этого поля отклоняется. Переименование справочника
+не меняет profile revision и identity linked ветвей дерева.
+
+`GET /api/v1/auth/workplace-options` возвращает только `ngdus`, `departments`, `pairs`
+с ID-строками. Требуется персональный сеанс и действующее `users.create`
+или `users.update`, включая обычные prerequisites каталога. Отдельного условия
+`users.scope.assign` у endpoint нет; действующий users.update его не требует. Repository проверяет active/epoch и права в одном
+snapshot. Доступны глобальные справочные метаданные, без скважин и security-полей.
+Прежний `organization-options` по-прежнему ограничен scope и своим permission.
+
+Safe profile, people и preview показывают canonical labels вместе с сохранённым
+legacy текстом. Поиск list/tree включает canonical названия; table-query поля
+`workplace_ngdu`, `workplace_cdng` фильтруют и сортируют эти названия. Старые поля
+`workplace_division`, `workplace_department` сохраняют текстовую семантику.
+Дерево сохраняет три уровня ветвей; linked ветви имеют additive reference и ключ
+по company/IDs, legacy ключи прежние. Пределы complete snapshot: 5000/8MiB/5s.
+
+Schema21 добавляет два nullable FK с RESTRICT без переноса данных. Используемая
+ссылка при удалении возвращает 409 `workplace_reference_in_use`; новая неизвестная
+ссылка/пара — 422 `workplace_reference_not_found`/`workplace_pair_not_found`.
+Миграция выполняется явно до запуска нового binary: readiness требует ledger21
+и оба столбца. Откат приложения сохраняет additive columns и ссылки; автоматический
+DROP/down не выполняется. Actual PREP/portal этой поставкой не переключается.
+
+## Персональные сведения · schema26
+
+Управляемый `ManagedProfile` дополнен nullable `first_name`, `last_name`,
+`middle_name`, `birth_date`. В `ProfileInput` поля необязательны: отсутствие
+сохраняет сохранённое значение, null и пустая после trim строка очищают его.
+Имена ограничены 120 Unicode-символами каждое; итоговый `user.name` — прежними
+120 символами. При передаче любой части ФИО итоговое имя должно совпадать с
+непустыми сохранёнными и переданными частями в порядке «Фамилия Имя Отчество»;
+несовпадение возвращает422 `profile_name_mismatch`. При пустых частях действует
+legacy `user.name`. Старые имена не разбираются и не заполняют новые колонки.
+
+Дата рождения хранится как SQL date и передаётся строкой `YYYY-MM-DD`, без
+времени и timezone; допускается только реальная дата не позже текущей даты
+сервера в UTC. Эти поля доступны в закрытом профиле через существующие права.
+Safe people/colleague/tree DTO и Principal их не получают. Дата рождения
+не сериализуется в `auth_access_event`. DOB-only изменение повышает только
+profile revision; изменение `user.name` сохраняет прежнюю семантику отзыва
+сеансов. Preview fingerprint, optimistic revision и atomic apply сохраняются.
+Миграция26 выполняется явно, без backfill и выдачи новых прав.
+
+Ошибки персональных полей возвращают422 с `code: invalid` и безопасным
+`message`: `profile_first_name_invalid`, `profile_last_name_invalid`,
+`profile_middle_name_invalid`, `profile_birth_date_invalid` либо
+`profile_name_mismatch`. Значение даты в ошибку не включается.
+Старый мигратор, не понимающий schema26, после обновления не запускают.
+При откате приложения nullable колонки сохраняют, обратный DDL не выполняют.

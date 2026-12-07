@@ -172,7 +172,7 @@ func accessMatches(v accessTableValue, f domain.TableFilter) bool {
 func accessTableInvalid() error { return domain.NewError(domain.Invalid, "invalid_table_cursor") }
 func accessTablePage(g accessGraph, req domain.TableRequest, kind string, rows []accessTableRow) ([]int64, int, *string, error) {
 	out := []int64{}
-	if req.PageSize < 1 || req.PageSize > 100 {
+	if req.PageSize < 1 || req.PageSize > 100 && req.PageSize != domain.MaxTableExportRows {
 		return out, 0, nil, domain.NewError(domain.Invalid, "invalid_table_query")
 	}
 	last := int64(0)

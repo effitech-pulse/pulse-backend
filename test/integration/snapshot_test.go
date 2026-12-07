@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"testing"
@@ -149,5 +150,66 @@ func TestCohortScheduledRunUsesUploadAndNeverManualChecks(t *testing.T) {
 	var checks int
 	if err = pool.QueryRow(ctx, "SELECT count(*) FROM manual_check").Scan(&checks); err != nil || checks != 0 {
 		t.Fatal("scheduled run created manual checks", checks, err)
+	}
+}
+
+func TestCohortSnapshotLastWindowQualityRoundTrip(t *testing.T) {
+	ctx := legacyResearchFixtureContext()
+	pool := testDB(t)
+	r := postgres.New(pool)
+	for i := 0; i < 100; i++ {
+		u := int64(-900000 - i)
+		if _, e := r.CreateWell(ctx, domain.Well{UnitekID: &u, FundType: "presentation", NGDU: -900, Department: -900, Active: true}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e := r.CaptureCohort(ctx, "quality-v1"); e != nil {
+		t.Fatal(e)
+	}
+	_, members, e := r.CohortMembers(ctx, "quality-v1")
+	if e != nil {
+		t.Fatal(e)
+	}
+	for i, value := range []*bool{nil, ptr(false), ptr(true)} {
+		lease, ok, e := r.Reserve(ctx)
+		if e != nil || !ok {
+			t.Fatal(e)
+		}
+		id, e := lease.(interface {
+			BeginCohort(context.Context, string, string) (int64, error)
+		}).BeginCohort(ctx, "test", "quality-v1")
+		if e != nil {
+			t.Fatal(e)
+		}
+		sid := fmt.Sprintf("quality-%d", i)
+		asof := time.Now().UTC()
+		snapshot := domain.CohortSnapshot{Profile: "cohort", CohortVersion: "quality-v1", RunID: &id, SnapshotID: &sid, AsOf: &asof, ProvenanceStatus: "partial", OutcomeCompleteness: "complete"}
+		for j, w := range members {
+			o := domain.CohortOutcome{AppWellID: w.ID, Metadata: w, Status: "insufficient", ReasonCode: "no_data"}
+			if j == 0 {
+				o.Status = "scored"
+				o.ReasonCode = "evaluated"
+				o.Result = &domain.UploadResult{Verdict: "norm", LatestRisk: 0, LastWindowDataOk: value, LastWindowRuleFindings: []string{"known-finding"}}
+			}
+			snapshot.Outcomes = append(snapshot.Outcomes, o)
+		}
+		snapshot.Recount()
+		if e = lease.(service.CohortRunLease).PersistCohort(ctx, id, snapshot); e != nil {
+			t.Fatal(e)
+		}
+		lease.Close()
+		saved, e := postgres.New(pool).CohortSnapshot(ctx, "quality-v1", &id)
+		if e != nil {
+			t.Fatal(e)
+		}
+		result := saved.Outcomes[0].Result
+		if result == nil || (result.LastWindowDataOk == nil) != (value == nil) || value != nil && *result.LastWindowDataOk != *value || len(result.LastWindowRuleFindings) != 1 || result.LatestRisk != 0 {
+			t.Fatal(result)
+		}
+	}
+	// A pre-extension immutable JSON result has no invented quality value.
+	var old domain.CohortSnapshot
+	if e = json.Unmarshal([]byte(`{"outcomes":[{"status":"scored","result":{"verdict":"norm","latest_risk":0}}]}`), &old); e != nil || old.Outcomes[0].Result.LastWindowDataOk != nil {
+		t.Fatal(old, e)
 	}
 }

@@ -428,6 +428,24 @@ func TestEmployeeProfileSchemaReadiness(t *testing.T) {
 	if e := r.ValidateEmployeeProfiles(ctx); e != nil {
 		t.Fatal(e)
 	}
+	if _, e := p.Exec(ctx, `DELETE FROM backend_schema_migration WHERE version=26`); e != nil {
+		t.Fatal(e)
+	}
+	if e := r.ValidateEmployeeProfiles(ctx); e == nil {
+		t.Fatal("schema25 accepted for personal profile binary")
+	}
+	if _, e := p.Exec(ctx, `INSERT INTO backend_schema_migration(version)VALUES(26)`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := p.Exec(ctx, `DELETE FROM backend_schema_migration WHERE version=21`); e != nil {
+		t.Fatal(e)
+	}
+	if e := r.ValidateEmployeeProfiles(ctx); e == nil {
+		t.Fatal("schema20 accepted for workplace binary")
+	}
+	if _, e := p.Exec(ctx, `INSERT INTO backend_schema_migration(version)VALUES(21)`); e != nil {
+		t.Fatal(e)
+	}
 	if _, e := p.Exec(ctx, `DELETE FROM backend_schema_migration WHERE version=17`); e != nil {
 		t.Fatal(e)
 	}

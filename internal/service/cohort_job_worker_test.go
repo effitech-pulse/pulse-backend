@@ -216,7 +216,7 @@ func TestCohortWorkerResultIdentityAndTransientFailures(t *testing.T) {
 				if err = domain.ValidateCohortCheckpoint(execution, cp); err != nil {
 					t.Fatal(err)
 				}
-				if name == "insufficient" && (cp.Outcome.Result != nil || cp.Outcome.Status != "insufficient") {
+				if name == "insufficient" && (cp.Outcome.Result == nil || cp.Outcome.Result.Verdict != "insufficient" || cp.Outcome.Status != "insufficient") {
 					t.Fatal("invented insufficient risk")
 				}
 			} else {

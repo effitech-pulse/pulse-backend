@@ -28,16 +28,18 @@ type OrganizationEmployee struct {
 	Active   bool    `json:"active"`
 }
 type DepartmentNode struct {
+	Reference     *WorkplaceReference    `json:"reference,omitempty"`
 	Key           string                 `json:"key"`
 	Value         *string                `json:"value"`
 	EmployeeCount int                    `json:"employee_count"`
 	Employees     []OrganizationEmployee `json:"employees"`
 }
 type DivisionNode struct {
-	Key           string           `json:"key"`
-	Value         *string          `json:"value"`
-	EmployeeCount int              `json:"employee_count"`
-	Departments   []DepartmentNode `json:"departments"`
+	Reference     *WorkplaceReference `json:"reference,omitempty"`
+	Key           string              `json:"key"`
+	Value         *string             `json:"value"`
+	EmployeeCount int                 `json:"employee_count"`
+	Departments   []DepartmentNode    `json:"departments"`
 }
 type OrganizationNode struct {
 	Key           string         `json:"key"`

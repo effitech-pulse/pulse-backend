@@ -1,0 +1,94 @@
+{
+  "policy_id": "fast_condition_rules_v1",
+  "preprocessing": {
+    "connection_quality": "raw control channels before ffill",
+    "fractions_denominator": "all processed rows including missing; not elapsed time",
+    "marker_cleaning": "canonical channel-specific markers before ffill; valid zero retained",
+    "recipe_id": "legacy_matrix_hygiene_ffill_v1",
+    "source_sha256": {
+      "naming.py": "8614cc21731ac3e3d41006e5aba29438d0e72c07ef102abe8ea8448e5ec4a725",
+      "params/base.json": "5294f284830fae250559788f3b7b73941dd3b5e40bae1771481f1ca56622e852",
+      "params/large.json": "9578690fd1684bfbf83c2f2adb2e5eeb523f9181eb27b4ae61dcfe3e6500b810",
+      "params/ml.json": "e01bb47a274439668f336ca44a219aaea1d31e8c1b4b56d30fb6ac241c5cf224",
+      "pipeline/feature_matrix.py": "dc329d8475beff35d51bf817129c120aeaa0a6280a9323133dddfe43c14c402a",
+      "rules/config.py": "e56ef0c4747a89d8908352d5f987b13c848d9be039c0b855622773820857eecd",
+      "rules/hygiene.py": "eee41773e9961c2341656b6db3ddad9a2f33787631a9ca411bd6007223d4aa20"
+    },
+    "window_selection": "existing _iter_windows inclusive label slice; nominal start=end-48h"
+  },
+  "rules_config": {
+    "frozen": {
+      "channels": [
+        "F_out",
+        "Ped_load",
+        "Pump_intake_pressure_kgs",
+        "Motor_winding_temperature"
+      ],
+      "dhs_bad_values": [],
+      "dhs_state_channel": "DHS_state",
+      "idle_freq_channel": "F_out",
+      "idle_threshold_hz": 1.0,
+      "max_silence_minutes": 120.0,
+      "min_invalid_fraction": 0.05,
+      "min_run_length": 30,
+      "min_silence_fraction": 0.05,
+      "require_all": true,
+      "silence_multiplier": 20.0,
+      "skip_when_idle": true,
+      "treat_all_nan_as_invalid": true
+    },
+    "insulation": {
+      "alarm_below": 30.0,
+      "i_disbalance_channel": "I_disbalance",
+      "i_disbalance_warn_above": 10.0,
+      "r_izol_channel": "R_izol",
+      "warn_below": 100.0
+    },
+    "markers": {
+      "per_alias": {
+        "R_izol": [
+          9999.0
+        ],
+        "energy_Input_energy_reactive_total_MW": [
+          9999.0,
+          999.9
+        ],
+        "energy_Input_energy_reactive_total_kW": [
+          9999.0,
+          999.9
+        ]
+      },
+      "tolerance": 1e-06
+    },
+    "running": {
+      "freq_channel": "F_out",
+      "threshold_hz": 1.0
+    },
+    "vfd": {
+      "min_fraction_above": 0.05,
+      "phase_asymmetry_warn": 0.1,
+      "phase_current_channels": [
+        "Ia",
+        "Ib",
+        "Ic"
+      ],
+      "u_disbalance_alarm_above": 10.0,
+      "u_disbalance_channel": "U_disbalance",
+      "u_disbalance_warn_above": 5.0
+    }
+  },
+  "schema_version": "equipment_policy_manifest_v1",
+  "source_sha256": {
+    "naming.py": "8614cc21731ac3e3d41006e5aba29438d0e72c07ef102abe8ea8448e5ec4a725",
+    "params/base.json": "5294f284830fae250559788f3b7b73941dd3b5e40bae1771481f1ca56622e852",
+    "params/large.json": "9578690fd1684bfbf83c2f2adb2e5eeb523f9181eb27b4ae61dcfe3e6500b810",
+    "params/ml.json": "e01bb47a274439668f336ca44a219aaea1d31e8c1b4b56d30fb6ac241c5cf224",
+    "pipeline/feature_matrix.py": "dc329d8475beff35d51bf817129c120aeaa0a6280a9323133dddfe43c14c402a",
+    "rules/config.py": "e56ef0c4747a89d8908352d5f987b13c848d9be039c0b855622773820857eecd",
+    "rules/detectors.py": "20e7fb118388f930e9f3fb8aa2b2538de2b5832eb5fd1c0081f314f125549864",
+    "rules/equipment_diagnostics.py": "905e5d3e5f8b03a4d033d204c3a717245931c81fdf2e19bee1873f15d34bd8c2",
+    "rules/hygiene.py": "eee41773e9961c2341656b6db3ddad9a2f33787631a9ca411bd6007223d4aa20",
+    "rules/result.py": "166c59456dee75f29e97220f8b7766d5e03e5656218b6335dc7661e3dab68f0f"
+  },
+  "window_hours": 48
+}

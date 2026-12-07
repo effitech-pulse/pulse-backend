@@ -43,14 +43,14 @@ func scanSource(row pgx.Row) (domain.TelemetrySource, error) {
 	return s, nil
 }
 func (r *Repository) Source(ctx context.Context, id string) (domain.TelemetrySource, error) {
-	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where(sq.Eq{"id": id}))
+	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where("archived_at IS NULL").Where(sq.Eq{"id": id}))
 	if err != nil {
 		return domain.TelemetrySource{}, err
 	}
 	return scanSource(r.pool.QueryRow(ctx, q, args...))
 }
 func (r *Repository) Sources(ctx context.Context) ([]domain.TelemetrySource, error) {
-	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").OrderBy("id"))
+	q, args, err := build(sqlBuilder.Select("config", "encrypted_secret", "last_received", "last_measured", "error").From("telemetry_source").Where("archived_at IS NULL").OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 	switch in.Kind {
 	case domain.SourceCreate:
 		permission = "integrations.create"
-	case domain.SourceUpdate:
+	case domain.SourceUpdate, domain.SourceFieldsUpdateKind:
 		permission = "integrations.update"
 	case domain.SourceStatus:
 		permission = "integrations.status"
@@ -117,6 +117,16 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 		return out, err
 	}
 	old, lookupErr := scanSource(tx.QueryRow(ctx, q, args...))
+	old.ID = in.Source.ID
+	if lookupErr == nil && in.Kind != domain.SourceCreate {
+		var archived bool
+		if err = tx.QueryRow(ctx, "SELECT archived_at IS NOT NULL FROM telemetry_source WHERE id=$1", in.Source.ID).Scan(&archived); err != nil {
+			return out, err
+		}
+		if archived {
+			return out, domain.NewError(domain.Missing, "Источник не найден")
+		}
+	}
 	if lookupErr != nil && !isMissing(lookupErr) {
 		return out, lookupErr
 	}
@@ -124,7 +134,7 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 		if lookupErr == nil {
 			return out, domain.NewError(domain.Duplicate, "source_exists")
 		}
-		out = in.Source
+		out = domain.MergeSourceFieldMetadata(domain.TelemetrySource{}, in.Source)
 		out.Status = "draft"
 		out.ProfileVersion = 1
 		out.LastReceived = nil
@@ -140,10 +150,29 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 			if out.Status != "running" && out.Status != "paused" {
 				return out, domain.NewError(domain.Invalid, "invalid_source_status")
 			}
+		} else if in.Kind == domain.SourceFieldsUpdateKind {
+			if in.FieldsUpdate == nil {
+				return out, domain.NewError(domain.Invalid, "invalid_source_fields")
+			}
+			if in.FieldsUpdate.ExpectedRevision != old.ProfileVersion {
+				return out, domain.NewError(domain.Duplicate, "source_revision_conflict")
+			}
+			out, err = domain.ApplySourceFields(old, *in.FieldsUpdate)
+			if err != nil {
+				return out, err
+			}
+			if err = tx.QueryRow(ctx, `SELECT config->>'status' FROM telemetry_source WHERE id=$1`, in.Source.ID).Scan(&out.Status); err != nil {
+				return out, err
+			}
 		} else {
-			out = in.Source
+			out = domain.MergeSourceFieldMetadata(old, in.Source)
 			out.Status = "draft"
 			out.EncryptedSecret = old.EncryptedSecret
+		}
+		if in.Kind != domain.SourceStatus {
+			if err = protectSourceFieldHistoryTx(ctx, tx, old, out); err != nil {
+				return out, err
+			}
 		}
 		out.LastReceived = old.LastReceived
 		out.LastMeasured = old.LastMeasured
@@ -165,7 +194,11 @@ func (r *Repository) MutateSource(ctx context.Context, in domain.SourceMutation)
 	if in.Kind == domain.SourceCreate {
 		_, err = execute(ctx, tx, sqlBuilder.Insert("telemetry_source").Columns("id", "config", "encrypted_secret").Values(out.ID, data, out.EncryptedSecret))
 	} else {
-		_, err = execute(ctx, tx, sqlBuilder.Update("telemetry_source").Set("config", data).Set("encrypted_secret", out.EncryptedSecret).Set("error", "").Set("next_poll", sq.Expr("now()")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", nil).Set("writer_profile_version", nil).Set("writer_execution_actor", nil).Set("writer_authorization", nil).Set("lease_until", sq.Expr("'-infinity'::timestamptz")).Where(sq.Eq{"id": out.ID}))
+		update := sqlBuilder.Update("telemetry_source").Set("config", data).Set("encrypted_secret", out.EncryptedSecret).Set("next_poll", sq.Expr("now()")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", nil).Set("writer_profile_version", nil).Set("writer_execution_actor", nil).Set("writer_authorization", nil).Set("lease_until", sq.Expr("'-infinity'::timestamptz")).Where(sq.Eq{"id": out.ID})
+		if in.Kind != domain.SourceFieldsUpdateKind {
+			update = update.Set("error", "")
+		}
+		_, err = execute(ctx, tx, update)
 	}
 	if err != nil {
 		return out, err
@@ -208,7 +241,7 @@ func (r *Repository) ClaimSource(ctx context.Context, id string, due bool) (*dom
 		return nil, domain.NewError(domain.Forbidden, "access_revoked")
 	}
 	var exists string
-	if e = tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 FOR UPDATE", id).Scan(&exists); e == pgx.ErrNoRows {
+	if e = tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 AND archived_at IS NULL FOR UPDATE", id).Scan(&exists); e == pgx.ErrNoRows {
 		return nil, nil
 	}
 	if e != nil {
@@ -220,7 +253,7 @@ func (r *Repository) ClaimSource(ctx context.Context, id string, due bool) (*dom
 	}
 	q := sqlBuilder.Update("telemetry_source").Set("writer_execution_actor", kind).Set("writer_authorization", auth).Set("lease_until", sq.Expr("clock_timestamp()+interval '60 seconds'")).Set("writer_generation", sq.Expr("writer_generation+1")).Set("writer_token_sha256", telemetryTokenSHA(token)).Set("writer_profile_version", sq.Expr("(config->>'profile_version')::int")).Where(sq.Eq{"id": id}).Where("config->>'status'='running'").Where("lease_until<clock_timestamp()").Where("NOT EXISTS(SELECT 1 FROM collection_job_source_hold WHERE source_id=telemetry_source.id)")
 	if due {
-		q = q.Where("next_poll<=clock_timestamp()")
+		q = q.Where("next_poll<=clock_timestamp()").Where("NOT EXISTS(SELECT 1 FROM stand_seed_upstream_binding b WHERE b.source_id=telemetry_source.id AND b.collection_mode='backfill')")
 	}
 	sql, args, e := build(q.Suffix("RETURNING writer_generation,writer_profile_version,lease_until"))
 	if e != nil {
@@ -244,7 +277,7 @@ func checkTelemetryWriter(ctx context.Context, tx pgx.Tx, w domain.TelemetryWrit
 		return nil
 	}
 	var locked string
-	if err := tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 FOR UPDATE", w.SourceID).Scan(&locked); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT id FROM telemetry_source WHERE id=$1 AND archived_at IS NULL FOR UPDATE", w.SourceID).Scan(&locked); err != nil {
 		return err
 	}
 	var profile int
@@ -295,11 +328,45 @@ func (r *Repository) CommitTelemetry(ctx context.Context, w domain.TelemetryWrit
 	if err = r.telemetryWriteAuthority(ctx, tx, w); err != nil {
 		return log, err
 	}
-	log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, w.Points, nil)
+	if err = insertSetpoints(ctx, tx, w); err != nil {
+		return log, err
+	}
+	attrAccepted, attrDuplicates, err := insertSourceAttributes(ctx, tx, w)
 	if err != nil {
 		return log, err
 	}
-	if err = checkTelemetryWriter(ctx, tx, w); err != nil {
+	numeric := w
+	numeric.Points = make([]domain.Measurement, 0, len(w.Points))
+	for _, point := range w.Points {
+		if len(point.Values) > 0 || len(point.Setpoints) > 0 || len(point.Attributes) == 0 {
+			numeric.Points = append(numeric.Points, point)
+		}
+	}
+	seed, e := standUpstreamBindingTx(ctx, tx, w.SourceID)
+	if e != nil {
+		return log, e
+	}
+	if seed != nil {
+		log.Accepted, log.Duplicates, err = insertStandTelemetryRows(ctx, tx, numeric, *seed)
+	} else {
+		log.Accepted, log.Duplicates, err = insertTelemetryRows(ctx, tx, w.SourceID, numeric.Points, nil)
+	}
+	if err != nil {
+		return log, err
+	}
+	log.Accepted += attrAccepted
+	log.Duplicates += attrDuplicates
+	if seed == nil {
+		if err = retainSourceCollisions(ctx, tx, numeric); err != nil {
+			return log, err
+		}
+	}
+	if seed != nil {
+		err = r.telemetryWriteAuthority(ctx, tx, w)
+	} else {
+		err = checkTelemetryWriter(ctx, tx, w)
+	}
+	if err != nil {
 		return log, err
 	}
 	receipt := sqlBuilder.Insert("telemetry_collection_log").Columns("timestamp", "source_id", "accepted", "duplicates", "rejected", "message", "outcome", "attempt_profile_version", "attempt_generation", "attempt_token_sha256")
@@ -365,11 +432,22 @@ func (r *Repository) FailCollection(ctx context.Context, l domain.TelemetrySourc
 	}
 	return tx.Commit(ctx)
 }
-func (r *Repository) Telemetry(ctx context.Context, well string, start, end time.Time) (out domain.TelemetryResult, err error) {
+func (r *Repository) Telemetry(ctx context.Context, well string, start, end time.Time) (domain.TelemetryResult, error) {
+	return r.TelemetryFromSource(ctx, well, "", start, end)
+}
+func (r *Repository) TelemetryFromSource(ctx context.Context, well, source string, start, end time.Time) (out domain.TelemetryResult, err error) {
 	ctx, finish := observability.Database(ctx, "telemetry.read")
 	defer func() { finish(err) }()
 	out = domain.TelemetryResult{Points: []domain.Measurement{}}
-	q, args, err := build(sqlBuilder.Select("well_id", "measured_at", "values", "quality").From("telemetry_measurement").Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001))
+	table := "telemetry_measurement"
+	if source != "" {
+		table = "telemetry_source_measurement"
+	}
+	query := sqlBuilder.Select("well_id", "measured_at", "values", "quality").From(table).Where(sq.Eq{"well_id": well}).Where(sq.GtOrEq{"measured_at": start}).Where(sq.LtOrEq{"measured_at": end}).OrderBy("measured_at").Limit(10001)
+	if source != "" {
+		query = query.Where(sq.Eq{"source_id": source})
+	}
+	q, args, err := build(query)
 	if err != nil {
 		return out, err
 	}

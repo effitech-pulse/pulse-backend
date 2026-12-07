@@ -23,7 +23,7 @@ func passportHistoryRows(ctx context.Context, tx pgx.Tx, ids []int64, req domain
 }
 func (r *Repository) PassportHistoryTable(ctx context.Context, policy domain.PassportPolicy, id domain.PassportID, req domain.TableRequest) (domain.TableRows[domain.PassportEvent], error) {
 	var zero domain.TableRows[domain.PassportEvent]
-	if req.PageSize < 1 || req.PageSize > 50 {
+	if req.PageSize < 1 || req.PageSize > 50 && req.PageSize != domain.MaxTableExportRows {
 		return zero, passportError(domain.Invalid, "invalid_table_query")
 	}
 	tx, e := passportTx(ctx, r, true)
@@ -31,7 +31,11 @@ func (r *Repository) PassportHistoryTable(ctx context.Context, policy domain.Pas
 		return zero, e
 	}
 	defer tx.Rollback(ctx)
-	a, _, e := passportAuthority(ctx, tx, "equipment_passports.history.read")
+	permissions := []domain.Permission{"equipment_passports.history.read"}
+	if req.PageSize == domain.MaxTableExportRows {
+		permissions = append(permissions, "equipment_passports.export")
+	}
+	a, _, e := passportAuthority(ctx, tx, permissions...)
 	if e != nil {
 		return zero, e
 	}

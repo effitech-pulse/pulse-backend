@@ -116,16 +116,19 @@ func waitIdle(t *testing.T, pool *pgxpool.Pool) {
 }
 func testDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
+	return testDBWithSchema(t, "TEST_DATABASE_URL", fmt.Sprintf("pulse_test_%d", time.Now().UnixNano()))
+}
+func testDBWithSchema(t *testing.T, envKey, schema string) *pgxpool.Pool {
+	t.Helper()
+	dsn := os.Getenv(envKey)
 	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not configured")
+		t.Skipf("%s not configured", envKey)
 	}
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := fmt.Sprintf("pulse_test_%d", time.Now().UnixNano())
 	if _, err = admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
 		admin.Close()
 		t.Fatal(err)

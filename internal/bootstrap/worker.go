@@ -89,6 +89,17 @@ func RunFileJobWorker(ctx context.Context, c config.Config) error {
 			}
 		}()
 	}
+	// This producer owns a separate process degraded flag; it never owns the API eligibility leader.
+	configureUALedgerGuard(trusted, c.UALedgerPath)
+	trusted.WithUAProducer(c.AppScope, c.CohortVersion, "file_worker").WithUASources(c.AuthMode == "local" && mode == domain.RBACEnforce, domain.UASourceCapabilities{Wells: true, Telemetry: true, Risks: true, PeriodChecks: true, FileChecks: true, EquipmentPassport: true, Tasks: true})
+	if c.AuthMode == "local" && mode == domain.RBACEnforce {
+		heartbeat, stop := context.WithTimeout(run, 5*time.Second)
+		if err := trusted.UACaptureHeartbeat(heartbeat); err != nil {
+			slog.WarnContext(run, "UA capture heartbeat delayed", "error_code", "ua_unavailable")
+		}
+		stop()
+		loop(time.Minute, trusted.UACaptureHeartbeat)
+	}
 	loop(time.Second, dispatcher.DispatchOnce)
 	loop(5*time.Second, reconciler.ReconcileOnce)
 	e = jobqueue.Consume(run, c.FileJobAMQPURL, worker)

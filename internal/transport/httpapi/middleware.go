@@ -20,6 +20,11 @@ import (
 func (s *Server) auditMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
+		path := strings.TrimPrefix(c.Request.URL.Path, s.Config.Prefix)
+		// UA has private domain history; generic audit.read must not reveal it.
+		if path == "/ua" || strings.HasPrefix(path, "/ua/") {
+			return
+		}
 		if !strings.HasPrefix(c.Request.URL.Path, s.Config.Prefix+"/") {
 			return
 		}
@@ -52,7 +57,7 @@ func (s *Server) corsMiddleware() gin.HandlerFunc {
 		}
 		if c.Request.Method == http.MethodOptions && origin != "" {
 			c.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-			c.Header("Access-Control-Allow-Headers", "Content-Type,X-API-Key,X-Request-ID,traceparent,Idempotency-Key")
+			c.Header("Access-Control-Allow-Headers", "Content-Type,X-API-Key,X-Request-ID,traceparent,Idempotency-Key,X-Pulse-UA-Intent,X-Pulse-UA-Token,X-Pulse-UA-Action")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}

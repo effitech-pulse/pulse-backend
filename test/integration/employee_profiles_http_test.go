@@ -26,7 +26,10 @@ func TestEmployeeProfilesAtomicHTTP(t *testing.T) {
 	app.http.Access = a
 	h := app.Handler()
 	cookie := loginCookie(t, h, "admin")
-	profile := `{"revision":"0","job_title":" Инженер ","workplace":{"organization":"Татнефть","division":null,"department":"Отдел"},"manager_id":null}`
+	if _, e = p.Exec(ctx, `INSERT INTO ngdu(id,name)VALUES(0,'НГДУ');INSERT INTO department(id,name)VALUES(-1,'ЦДНГ');INSERT INTO well(ngdu,department)VALUES(0,-1)`); e != nil {
+		t.Fatal(e)
+	}
+	profile := `{"revision":"0","job_title":" Инженер ","workplace":{"organization":"Татнефть","division":null,"department":"Отдел","reference":{"ngdu_id":"0","department_id":"-1"}},"manager_id":null}`
 	change := `{"user":{"login":"created","name":"Сотрудник","active":true,"revision":"0","role_ids":[],"group_ids":[],"organization":{"kind":"organization","ngdu_id":null,"department_id":null},"profile":` + profile + `}}`
 	apply := func(method, path, change string, want int) map[string]json.RawMessage {
 		t.Helper()
@@ -56,9 +59,15 @@ func TestEmployeeProfilesAtomicHTTP(t *testing.T) {
 	if e = json.Unmarshal(out["user"], &user); e != nil || user.Profile.Revision != 1 || user.Profile.JobTitle == nil || *user.Profile.JobTitle != "Инженер" {
 		t.Fatal(string(out["user"]), e)
 	}
+	if user.Profile.Workplace.Reference == nil || user.Profile.Workplace.Reference.NGDUID != 0 || user.Profile.Workplace.ReferenceNames.NGDU != "НГДУ" {
+		t.Fatal(user.Profile)
+	}
 	detail := authRequest(t, h, "GET", "/api/v1/auth/users/"+user.ID, "", cookie, 200)
-	if !strings.Contains(detail.Body.String(), `"profile":{"revision":"1"`) {
-		t.Fatal(detail.Body.String())
+	var detailView struct {
+		Profile domain.ManagedProfile `json:"profile"`
+	}
+	if e = json.Unmarshal(detail.Body.Bytes(), &detailView); e != nil || detailView.Profile.Revision != 1 || detailView.Profile.JobTitle == nil || *detailView.Profile.JobTitle != "Инженер" || detailView.Profile.FirstName != nil || detailView.Profile.LastName != nil || detailView.Profile.MiddleName != nil || detailView.Profile.BirthDate != nil {
+		t.Fatal(detail.Body.String(), e)
 	}
 	profile = strings.Replace(profile, `"revision":"0"`, `"revision":"1"`, 1)
 	profile = strings.Replace(profile, `" Инженер "`, `"Главный инженер"`, 1)

@@ -1,0 +1,1 @@
+{"schema_version":1,"project":"pulse-devstand","target_uuid":"generated-once","sources":{"backend":{"sha":"exact-commit","dirty_sha256":"exact-diff-and-untracked-hash"}},"images":{"backend":{"id":"sha256:exact","platform":"linux/arm64"}},"policy":{"pull":"never-implicit","restart_seed":false}}

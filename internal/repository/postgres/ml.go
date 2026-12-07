@@ -106,6 +106,24 @@ func (l *lease) BeginCohort(ctx context.Context, trigger, version string) (int64
 	return l.begin(ctx, trigger, "cohort", &version)
 }
 func (l *lease) begin(ctx context.Context, trigger, profile string, version *string) (int64, error) {
+	return l.insertRun(ctx, trigger, profile, version, false)
+}
+func (l *lease) Enqueue(ctx context.Context, trigger, profile, version string) (int64, error) {
+	var v *string
+	if profile == "cohort" {
+		if version == "" {
+			return 0, domain.NewError(domain.Invalid, "Нужна версия когорты")
+		}
+		v = &version
+	} else if profile != "research" {
+		return 0, domain.NewError(domain.Invalid, "invalid_run_profile")
+	}
+	return l.insertRun(ctx, trigger, profile, v, true)
+}
+func (l *lease) insertRun(ctx context.Context, trigger, profile string, version *string, queued bool) (int64, error) {
+	return l.insertRunWithReceipt(ctx, trigger, profile, version, queued, nil)
+}
+func (l *lease) insertRunWithReceipt(ctx context.Context, trigger, profile string, version *string, queued bool, receipt runAdmissionReceiptHook) (int64, error) {
 	tx, err := l.conn.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -122,11 +140,25 @@ func (l *lease) begin(ctx context.Context, trigger, profile string, version *str
 	if !current.FullApplicationScope() {
 		return 0, domain.NewError(domain.Forbidden, "access_revoked")
 	}
-	abandon := sqlBuilder.Update("ml_run").Set("status", "error").Set("finished_at", sq.Expr("now()")).Set("error", "Предыдущий процесс прогона был остановлен").Where(sq.Eq{"status": "running"}).Where("NOT EXISTS (SELECT 1 FROM cohort_job WHERE cohort_job.run_id=ml_run.id)")
-	if _, err = execute(ctx, tx, abandon); err != nil {
+	if receipt != nil {
+		id, found, e := receipt.Existing(ctx, tx)
+		if e != nil {
+			return 0, e
+		}
+		if found {
+			return id, tx.Commit(ctx)
+		}
+	}
+	if err = interruptRunsTx(ctx, tx); err != nil {
 		return 0, err
 	}
-	insert := sqlBuilder.Insert("ml_run").Columns("status", "trigger", "started_at", "profile", "cohort_version", "execution_actor", "actor_authorization").Values("running", trigger, sq.Expr("now()"), profile, version, kind, snapshot).Suffix("RETURNING id")
+	status := "running"
+	var started any = sq.Expr("clock_timestamp()")
+	if queued {
+		status = "queued"
+		started = nil
+	}
+	insert := sqlBuilder.Insert("ml_run").Columns("status", "trigger", "started_at", "profile", "cohort_version", "execution_actor", "actor_authorization", "enqueued_at", "execution_started_at").Values(status, trigger, sq.Expr("now()"), profile, version, kind, snapshot, sq.Expr("clock_timestamp()"), started).Suffix("RETURNING id")
 	query, args, err := build(insert)
 	if err != nil {
 		return 0, err
@@ -134,6 +166,11 @@ func (l *lease) begin(ctx context.Context, trigger, profile string, version *str
 	var id int64
 	if err = tx.QueryRow(ctx, query, args...).Scan(&id); err != nil {
 		return 0, err
+	}
+	if receipt != nil {
+		if err = receipt.Record(ctx, tx, id); err != nil {
+			return 0, err
+		}
 	}
 	return id, tx.Commit(ctx)
 }
@@ -252,18 +289,27 @@ func (l *lease) Persist(ctx context.Context, id int64, snapshot domain.Snapshot)
 
 func (l *lease) Fail(ctx context.Context, id int64, message string) error {
 	query := sqlBuilder.Update("ml_run").Set("status", "error").Set("finished_at", sq.Expr("now()")).
-		Set("error", message).Where(sq.Eq{"id": id, "status": "running"}).Where("NOT EXISTS (SELECT 1 FROM cohort_job WHERE cohort_job.run_id=ml_run.id)")
+		Set("error", "Расчёт завершился ошибкой").Set("failure_reason_code", safeRunFailure(message)).Where(sq.Eq{"id": id, "status": []string{"queued", "running"}}).Where("NOT EXISTS (SELECT 1 FROM cohort_job WHERE cohort_job.run_id=ml_run.id)")
 	_, err := execute(ctx, l.conn, query)
 	return err
 }
 
 func (r *Repository) MLRuns(ctx context.Context, count int) ([]domain.MLRun, error) {
-	query := sqlBuilder.Select("id,started_at,finished_at,status,trigger,profile,cohort_version,wells_scored,alerts_count,error,drift_verdict,drift_psi_max,drift_top").
+	query := sqlBuilder.Select("id,started_at AT TIME ZONE current_setting('TimeZone') AS started_at,finished_at AT TIME ZONE current_setting('TimeZone') AS finished_at,status,trigger,profile,cohort_version,wells_scored,alerts_count,error,drift_verdict,drift_psi_max,drift_top,enqueued_at,execution_started_at,failure_reason_code," + runStateSQL).
 		From("ml_run").OrderBy("id DESC").Limit(uint64(count))
 	rows, err := list[domain.MLRun](ctx, r.pool, query)
 	for i := range rows {
 		unknown := "historical_unknown"
 		rows[i].ProvenanceStatus = &unknown
+		if rows[i].Status == "error" {
+			safe := "Расчёт завершился ошибкой"
+			code := "run_failed"
+			if rows[i].FailureReasonCode != nil {
+				code = safeRunFailure(*rows[i].FailureReasonCode)
+			}
+			rows[i].Error = &safe
+			rows[i].FailureReasonCode = &code
+		}
 	}
 	return rows, err
 }

@@ -1,6 +1,7 @@
 package grpcml
 
 import (
+	"encoding/json"
 	"testing"
 
 	pb "github.com/effitech-pulse/pulse-contracts/gen/go/pulse/ml/v1"
@@ -26,3 +27,28 @@ func TestProvenanceAndDecisionMappingKeepsUnknownAndExplicitZero(t *testing.T) {
 		t.Fatal("retrofilled old context")
 	}
 }
+
+func TestUploadLastWindowQualityKeepsPresenceAndRisk(t *testing.T) {
+	for _, value := range []*bool{nil, ptrBool(false), ptrBool(true)} {
+		got := uploadFromProto(&pb.UploadResponse{LastWindowDataOk: value, LastWindowRuleFindings: []string{"rule"}, LatestRisk: 0, PeakRisk: .8, Verdict: "watch"})
+		if (got.LastWindowDataOk == nil) != (value == nil) || value != nil && *got.LastWindowDataOk != *value || len(got.LastWindowRuleFindings) != 1 || got.LatestRisk != 0 || got.PeakRisk != .8 || got.Verdict != "watch" {
+			t.Fatal(got)
+		}
+		raw, e := json.Marshal(got)
+		if e != nil {
+			t.Fatal(e)
+		}
+		var wire map[string]any
+		if e = json.Unmarshal(raw, &wire); e != nil {
+			t.Fatal(e)
+		}
+		if value == nil && wire["last_window_data_ok"] != nil || value != nil && wire["last_window_data_ok"] != *value {
+			t.Fatal(string(raw))
+		}
+	}
+	old := uploadFromProto(&pb.UploadResponse{})
+	if old.LastWindowDataOk != nil || len(old.LastWindowRuleFindings) != 0 {
+		t.Fatal("legacy check invented", old)
+	}
+}
+func ptrBool(v bool) *bool { return &v }

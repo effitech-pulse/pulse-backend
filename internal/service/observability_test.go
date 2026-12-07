@@ -19,6 +19,13 @@ type operationLease struct {
 	release chan struct{}
 }
 
+func (l *operationLease) Enqueue(context.Context, string, string, string) (int64, error) {
+	return 1, nil
+}
+func (l *operationLease) StartQueued(ctx context.Context, _ int64) error {
+	_, err := l.Begin(ctx, "")
+	return err
+}
 func (l *operationLease) Begin(ctx context.Context, _ string) (int64, error) {
 	l.ready <- ctx
 	<-l.release

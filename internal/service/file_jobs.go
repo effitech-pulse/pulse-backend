@@ -157,3 +157,31 @@ func (s *FileJobs) Eligible(ctx context.Context) bool {
 	}
 	return false
 }
+
+func (s *FileJobs) ReviewEvent(ctx context.Context, well int64, job string, revision int64) (domain.UAFileReviewEvent, error) {
+	ctx, _, _, e := s.checks.authorize(ctx, well, "filechecks.read")
+	if e != nil {
+		return domain.UAFileReviewEvent{}, e
+	}
+	if revision <= 0 || !fileExactJobID(job) {
+		return domain.UAFileReviewEvent{}, domain.NewError(domain.Missing, "file_job_not_found")
+	}
+	store, ok := s.store.(interface {
+		FileJobReviewEvent(context.Context, int64, string, int64) (domain.UAFileReviewEvent, error)
+	})
+	if !ok {
+		return domain.UAFileReviewEvent{}, domain.NewError(domain.Unavailable, "file_checks_unavailable")
+	}
+	return store.FileJobReviewEvent(ctx, well, job, revision)
+}
+func fileExactJobID(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}

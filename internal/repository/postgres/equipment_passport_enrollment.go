@@ -89,6 +89,7 @@ func (r *Repository) EnrollEquipmentPassportPermissions(ctx context.Context, inp
 	if current.Account.Revision != int64(in.ExpectedAccountRevision) || before.Epoch != int64(in.ExpectedEpoch) || graph != int64(in.ExpectedGraphRevision) {
 		return out, accessConflict()
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	role, e := mutate[domain.AccessRole](ctx, tx, sqlBuilder.Insert("auth_role").Columns("name", "description").Values("Паспорт оборудования · "+in.RequestID, "Явное maintenance enrollment").Suffix("RETURNING id"))
 	if e != nil {
 		return out, e
@@ -138,6 +139,7 @@ func (r *Repository) EnrollEquipmentPassportPermissions(ctx context.Context, inp
 	if e != nil {
 		return domain.PassportEnrollmentReceipt{}, e
 	}
+	r.uaEligibilityHookTx(ctx, tx)
 	if e = tx.Commit(ctx); e != nil {
 		return domain.PassportEnrollmentReceipt{}, e
 	}

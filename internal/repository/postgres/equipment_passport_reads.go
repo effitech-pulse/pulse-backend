@@ -218,5 +218,8 @@ func (r *Repository) ReadPassportReceipt(ctx context.Context, policy domain.Pass
 	if e = passportReceiptAccess(ctx, tx, policy, a, h); e != nil {
 		return zero, e
 	}
+	if e = workHydratePassportReceipt(ctx, tx, &h.Receipt); e != nil {
+		return zero, e
+	}
 	return h.Receipt, tx.Commit(ctx)
 }

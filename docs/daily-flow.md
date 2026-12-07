@@ -99,3 +99,70 @@ source/runtime identities отдельно от source unit tests. Измене�
 координатор после назначенного независимого review и runtime gates.
 Rollback: `DAILY_FLOW_MODE=off` либо предыдущие проверенные BE/FE images.
 DB cleanup не нужен; текущие cohort/RBAC/source settings сохраняются.
+
+## Суточный недобор фонда по ЦДНГ
+
+`GET /api/v1/fund/daily-shortfall?date=2026-10-24&department_id=-900&sort=desc`
+расширяет существующий DailyFlow. Нужны актуальные `wells.read` и
+`telemetry.read`, org scope и application/cohort scope. Подразделение профиля
+сотрудника прав не выдаёт. Состав включает разрешённые неактивные/архивные
+скважины; отсутствие записи не исключает скважину из знаменателя.
+
+`date` обязательна: строгая дата 2000-01-01…2100-12-31, ранее сегодняшнего дня
+Europe/Moscow. Сервер не выбирает latest. Без `department_id` ответ содержит
+`state=selection_required` и `departments:[{id,name}]` только из разрешённого
+фонда. Название nullable; чтение этих имён не требует `references.read`.
+ID ЦДНГ — canonical **signed int64 string**, включая отрицательные значения
+и0; ID Pulse скважины — положительная строка. Чужой/неизвестный ЦДНГ одинаково
+возвращает404 `resource_unavailable`. Неизвестные/пустые/повторённые query
+параметры, `+1`, `01` и `-0` возвращают422 `daily_shortfall_invalid_query`.
+
+При явном выборе сервер возвращает `fund-daily-shortfall-v1`: дату/зону,
+`coverage` (total/comparable/missing/shortfall_wells),
+`summary.total_shortfall`, `shortfalls`, `missing` и происхождение `sources`.
+`gap = expected − actual`, единица `m3/day`, величина `liquid_rate`.
+Сумма — `sum(max(gap,0))` по известным парам в целых сотых до деления на100;
+превышения не компенсируют недобор.100/80 даёт20,100/120 не входит в список,
+100/0 даёт100,0/0 — сопоставимая пара с нулевой разницей. Если пар нет, сумма
+null; при известных парах без недобора —0. WO-G `delta=actual−expected` сохранена.
+
+`sort=desc` по умолчанию; `asc` меняет направление только положительных gap.
+В обоих направлениях tie упорядочен по числовому ID Pulse asc. `missing`
+всегда ID asc, причины: `missing_actual`, `missing_expected`, `missing_both`,
+`missing_day`, `outside_available`. Нулём пропуски не заменяются.
+
+Дата вне всех доступных периодов даёт200 `state=empty`,
+`empty_reason=outside_available`, null total и полный разрешённый состав
+missing; без пар внутри периода — `empty_reason=no_comparable`.
+Верхний `available` объединяет границы источников; точные периоды — в sources.
+Mode off даёт200 `enabled=false,reason=disabled` с датой/options, без суммы.
+Ошибки одной части, timeout, повреждённый manifest/привязка или лимит —503
+`daily_flow_unavailable` без частичного итога и без подмены генератором.
+
+Тестовые определения `synthetic_reference`,
+`stand_physical_nominal_without_degradation_v1` и
+`stand_nominal_without_degradation_v1` принадлежат согласованному классу
+`test_liquid_reference_v1`. Mixed report сохраняет обе группы retained100
+и stand1000, их версии, определения и периоды; `mixed_sources=true` требует
+подписи «Разные тестовые ориентиры». Это сумма отклонений от тестовых ориентиров
+жидкости, без утверждения про нефть, деньги или промышленный прогноз.
+Неизвестный рецепт/семантика даёт503 `daily_flow_incomparable_sources`.
+
+`source_id` и report `view_id` — hex SHA256. Каждая строка сохраняет точные
+`dataset_sha256`, `scenario_code` и `well_view_id` single-well вида за ту же
+дату (null вне периода). Разные per-well dataset hashes не означают
+несопоставимость. `view_id` связывает также нулевые/отрицательные пары и пропуски,
+дату, порядок, состав и текущие metadata; это fingerprint, не durable snapshot.
+Previous-day канал уже нормализован, повторного сдвига даты нет.
+
+Mutable well/source данные читаются одним read-only REPEATABLE READ пакетом,
+названия/телеметрия/capsules — пакетными SQL, без транзакции на каждую скважину.
+После encoding отдельно перепроверяются session, epoch и доступный состав;
+изменение authority/metadata отбрасывает ответ. Deadline5с, не более10000
+выбранных скважин и2MiB JSON, без усечения. Полный DISTINCT список доступных
+ЦДНГ читается независимо от размера фонда; ограничение10000 применяется
+только после фильтра выбранного ЦДНГ. Обязательные cohort/stand manifest,
+отсутствующие в источнике, дают503, а не ресурсный404. Все ответы `private, no-store`.
+Новые таблицы/миграции/gates не нужны. Существующий UA managed POST принимает
+обычный title/description с показанными E/A/gap, датой и provenance; чтение
+отчёта не авторизует назначение, UA повторно проверяет сотрудника и скважину.

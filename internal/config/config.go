@@ -11,12 +11,24 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
 
 // Config описывает операционный API; модель и данные остаются в Python-сервисе.
 type Config struct {
-	DailyFlowMode string
+	ModelAlertTasksEnabled  bool
+	UAPolicyPath            string
+	UALedgerPath            string
+	UAAccountEventsPerDay   int
+	UAAppEventsPerDay       int
+	UAAccountPostsPerMinute int
+	UAAppPostsPerMinute     int
+	StandSeedTargetID       string
+	StandSeedRecipeSHA256   string
+	DailyFlowMode           string
+	DevDatasetTargetID      string
+	AuditRetentionDays      int
 
 	NotificationsUIEnabled bool
 
@@ -87,7 +99,12 @@ func envInt(key string, fallback int) (int, error) {
 func Load() (Config, error) {
 	_ = godotenv.Load(".env")
 	c := Config{
+		UAPolicyPath:                 env("UA_POLICY_PATH", ""),
+		UALedgerPath:                 env("UA_LEDGER_PATH", ""),
 		DailyFlowMode:                env("DAILY_FLOW_MODE", "off"),
+		StandSeedTargetID:            env("STAND_SEED_TARGET_ID", ""),
+		StandSeedRecipeSHA256:        env("STAND_SEED_RECIPE_SHA256", ""),
+		DevDatasetTargetID:           env("DEV_DATASET_TARGET_ID", ""),
 		CollectionJobMode:            env("COLLECTION_JOB_MODE", "off"),
 		CollectionJobManifest:        env("COLLECTION_JOB_MANIFEST", ""),
 		CollectionJobManifestSHA256:  env("COLLECTION_JOB_MANIFEST_SHA256", ""),
@@ -125,10 +142,35 @@ func Load() (Config, error) {
 		MetabaseSecret:           env("METABASE_EMBED_SECRET", ""),
 	}
 
+	for _, limit := range []struct {
+		key    string
+		target *int
+		max    int
+	}{{"UA_ACCOUNT_EVENTS_PER_DAY", &c.UAAccountEventsPerDay, 2000}, {"UA_APP_EVENTS_PER_DAY", &c.UAAppEventsPerDay, 100000}, {"UA_ACCOUNT_POSTS_PER_MINUTE", &c.UAAccountPostsPerMinute, 60}, {"UA_APP_POSTS_PER_MINUTE", &c.UAAppPostsPerMinute, 1000}} {
+		v, e := envInt(limit.key, limit.max)
+		if e != nil || v < 1 || v > limit.max {
+			return c, fmt.Errorf("%s outside supported UA capacity", limit.key)
+		}
+		*limit.target = v
+	}
+	retention, e := envInt("AUDIT_RETENTION_DAYS", 7)
+	if e != nil || retention < 1 || retention > 36500 {
+		return c, fmt.Errorf("AUDIT_RETENTION_DAYS must be 1..36500")
+	}
+	c.AuditRetentionDays = retention
+
+	if err := ValidateStandSeedRetention(c); err != nil {
+		return c, err
+	}
 	if err := ValidateDailyFlow(c); err != nil {
 		return c, err
 	}
 
+	var modelTasksErr error
+	c.ModelAlertTasksEnabled, modelTasksErr = strconv.ParseBool(env("MODEL_ALERT_TASKS_ENABLED", "false"))
+	if modelTasksErr != nil {
+		return c, fmt.Errorf("MODEL_ALERT_TASKS_ENABLED: %w", modelTasksErr)
+	}
 	var notificationsErr error
 	c.NotificationsUIEnabled, notificationsErr = strconv.ParseBool(env("NOTIFICATIONS_UI_ENABLED", "false"))
 	if notificationsErr != nil {
@@ -262,9 +304,27 @@ func validateCollectionJobConfig(c Config) error {
 	return nil
 }
 
-// ValidateDailyFlow разрешает только фиксированный тестовый профиль.
+// ValidateDailyFlow разрешает только изолированные тестовые профили.
 func ValidateDailyFlow(c Config) error {
 	if c.DailyFlowMode == "" || c.DailyFlowMode == "off" {
+		return nil
+	}
+	if c.DailyFlowMode == "stand_telemetry" {
+		if c.AuthMode != "local" || c.AppScope != "research" || c.RBACMode != "enforce" {
+			return fmt.Errorf("stand_telemetry requires local research with enforced RBAC")
+		}
+		return nil
+	}
+	if c.DailyFlowMode == "stand_synthetic" {
+		if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "stand-fleet-v1" || !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).MatchString(c.StandSeedTargetID) || c.StandSeedTargetID == "00000000-0000-0000-0000-000000000000" || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(c.StandSeedRecipeSHA256) {
+			return fmt.Errorf("stand_synthetic requires exact local cohort stand-fleet-v1 target/recipe identity")
+		}
+		return nil
+	}
+	if c.DailyFlowMode == "dev_synthetic" {
+		if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "dev100-v1" {
+			return fmt.Errorf("dev_synthetic requires local cohort dev100-v1")
+		}
 		return nil
 	}
 	if c.DailyFlowMode != "synthetic" {
@@ -272,6 +332,18 @@ func ValidateDailyFlow(c Config) error {
 	}
 	if c.AuthMode != "local" || c.AppScope != "cohort" || c.CohortVersion != "presentation-v1" {
 		return fmt.Errorf("DAILY_FLOW_MODE synthetic requires local cohort presentation-v1")
+	}
+	return nil
+}
+
+// ValidateStandSeedRetention не включает retention без явного own target и stand runtime.
+func ValidateStandSeedRetention(c Config) error {
+	if c.StandSeedTargetID == "" {
+		return nil
+	}
+	id, e := uuid.Parse(c.StandSeedTargetID)
+	if e != nil || id == uuid.Nil || id.String() != c.StandSeedTargetID || c.DailyFlowMode != "stand_synthetic" || c.AppScope != "cohort" || c.CohortVersion != "stand-fleet-v1" || c.AuthMode != "local" || c.RBACMode != "enforce" {
+		return fmt.Errorf("STAND_SEED_TARGET_ID requires exact local enforced stand_synthetic fleet runtime")
 	}
 	return nil
 }

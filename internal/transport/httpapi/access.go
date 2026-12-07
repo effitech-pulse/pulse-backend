@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -199,7 +201,12 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 	}
 
 	relativeAuth := strings.TrimPrefix(path, s.Config.Prefix)
-	if relativeAuth == "/people" || relativeAuth == "/people/:account_id" || relativeAuth == "/people/organization/tree" {
+	// UA never accepts the compatibility authority, regardless of its legacy role.
+	if strings.HasPrefix(relativeAuth, "/ua/") {
+		deny(domain.UAErrorf(domain.Unauthorized, "session_expired"))
+		return
+	}
+	if relativeAuth == "/people" || relativeAuth == "/people/:account_id" || relativeAuth == "/people/organization/tree" || relativeAuth == "/table-exports/:report_key" {
 		c.Next()
 		return
 	}
@@ -207,7 +214,7 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 		deny(domain.NewError(domain.Unavailable, "Изменение доступа недоступно до включения RBAC"))
 		return
 	}
-	if relativeAuth == "/auth/permissions" || relativeAuth == "/auth/organization-options" || strings.HasPrefix(relativeAuth, "/auth/roles") || strings.HasPrefix(relativeAuth, "/auth/groups") || relativeAuth == "/auth/users/:user_id" && c.Request.Method == "GET" {
+	if relativeAuth == "/auth/permissions" || relativeAuth == "/auth/organization-options" || relativeAuth == "/auth/workplace-options" || strings.HasPrefix(relativeAuth, "/auth/roles") || strings.HasPrefix(relativeAuth, "/auth/groups") || relativeAuth == "/auth/users/:user_id" && c.Request.Method == "GET" {
 		policy, known := authorizationPolicy(c.Request.Method, relativeAuth)
 		p.Authorization = &view.Authorization
 		if !known {
@@ -221,8 +228,8 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 		c.Next()
 		return
 	}
-	// F4 uses effective current permissions in both local RBAC profiles.
-	if private, _ := c.Get("notification_private"); private == true {
+	// Private reads use effective current permissions in both local RBAC profiles.
+	if private, _ := c.Get("notification_private"); private == true || relativeAuth == "/fund/daily-shortfall" {
 		p.Authorization = &view.Authorization
 		c.Request = c.Request.WithContext(domain.WithPrincipal(c.Request.Context(), p))
 		policy, known := authorizationPolicy(c.Request.Method, relativeAuth)
@@ -245,7 +252,7 @@ func (s *Server) compatibilityAuthorization(c *gin.Context) {
 	allowed := false
 	if c.Request.Method == "GET" {
 		switch relative {
-		case "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
+		case "/wells/:well_id/file-check-jobs/:job_id/review/events/:revision", "/file-check-capabilities", "/wells/:well_id/file-check-jobs", "/wells/:well_id/file-check-jobs/:job_id", "/wells/:well_id/file-check-jobs/:job_id/result", "/wells/:well_id/file-check-jobs/:job_id/review":
 			allowed = p.Role == "technologist"
 		case "/ml/runs", "/ml/runs/:run_id/snapshot":
 			allowed = s.ML != nil && s.ML.IsCohort()
@@ -322,6 +329,8 @@ func (s *Server) personalAuthorization(c *gin.Context) {
 	}
 	p := s.Access.ViewPrincipal(view)
 	ctx := domain.WithRBACMode(domain.WithPrincipal(c.Request.Context(), p), domain.RBACEnforce)
+	hash := sha256.Sum256([]byte(token))
+	ctx = domain.WithUASessionDigest(ctx, hex.EncodeToString(hash[:]))
 	c.Request = c.Request.WithContext(ctx)
 	c.Set("account_access_view", view)
 	if !known {

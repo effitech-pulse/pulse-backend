@@ -194,7 +194,7 @@ func (f *notificationScopeFixture) Members(context.Context) (domain.Cohort, []do
 	for i := range w {
 		w[i].ID = f.ids[i]
 	}
-	return domain.Cohort{Version: f.version, ManifestSHA256: "manifest"}, w, nil
+	return domain.Cohort{ExpectedCount: 100, Version: f.version, ManifestSHA256: "manifest"}, w, nil
 }
 func TestNotificationCursorBindsCohort(t *testing.T) {
 	ids := make([]int64, 100)

@@ -304,6 +304,7 @@ type PassportProvenance struct {
 	Rows             []PassportRowSource `json:"rows"`
 }
 type PassportPreview struct {
+	WorkDiff       []WorkDiff        `json:"work_diff,omitempty"`
 	ID             PassportID        `json:"id"`
 	Digest         string            `json:"digest"`
 	ExpiresAt      time.Time         `json:"expires_at"`
@@ -335,6 +336,7 @@ type PassportReceiptRow struct {
 	InstallationID PassportID `json:"installation_id"`
 }
 type PassportReceipt struct {
+	WorkRows         []WorkRecord           `json:"work_rows,omitempty"`
 	ID               PassportID             `json:"id"`
 	RequestID        string                 `json:"request_id"`
 	RecordedAt       time.Time              `json:"recorded_at"`

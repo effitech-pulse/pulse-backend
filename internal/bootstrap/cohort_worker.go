@@ -39,9 +39,12 @@ func RunCohortJobWorker(ctx context.Context, c config.Config) error {
 	if err = postgres.New(pool).ValidateRBAC(ctx, mode); err != nil {
 		return err
 	}
-	trusted, err := postgres.New(pool).WithCohortJobPolicy(policy)
+	trusted, err := postgres.New(pool).WithModelAlertTasks(c.ModelAlertTasksEnabled, c.AppScope, c.CohortVersion).WithCohortJobPolicy(policy)
 	if err != nil {
 		return err
+	}
+	if c.ModelAlertTasksEnabled {
+		configureUALedgerGuard(trusted, c.UALedgerPath)
 	}
 	if err = trusted.ValidateCohortJobPolicy(ctx); err != nil {
 		return err

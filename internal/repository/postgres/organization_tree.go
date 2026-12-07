@@ -18,8 +18,8 @@ func (r *Repository) OrganizationTreePeople(ctx context.Context, actorID int64, 
 	if err != nil {
 		return nil, err
 	}
-	err = r.withPeople(ctx, actorID, func(conn db) error {
-		query := sqlBuilder.Select("u.id::text AS id", "u.name", "u.job_title", "u.active", `jsonb_build_object('organization',u.workplace_organization,'division',u.workplace_division,'department',u.workplace_department) AS workplace`).From("auth_user u").OrderBy("u.id").Limit(domain.OrganizationTreeEmployeeLimit + 1)
+	err = r.withPeople(ctx, actorID, func(conn db, a domain.AuthorizationSnapshot) error {
+		query := workplaceJoins(sqlBuilder.Select("u.id::text AS id", "u.name", "u.job_title", "u.active", workplaceProjection).From("auth_user u")).Where(peopleVisiblePredicate(a, "u")).OrderBy("u.id").Limit(domain.OrganizationTreeEmployeeLimit + 1)
 		if !q.IncludeInactive {
 			query = query.Where(sq.Eq{"u.active": true})
 		}

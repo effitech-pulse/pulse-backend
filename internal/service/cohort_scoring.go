@@ -88,7 +88,7 @@ func ScoreCohort(ctx context.Context, scope FundScope, source CohortTelemetry, c
 	}
 	if changed {
 		for i := range out.Outcomes {
-			if out.Outcomes[i].Status == "scored" {
+			if out.Outcomes[i].Status == "scored" || out.Outcomes[i].Result != nil {
 				out.Outcomes[i].Status = "error"
 				out.Outcomes[i].ReasonCode = "bundle_changed"
 				out.Outcomes[i].Result = nil
@@ -158,8 +158,10 @@ func scoreCohortMember(ctx context.Context, o domain.CohortOutcome, w domain.Wel
 	if result.DecisionRule != nil {
 		identity.rule = result.DecisionRule.RuleSHA256
 	}
+	domain.SanitizeEquipmentDiagnostics(&result)
 	switch result.Verdict {
 	case "insufficient":
+		o.Result = &result
 		o.Status = "insufficient"
 		o.ReasonCode = "insufficient_running_windows"
 	case "norm", "watch", "alert":
@@ -210,7 +212,7 @@ func (m *ML) CohortWells(ctx context.Context, run *int64) (domain.CohortSnapshot
 		}
 	}
 	out.Outcomes = rows
-	if len(rows) != 100 {
+	if len(rows) != cohort.ExpectedCount {
 		out.Execution = nil
 	} else if out.Execution != nil {
 		identity := *out.Execution
@@ -293,16 +295,20 @@ func (m *ML) cohortRuns(ctx context.Context, count int) (domain.RunList, error) 
 		r.DriftPSIMax = nil
 		r.DriftTop = nil
 		r.Error = nil
-		r.FailureReasonCode = nil
+		if r.FailureReasonCode != nil && *r.FailureReasonCode != "process_interrupted" && *r.FailureReasonCode != "access_revoked" {
+			r.FailureReasonCode = nil
+		}
 		r.Provenance = nil
-		if r.Status == "running" {
+		if r.Status == "running" || r.Status == "queued" {
 			out.Running = true
 		}
 		if r.Status == "error" {
 			safe := "Расчёт завершился ошибкой. Повторите попытку или обратитесь к администратору."
 			code := "run_failed"
 			r.Error = &safe
-			r.FailureReasonCode = &code
+			if r.FailureReasonCode == nil {
+				r.FailureReasonCode = &code
+			}
 		}
 		if r.SnapshotID != nil {
 			snapshot, e := m.CohortWells(ctx, &r.ID)

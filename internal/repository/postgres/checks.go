@@ -43,9 +43,13 @@ func (r *Repository) SaveManualCheck(ctx context.Context, v domain.ManualCheck) 
 			return domain.ManualCheck{}, err
 		}
 	}
-	_, err = execute(ctx, tx, sqlBuilder.Insert("manual_check").Columns("id", "well_id", "request_id", "start_at", "end_at", "created_at", "input_sha256", "points_count", "resolution", "result").Values(v.ID, v.WellID, v.RequestID, v.Start, v.End, v.CreatedAt, v.InputSHA256, v.PointsCount, v.Resolution, raw).Suffix("ON CONFLICT (well_id, request_id) DO NOTHING"))
+	kind, sourceActor, recorded := uaSourceAttribution(ctx)
+	tag, err := execute(ctx, tx, sqlBuilder.Insert("manual_check").Columns("id", "well_id", "request_id", "start_at", "end_at", "created_at", "input_sha256", "points_count", "resolution", "result", "actor_kind", "actor_account_id", "source_recorded_at", "ua_origin").Values(v.ID, v.WellID, v.RequestID, v.Start, v.End, v.CreatedAt, v.InputSHA256, v.PointsCount, v.Resolution, raw, kind, sourceActor, recorded, uaOriginBytes(ctx, "checks.submit_period")).Suffix("ON CONFLICT (well_id, request_id) DO NOTHING"))
 	if err != nil {
 		return domain.ManualCheck{}, err
+	}
+	if tag.RowsAffected() == 1 {
+		_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "manual_check", SourceKey: v.ID, Action: "checks.submit_period", Kind: domain.UACommitted, RecordedAt: recorded, ActorKind: kind, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, "checks.submit_period")})
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return domain.ManualCheck{}, err

@@ -1,0 +1,54 @@
+[
+  {
+    "param": "F_out",
+    "unit": "Гц"
+  },
+  {
+    "param": "Ia",
+    "unit": "А"
+  },
+  {
+    "param": "Ib",
+    "unit": "А"
+  },
+  {
+    "param": "Ic",
+    "unit": "А"
+  },
+  {
+    "param": "Ped_load",
+    "unit": "%"
+  },
+  {
+    "param": "CosF",
+    "unit": ""
+  },
+  {
+    "param": "R_izol",
+    "unit": "кОм"
+  },
+  {
+    "param": "Motor_winding_temperature",
+    "unit": "°C"
+  },
+  {
+    "param": "Pump_intake_pressure_kgs",
+    "unit": "ат"
+  },
+  {
+    "param": "Annulus_pressure",
+    "unit": "атм"
+  },
+  {
+    "param": "Vibration_X",
+    "unit": "g"
+  },
+  {
+    "param": "Vibration_Y",
+    "unit": "g"
+  },
+  {
+    "param": "Vibration_Z",
+    "unit": "g"
+  }
+]

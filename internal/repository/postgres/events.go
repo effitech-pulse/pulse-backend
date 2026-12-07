@@ -44,49 +44,24 @@ func (r *Repository) eventReadTx(ctx context.Context, scope domain.EventReadScop
 	}
 	if scope.Mode == "cohort" {
 		f := scope.Cohort
-		if f == nil || f.Version == "" || f.Manifest == "" || len(f.IDs) != 100 {
+		if f == nil || f.Version == "" || f.Manifest == "" {
 			return fail(fmt.Errorf("missing event cohort fence"))
 		}
-		q := sqlBuilder.Select("c.manifest_sha256", "w.id").From("app_cohort c").Join("app_cohort_member m ON m.version=c.version").Join("well w ON w.id=m.well_id").Where(sq.Eq{"c.version": f.Version}).OrderBy("w.id")
-		query, args, e := build(q)
+		c, w, e := readFundTx(ctx, tx, f.Version, false)
 		if e != nil {
 			return fail(e)
 		}
-		rows, e := tx.Query(ctx, query, args...)
-		if e != nil {
-			return fail(e)
+		ids := make([]int64, 0, len(w))
+		for _, v := range w {
+			ids = append(ids, v.ID)
 		}
-		ids := make([]int64, 0, 100)
-		var manifest string
-		valid := true
-		for rows.Next() {
-			var id int64
-			if e = rows.Scan(&manifest, &id); e != nil {
-				break
-			}
-			if manifest != f.Manifest || id <= 0 {
-				valid = false
-			}
-			ids = append(ids, id)
-		}
-		if e == nil {
-			e = rows.Err()
-		}
-		rows.Close()
 		expected := slices.Clone(f.IDs)
 		slices.Sort(expected)
-		if e != nil {
-			return fail(e)
-		}
-		if !valid || len(ids) != 100 || !slices.Equal(ids, expected) {
+		if c.ManifestSHA256 != f.Manifest || len(expected) != c.ExpectedCount || !slices.Equal(ids, expected) {
 			return fail(fmt.Errorf("event cohort changed"))
 		}
-		for i := 1; i < len(ids); i++ {
-			if ids[i] == ids[i-1] {
-				return fail(fmt.Errorf("duplicate event cohort member"))
-			}
-		}
 	}
+
 	return tx, nil
 }
 func eventSourceAllowed(scope domain.EventReadScope, source string) bool {

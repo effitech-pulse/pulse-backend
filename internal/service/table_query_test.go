@@ -145,3 +145,20 @@ func TestTableNumericRangeAcceptsExactCanonicalDecimalString(t *testing.T) {
 		}
 	}
 }
+
+func TestTableExportQueryUsesSameNormalizationWithoutPublicPageBypass(t *testing.T) {
+	raw := `{"version":1,"filters":[{"field":"method","op":"in","values":["POST","GET","GET"]}],"sort":[]}`
+	query, err := NormalizeTableQuery("audit", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(query.Filters) != 1 || len(query.Filters[0].Values) != 2 || string(query.Filters[0].Values[0]) != `"GET"` {
+		t.Fatalf("normalization: %+v", query)
+	}
+	if _, err = parseTableRequest(context.Background(), "audit", 0, raw, 50000, ""); err == nil {
+		t.Fatal("export limit became a public list limit")
+	}
+	if _, err = NormalizeTableQuery("audit", strings.Replace(raw, "method", "scope", 1)); err == nil {
+		t.Fatal("unregistered field accepted")
+	}
+}

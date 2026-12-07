@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/jackc/pgx/v5"
@@ -22,17 +23,23 @@ type db interface {
 }
 
 type Repository struct {
-	pool                  *pgxpool.Pool
-	legacyResearchUnbound bool
-	fileJobPolicy         *domain.FileJobPolicy
-	cohortJobPolicy       *domain.CohortJobPolicy
-	cohortClaims          *cohortClaimRegistry
-	collectionJobPolicy   *domain.CollectionPolicy
-	collectionClaims      *collectionClaimRegistry
+	modelAlertTasksEnabled bool
+	modelTaskAppScope      string
+	modelTaskCohortVersion string
+	uaOperatorProfile      *domain.UAOperatorDBProfile
+	uaCapture              *uaCaptureState
+	pool                   *pgxpool.Pool
+	auditRetentionDays     int
+	legacyResearchUnbound  bool
+	fileJobPolicy          *domain.FileJobPolicy
+	cohortJobPolicy        *domain.CohortJobPolicy
+	cohortClaims           *cohortClaimRegistry
+	collectionJobPolicy    *domain.CollectionPolicy
+	collectionClaims       *collectionClaimRegistry
 }
 
 func New(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
+	return &Repository{uaCapture: newUACaptureState(), pool: pool, auditRetentionDays: 7, cohortClaims: &cohortClaimRegistry{claims: make(map[string]*cohortClaim)}}
 }
 
 func Open(ctx context.Context, c config.Config) (*pgxpool.Pool, error) {
@@ -58,6 +65,9 @@ func translate(err error) error {
 		case "23505":
 			return &domain.Error{Kind: domain.Duplicate, Message: "Запись с такими идентификаторами уже существует", Cause: err}
 		case "23503":
+			if strings.HasPrefix(pg.ConstraintName, "auth_user_workplace_") {
+				return &domain.Error{Kind: domain.Duplicate, Message: "workplace_reference_in_use", Cause: err}
+			}
 			return &domain.Error{Kind: domain.Invalid, Message: "Связанная запись не найдена или используется", Cause: err}
 		}
 	}
@@ -148,4 +158,12 @@ func remove(ctx context.Context, db db, query sq.DeleteBuilder) error {
 		return domain.NewError(domain.Missing, "Запись не найдена")
 	}
 	return nil
+}
+
+// WithAuditRetentionDays задаёт проверенный срок хранения HTTP audit.
+func (r *Repository) WithAuditRetentionDays(days int) *Repository {
+	if days > 0 && days <= 36500 {
+		r.auditRetentionDays = days
+	}
+	return r
 }

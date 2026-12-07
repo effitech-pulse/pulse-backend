@@ -77,6 +77,9 @@ func passportIDs(rows []domain.PassportMutation) []domain.PassportID {
 	return slices.Compact(ids)
 }
 func passportWells(ctx context.Context, tx pgx.Tx, policy domain.PassportPolicy, a domain.AuthorizationSnapshot, ids []domain.PassportID, write bool) ([]domain.Well, error) {
+	return passportScopedWells(ctx, tx, policy, a, ids, write, false)
+}
+func passportScopedWells(ctx context.Context, tx pgx.Tx, policy domain.PassportPolicy, a domain.AuthorizationSnapshot, ids []domain.PassportID, write, allowArchived bool) ([]domain.Well, error) {
 	if policy.AppScope != "research" && policy.AppScope != "cohort" || policy.AppScope == "cohort" && policy.CohortVersion == "" {
 		return nil, passportError(domain.Forbidden, "invalid_passport_policy")
 	}
@@ -111,7 +114,7 @@ func passportWells(ctx context.Context, tx pgx.Tx, policy domain.PassportPolicy,
 				return nil, passportError(domain.Missing, "well_unavailable")
 			}
 		}
-		if write && w.ArchivedAt != nil {
+		if write && !allowArchived && w.ArchivedAt != nil {
 			return nil, passportError(domain.Duplicate, "well_archived")
 		}
 		out = append(out, w)
@@ -173,6 +176,9 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 		if e = passportReceiptAccess(ctx, tx, policy, a, prior); e != nil {
 			return zero, e
 		}
+		if e = workHydratePassportReceipt(ctx, tx, &prior.Receipt); e != nil {
+			return zero, e
+		}
 		return prior.Receipt, tx.Commit(ctx)
 	}
 	var de *domain.Error
@@ -203,6 +209,18 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 			}
 		}
 	}
+	activation, e := workActivation(ctx, tx)
+	if e != nil {
+		return zero, e
+	}
+	// Every preview binds its activation generation, including documentary
+	// passport updates prepared before activation or during a pause.
+	if activation.Generation != header.WorkGeneration {
+		return zero, domain.WorkError(domain.Duplicate, "activation_generation_changed")
+	}
+	if slices.ContainsFunc(saved.Preview.Commands.Rows, func(m domain.PassportMutation) bool { return m.Action == "replace" }) && activation.Mode == "writes_paused" {
+		return zero, domain.WorkError(domain.Unavailable, "work_records_paused")
+	}
 	wells, e := passportWells(ctx, tx, policy, a, passportIDs(saved.Preview.Commands.Rows), true)
 	if e != nil {
 		return zero, e
@@ -231,7 +249,41 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 			return zero, passportError(domain.Invalid, "warnings_not_acknowledged")
 		}
 	}
-	receipt := domain.PassportReceipt{RequestID: in.IdempotencyKey, Actor: actor, Source: saved.Provenance.Source, SourceFileSHA256: saved.Provenance.SourceFileSHA256, ChangedCount: prepared.ChangedCount, UnchangedCount: prepared.UnchangedCount, Wells: []domain.PassportWellRevision{}, Rows: []domain.PassportReceiptRow{}}
+	receipt, e := passportPersistPrepared(ctx, tx, a, actor, policy, in.PreviewID, in.Digest, in.IdempotencyKey, saved.Provenance, bases, prepared)
+	if e != nil {
+		return zero, e
+	}
+	if activation.Mode == "active" {
+		if e = workDerivePassport(ctx, tx, receipt, saved.Provenance, prepared); e != nil {
+			return zero, e
+		}
+	}
+	// Successful commit retires the private payload in the same transaction.
+	// Durable receipt/key and event history remain independent of preview retention.
+	if _, e = execute(ctx, tx, sqlBuilder.Update("equipment_passport_preview").Set("payload", nil).Where(sq.Eq{"id": int64(in.PreviewID)})); e != nil {
+		return zero, e
+	}
+	if e = workHydratePassportReceipt(ctx, tx, &receipt); e != nil {
+		return zero, e
+	}
+	kind := domain.UACommitted
+	if receipt.ChangedCount == 0 {
+		kind = domain.UANoOp
+	}
+	actorKind, sourceActor, _ := uaSourceAttribution(ctx)
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "passport_receipt", SourceKey: fmt.Sprint(receipt.ID), Action: "equipment_passport.commit", Kind: kind, RecordedAt: receipt.RecordedAt, ActorKind: actorKind, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, "equipment_passport.commit")})
+	return receipt, tx.Commit(ctx)
+}
+
+// passportPersistPrepared owns no transaction; both public flows call it under their locks.
+func passportPersistPrepared(ctx context.Context, tx pgx.Tx, a domain.AuthorizationSnapshot, actor domain.PassportActor, policy domain.PassportPolicy, previewID domain.PassportID, digest, key string, source domain.PassportProvenance, bases []domain.PassportBasis, prepared domain.PassportPrepared) (domain.PassportReceipt, error) {
+	var zero domain.PassportReceipt
+	var e error
+	wells := make([]domain.Well, 0, len(bases))
+	for _, b := range bases {
+		wells = append(wells, b.Well)
+	}
+	receipt := domain.PassportReceipt{RequestID: key, Actor: actor, Source: source.Source, SourceFileSHA256: source.SourceFileSHA256, ChangedCount: prepared.ChangedCount, UnchangedCount: prepared.UnchangedCount, Wells: []domain.PassportWellRevision{}, Rows: []domain.PassportReceiptRow{}}
 	// Reserve receipt identity in this tx; immutable audit payload is inserted only once below.
 	type stamp struct {
 		ID         domain.PassportID `json:"id"`
@@ -285,18 +337,18 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 	for _, well := range wells {
 		targetIDs = append(targetIDs, well.ID)
 	}
-	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_receipt").Columns("id", "owner_id", "request_id", "target_well_ids", "preview_id", "digest", "app_scope", "cohort_version", "source", "recorded_at", "payload").Values(int64(receipt.ID), a.AccountID, in.IdempotencyKey, targetIDs, int64(in.PreviewID), in.Digest, policy.AppScope, policy.CohortVersion, string(receipt.Source), receipt.RecordedAt, raw)); e != nil {
+	if _, e = execute(ctx, tx, sqlBuilder.Insert("equipment_passport_receipt").Columns("id", "owner_id", "request_id", "target_well_ids", "preview_id", "digest", "app_scope", "cohort_version", "source", "recorded_at", "payload", "ua_origin").Values(int64(receipt.ID), a.AccountID, key, targetIDs, int64(previewID), digest, policy.AppScope, policy.CohortVersion, string(receipt.Source), receipt.RecordedAt, raw, uaOriginBytes(ctx, "equipment_passport.commit"))); e != nil {
 		return zero, e
 	}
 	for _, diff := range prepared.Diff {
-		event := domain.PassportEvent{WellID: diff.WellID, Revision: revisions[diff.WellID], RowKey: diff.RowKey, Action: diff.Action, Slot: diff.Slot, RecordedAt: receipt.RecordedAt, Actor: actor, Source: receipt.Source, ReceiptID: receipt.ID, SourceFileSHA256: saved.Provenance.SourceFileSHA256, TemplateVersion: saved.Provenance.TemplateVersion, Diff: diff}
+		event := domain.PassportEvent{WellID: diff.WellID, Revision: revisions[diff.WellID], RowKey: diff.RowKey, Action: diff.Action, Slot: diff.Slot, RecordedAt: receipt.RecordedAt, Actor: actor, Source: receipt.Source, ReceiptID: receipt.ID, SourceFileSHA256: source.SourceFileSHA256, TemplateVersion: source.TemplateVersion, Diff: diff}
 		for _, row := range prepared.ChangeSet.Rows {
 			if row.RowKey == diff.RowKey {
 				event.SourceReference = row.SourceReference
 				event.Reason = row.ChangeReason
 			}
 		}
-		for _, row := range saved.Provenance.Rows {
+		for _, row := range source.Rows {
 			if row.RowKey == diff.RowKey {
 				v := row
 				event.SourceRow = &v
@@ -306,10 +358,5 @@ func (r *Repository) CommitPassport(ctx context.Context, policy domain.PassportP
 			return zero, e
 		}
 	}
-	// Successful commit retires the private payload in the same transaction.
-	// Durable receipt/key and event history remain independent of preview retention.
-	if _, e = execute(ctx, tx, sqlBuilder.Update("equipment_passport_preview").Set("payload", nil).Where(sq.Eq{"id": int64(in.PreviewID)})); e != nil {
-		return zero, e
-	}
-	return receipt, tx.Commit(ctx)
+	return receipt, nil
 }

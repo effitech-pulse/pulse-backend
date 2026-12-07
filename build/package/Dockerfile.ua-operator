@@ -1,0 +1,10 @@
+# Build the two static Linux release binaries first; use their directory as context.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends acl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && test -x /usr/bin/getfacl
+WORKDIR /app
+COPY ua-admin ua-maintenance /app/
+# The command validates its protected UID0 profile and actual maintenance DB role.
+# No profile, DSN, account, ledger or grant is baked into this image.
+ENTRYPOINT ["/app/ua-maintenance"]

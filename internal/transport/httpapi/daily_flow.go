@@ -124,7 +124,7 @@ func (s *Server) dailyFlowExport(c *gin.Context) error {
 
 func (s *Server) sessionCacheControl(c *gin.Context) {
 	value := "no-store"
-	if c.FullPath() == s.Config.Prefix+"/wells/:well_id/daily-flow" || c.FullPath() == s.Config.Prefix+"/wells/:well_id/daily-flow/export" {
+	if c.FullPath() == s.Config.Prefix+"/fund/daily-shortfall" || c.FullPath() == s.Config.Prefix+"/wells/:well_id/daily-flow" || c.FullPath() == s.Config.Prefix+"/wells/:well_id/daily-flow/export" {
 		value = "private, no-store"
 	}
 	c.Header("Cache-Control", value)

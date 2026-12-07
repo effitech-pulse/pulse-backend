@@ -218,6 +218,8 @@ func (w *CohortJobWorker) computeMember(ctx context.Context, e domain.CohortMemb
 		out.Provenance = result.Provenance
 		out.DecisionRule = result.DecisionRule
 		out.Diagnostics = &domain.CohortDiagnostics{Verdict: result.Verdict, NWindows: result.NWindows, WindowsRunning: result.WindowsRunning, ChannelsUsed: result.ChannelsUsed, FeaturesUnavailable: result.FeaturesUnavailable}
+		domain.SanitizeEquipmentDiagnostics(&result)
+		out.Result = &result
 		if result.Verdict == "insufficient" {
 			out.Status = "insufficient"
 			out.ReasonCode = "insufficient_running_windows"

@@ -67,3 +67,10 @@ type ScopedRunStore interface {
 	RunsForWells(context.Context, domain.RunFilter, []int64) ([]domain.RunEvent, error)
 	RunEventsForWells(context.Context, string, string, []int64) ([]domain.RunEvent, error)
 }
+
+// RunAdmissionLease хранит очередь и перечитывает полномочия перед вычислением.
+type RunAdmissionLease interface {
+	RunLease
+	Enqueue(context.Context, string, string, string) (int64, error)
+	StartQueued(context.Context, int64) error
+}

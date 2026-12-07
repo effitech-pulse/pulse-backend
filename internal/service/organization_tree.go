@@ -94,15 +94,30 @@ func BuildOrganizationTree(rows []domain.OrganizationTreePerson) domain.Organiza
 			organizations[orgKey] = org
 		}
 		divKey := organizationPathKey("division", p.Organization, p.Division)
+		var divRef, deptRef *domain.WorkplaceReference
+		if p.Reference != nil {
+			divRef = &domain.WorkplaceReference{NGDUID: p.Reference.NGDUID}
+			deptRef = p.Reference
+			divKey = workplacePathKey("workplace_ngdu", p.Organization, divRef)
+			p.Division = nil
+			p.Department = nil
+			if p.ReferenceNames != nil {
+				p.Division = &p.ReferenceNames.NGDU
+				p.Department = p.ReferenceNames.Department
+			}
+		}
 		div := org.divisions[divKey]
 		if div == nil {
-			div = &divisionBuilder{node: domain.DivisionNode{Key: divKey, Value: p.Division}, departments: map[string]*domain.DepartmentNode{}}
+			div = &divisionBuilder{node: domain.DivisionNode{Reference: divRef, Key: divKey, Value: p.Division}, departments: map[string]*domain.DepartmentNode{}}
 			org.divisions[divKey] = div
 		}
 		deptKey := organizationPathKey("department", p.Organization, p.Division, p.Department)
+		if deptRef != nil {
+			deptKey = workplacePathKey("workplace_cdng", p.Organization, deptRef)
+		}
 		dept := div.departments[deptKey]
 		if dept == nil {
-			dept = &domain.DepartmentNode{Key: deptKey, Value: p.Department, Employees: []domain.OrganizationEmployee{}}
+			dept = &domain.DepartmentNode{Reference: deptRef, Key: deptKey, Value: p.Department, Employees: []domain.OrganizationEmployee{}}
 			div.departments[deptKey] = dept
 		}
 		dept.Employees = append(dept.Employees, domain.OrganizationEmployee{ID: row.ID, Name: row.Name, JobTitle: row.JobTitle, Active: row.Active})
@@ -130,12 +145,32 @@ func BuildOrganizationTree(rows []domain.OrganizationTreePerson) domain.Organiza
 				})
 				div.node.Departments = append(div.node.Departments, *dept)
 			}
-			slices.SortFunc(div.node.Departments, func(a, b domain.DepartmentNode) int { return compareOrganizationValue(a.Value, b.Value) })
+			slices.SortFunc(div.node.Departments, func(a, b domain.DepartmentNode) int {
+				if c := compareOrganizationValue(a.Value, b.Value); c != 0 {
+					return c
+				}
+				return strings.Compare(a.Key, b.Key)
+			})
 			org.node.Divisions = append(org.node.Divisions, div.node)
 		}
-		slices.SortFunc(org.node.Divisions, func(a, b domain.DivisionNode) int { return compareOrganizationValue(a.Value, b.Value) })
+		slices.SortFunc(org.node.Divisions, func(a, b domain.DivisionNode) int {
+			if c := compareOrganizationValue(a.Value, b.Value); c != 0 {
+				return c
+			}
+			return strings.Compare(a.Key, b.Key)
+		})
 		tree.Organizations = append(tree.Organizations, org.node)
 	}
-	slices.SortFunc(tree.Organizations, func(a, b domain.OrganizationNode) int { return compareOrganizationValue(a.Value, b.Value) })
+	slices.SortFunc(tree.Organizations, func(a, b domain.OrganizationNode) int {
+		if c := compareOrganizationValue(a.Value, b.Value); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Key, b.Key)
+	})
 	return tree
+}
+
+func workplacePathKey(level string, company *string, ref *domain.WorkplaceReference) string {
+	raw, _ := json.Marshal([]any{level, company, ref.NGDUID, ref.DepartmentID})
+	return base64.RawURLEncoding.EncodeToString(raw)
 }

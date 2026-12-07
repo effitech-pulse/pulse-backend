@@ -341,3 +341,10 @@ activation через `bin/notifications-activate`. UI default-off не выкл
 Restore согласованного snapshot сохраняет cutoff/fact IDs/first read_at/attempts.
 Rollback старого binary требует остановки всех затронутых публикаций; selective
 reset read/cutoff не предусмотрен. [Полный протокол](notifications.md).
+
+## Модельные задачи · schema31
+
+После backup и остановки admission примените миграцию31 явно. Операторский
+`model-alert-tasks` поддерживает inspect/backfill-latest/reconcile, dry-run default
+и apply с expected snapshot. [Точный профиль, DB grants и runbook](model-alert-tasks.md).
+Прежние snapshot/review bytes сохраняются; выключение переключателя не удаляет историю.

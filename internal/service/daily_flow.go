@@ -24,12 +24,14 @@ type DailyFlowWorkbookWriter interface {
 	WriteDailyFlow(context.Context, domain.DailyFlowView) ([]byte, error)
 }
 type DailyFlow struct {
-	catalog  *Catalog
-	scope    FundScope
-	provider DailyFlowProvider
-	writer   DailyFlowWorkbookWriter
-	mode     string
-	exports  chan struct{}
+	fundStore      FundDailyStore
+	catalog        *Catalog
+	scope          FundScope
+	provider       DailyFlowProvider
+	standTelemetry StandTelemetryDailyReader
+	writer         DailyFlowWorkbookWriter
+	mode           string
+	exports        chan struct{}
 }
 
 func NewDailyFlow(c *Catalog, scope FundScope, p DailyFlowProvider, w DailyFlowWorkbookWriter, mode string) *DailyFlow {
@@ -47,7 +49,7 @@ func ValidateDailyFlowCohort(ctx context.Context, scope FundScope, p domain.Dail
 	if err != nil {
 		return dailyUnavailable()
 	}
-	if c.Version != p.CohortVersion || c.ManifestSHA256 != p.CohortManifestSHA256 || len(wells) != 100 || len(p.Members) != 100 {
+	if c.Version != p.CohortVersion || c.ManifestSHA256 != p.CohortManifestSHA256 || c.ExpectedCount < 1 || len(wells) != c.ExpectedCount || len(p.Members) != c.ExpectedCount {
 		return dailyUnavailable()
 	}
 	members := map[int64]domain.DailyFlowMember{}
@@ -94,7 +96,10 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if s.mode == "off" || s.mode == "" {
 		return domain.DailyFlowResult{Enabled: false}, nil
 	}
-	if s.mode != "synthetic" || s.provider == nil {
+	if s.mode == "stand_telemetry" {
+		return s.readStandTelemetry(ctx, w.ID, q)
+	}
+	if (s.mode != "synthetic" && s.mode != "dev_synthetic" && s.mode != "stand_synthetic") || s.provider == nil {
 		return fail(dailyUnavailable())
 	}
 	profile := s.provider.Profile()
@@ -117,6 +122,14 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if err = ValidateDailyFlowCohort(ctx, s.scope, profile); err != nil {
 		return fail(err)
 	}
+	if presentation, ok := s.provider.(interface {
+		PresentationProfile(int64) (domain.DailyFlowProfile, error)
+	}); ok {
+		profile, err = presentation.PresentationProfile(id)
+		if err != nil {
+			return fail(dailyUnavailable())
+		}
+	}
 	start, end, err := dailyInterval(q, profile)
 	if err != nil {
 		return fail(err)
@@ -128,16 +141,20 @@ func (s *DailyFlow) read(ctx context.Context, id int64, q domain.DailyFlowQuery)
 	if err != nil {
 		return fail(dailyUnavailable())
 	}
-	view, err := dailyView(ctx, id, start, end, profile, member.ScenarioCode, rows)
+	return dailyResult(ctx, id, q, start, end, profile, member.ScenarioCode, rows)
+}
+
+func dailyResult(ctx context.Context, id int64, q domain.DailyFlowQuery, start, end string, profile domain.DailyFlowProfile, scenario string, rows []domain.DailyFlowSourceRow) (domain.DailyFlowResult, error) {
+	view, err := dailyView(ctx, id, start, end, profile, scenario, rows)
 	if err != nil {
-		return fail(err)
+		return domain.DailyFlowResult{}, err
 	}
 	if q.ViewID != "" && q.ViewID != view.ViewID {
-		return fail(dailyChanged())
+		return domain.DailyFlowResult{}, dailyChanged()
 	}
 	raw, err := json.Marshal(view)
 	if err != nil || len(raw)+1 > DailyFlowJSONLimit || ctx.Err() != nil {
-		return fail(dailyUnavailable())
+		return domain.DailyFlowResult{}, dailyUnavailable()
 	}
 	return domain.DailyFlowResult{Enabled: true, View: &view}, nil
 }
@@ -170,6 +187,17 @@ func dailyNumber(v *int64) *float64 {
 }
 func dailyView(ctx context.Context, id int64, start, end string, p domain.DailyFlowProfile, scenario string, input []domain.DailyFlowSourceRow) (domain.DailyFlowView, error) {
 	view := domain.DailyFlowView{Enabled: true, SchemaVersion: "daily-flow-v1", WellID: strconv.FormatInt(id, 10), StartDate: start, EndDate: end, CalendarTimezone: "Europe/Moscow", Quantity: "liquid_rate", Unit: "m3/day", DatasetVersion: p.DatasetVersion, Source: domain.DailyFlowSource{Kind: "test_generated", Synthetic: true, Label: "Тестовые данные", ExpectedDefinition: "synthetic_reference", ScenarioCode: scenario, RecipeVersion: p.RecipeVersion, ManifestSHA256: p.ManifestSHA256, DatasetSHA256: p.DatasetSHA256}, Available: domain.DailyFlowRange{StartDate: p.StartDate, EndDate: p.EndDate}, Rows: []domain.DailyFlowRow{}}
+	if p.RecipeVersion == "stand-physical-v1" {
+		view.Source.Kind = "stand_synthetic"
+		view.Source.Label = "Синтетический физический сценарий стенда"
+		view.Source.ExpectedDefinition = "stand_physical_nominal_without_degradation_v1"
+	}
+	if p.RecipeVersion == standTelemetryRecipe {
+		view.Source.Kind = "stand_telemetry"
+		view.Source.Label = "Синтетическая телеметрия стенда"
+		view.Source.ExpectedDefinition = "stand_nominal_without_degradation_v1"
+	}
+
 	if len(input) > 90 {
 		return view, dailyUnavailable()
 	}

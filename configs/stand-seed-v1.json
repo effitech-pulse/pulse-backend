@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "dataset_version": "stand-seed-v1",
+  "seed": 20261108,
+  "t0": "2026-11-08T15:45:00Z",
+  "physical_recipe": "stand-physical-v1",
+  "endpoints": {"backend": "http://backend:8000", "data": "http://stand-data:8092"},
+  "limits": {
+    "page_rows": 3000,
+    "response_bytes": 6291456,
+    "transaction_rows": 1000,
+    "max_rows": 6000000,
+    "max_relation_bytes": 6442450944,
+    "memory_bytes": 268435456,
+    "max_cycles": 100,
+    "deadline_seconds": 1800
+  }
+}

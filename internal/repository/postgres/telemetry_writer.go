@@ -143,7 +143,7 @@ func insertLegacyTelemetryRows(ctx context.Context, tx pgx.Tx, sourceID string, 
 		// The bounded pipeline holds SHARE locks until the surrounding whole-batch transaction ends.
 		conflicts := &pgx.Batch{}
 		for _, point := range chunk {
-			conflicts.Queue(`SELECT collection_provenance FROM telemetry_measurement WHERE well_id=$1 AND measured_at=$2 FOR SHARE`, point.WellID, point.Timestamp)
+			conflicts.Queue(`SELECT collection_provenance,stand_seed_target_id IS NOT NULL FROM telemetry_measurement WHERE well_id=$1 AND measured_at=$2 FOR SHARE`, point.WellID, point.Timestamp)
 		}
 		if conflicts.Len() == 0 {
 			continue
@@ -151,11 +151,12 @@ func insertLegacyTelemetryRows(ctx context.Context, tx pgx.Tx, sourceID string, 
 		result := tx.SendBatch(ctx, conflicts)
 		for i := 0; i < conflicts.Len(); i++ {
 			var attribution []byte
-			if e = result.QueryRow().Scan(&attribution); e != nil {
+			var seedProtected bool
+			if e = result.QueryRow().Scan(&attribution, &seedProtected); e != nil {
 				_ = result.Close()
 				return 0, 0, e
 			}
-			if attribution != nil {
+			if attribution != nil || seedProtected {
 				_ = result.Close()
 				return 0, 0, domain.NewError(domain.Duplicate, "telemetry_measurement_conflict")
 			}

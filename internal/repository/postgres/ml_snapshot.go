@@ -20,6 +20,20 @@ func (l *lease) PersistCohort(ctx context.Context, id int64, s domain.CohortSnap
 		return err
 	}
 	defer tx.Rollback(ctx)
+	var extra []int64
+	var initiator *int64
+	if l.repository.modelAlertTasksEnabled {
+		if err = tx.QueryRow(ctx, `SELECT (actor_authorization->>'account_id')::bigint FROM ml_run WHERE id=$1`, id).Scan(&initiator); err != nil {
+			return err
+		}
+		if initiator != nil {
+			extra = append(extra, *initiator)
+		}
+	}
+	frame, err := l.repository.prepareModelTaskPublicationTx(ctx, tx, s.CohortVersion, extra)
+	if err != nil {
+		return err
+	}
 	a, err := runAuthorityTx(ctx, tx, id)
 	if err != nil {
 		return err
@@ -27,13 +41,30 @@ func (l *lease) PersistCohort(ctx context.Context, id int64, s domain.CohortSnap
 	if err = guardManualCohortPublicationTx(ctx, tx, id, a, s); err != nil {
 		return err
 	}
-	if err = persistCohortTx(ctx, tx, id, s, 1); err != nil {
+	if err = persistCohortTx(ctx, tx, id, s, 1, modelTaskPublication{l.repository, frame}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
-func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSnapshot, formatVersion int) error {
-	if s.RunID == nil || *s.RunID != id || s.SnapshotID == nil || s.AsOf == nil || s.CohortVersion == "" || len(s.Outcomes) != 100 || s.OutcomeCompleteness != "complete" {
+func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSnapshot, formatVersion int, publication ...modelTaskPublication) error {
+	cohort := domain.Cohort{Version: s.CohortVersion, ExpectedCount: 100}
+	var fundErr error
+	if formatVersion == 2 {
+		var expected int
+		fundErr = tx.QueryRow(ctx, `SELECT expected_count FROM app_cohort WHERE version=$1 FOR SHARE`, s.CohortVersion).Scan(&expected)
+		if fundErr == nil && expected != 100 {
+			return domain.NewError(domain.Invalid, "Q2 requires exact100")
+		}
+	} else if formatVersion == 1 {
+		cohort, _, fundErr = readFundTx(ctx, tx, s.CohortVersion, true)
+	} else {
+		return domain.NewError(domain.Invalid, "invalid snapshot format")
+	}
+
+	if fundErr != nil {
+		return fundErr
+	}
+	if s.RunID == nil || *s.RunID != id || s.SnapshotID == nil || s.AsOf == nil || s.CohortVersion == "" || len(s.Outcomes) != cohort.ExpectedCount || s.OutcomeCompleteness != "complete" {
 		return domain.NewError(domain.Invalid, "Неполный снимок прогона")
 	}
 	// Живые review-ссылки и running — read overlay, не часть immutable факта.
@@ -86,7 +117,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 	for _, m := range members {
 		ids[m.ID] = true
 	}
-	if len(ids) != 100 {
+	if len(ids) != cohort.ExpectedCount {
 		return domain.NewError(domain.Invalid, "Неполный состав когорты")
 	}
 	activation, err := notificationActivationTx(ctx, tx)
@@ -95,6 +126,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 	}
 	seen := map[int64]bool{}
 	alerts := 0
+	modelAlerts := []modelTaskAlert{}
 	for _, o := range s.Outcomes {
 		if !ids[o.AppWellID] || seen[o.AppWellID] {
 			return domain.NewError(domain.Invalid, "Снимок не соответствует составу когорты")
@@ -109,7 +141,7 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 			return domain.NewError(domain.Invalid, "Отсутствует причина terminal outcome")
 		}
 		if o.Status != "scored" {
-			if o.Result != nil {
+			if o.Result != nil && !(o.Status == "insufficient" && o.ReasonCode == "insufficient_running_windows" && o.Result.Verdict == "insufficient") {
 				return domain.NewError(domain.Invalid, "Неоценённый outcome содержит риск")
 			}
 			continue
@@ -137,7 +169,13 @@ func persistCohortTx(ctx context.Context, tx pgx.Tx, id int64, s domain.CohortSn
 		if err = appendAlertNotificationTx(ctx, tx, activation, alertID); err != nil {
 			return err
 		}
+		modelAlerts = append(modelAlerts, modelTaskAlert{o.AppWellID, alertID, id, o.Result.Verdict})
 		alerts++
+	}
+	for _, p := range publication {
+		if err = p.r.applyModelAlertTasksTx(ctx, tx, id, s, modelAlerts, p.frame, false); err != nil {
+			return err
+		}
 	}
 	insert := sqlBuilder.Insert("ml_run_snapshot").Columns("run_id", "snapshot_id", "format_version", "cohort_version", "as_of", "provenance_status", "output_sha256", "snapshot").Values(id, *s.SnapshotID, formatVersion, s.CohortVersion, *s.AsOf, s.ProvenanceStatus, digest, raw)
 	if _, err = execute(ctx, tx, insert); err != nil {
@@ -179,17 +217,21 @@ func (r *Repository) CohortAlerts(ctx context.Context, run int64) ([]domain.Coho
 
 // CohortRuns читает попытки той же когорты даже до появления immutable snapshot.
 func (r *Repository) CohortRuns(ctx context.Context, version string, count int) ([]domain.MLRun, error) {
-	q := sqlBuilder.Select("r.id,r.started_at,r.finished_at,r.status,r.trigger,r.profile,r.cohort_version,s.snapshot_id,s.provenance_status").From("ml_run r").LeftJoin("ml_run_snapshot s ON s.run_id=r.id AND s.cohort_version=r.cohort_version").Where(sq.Eq{"r.profile": "cohort", "r.cohort_version": version}).OrderBy("r.id DESC").Limit(uint64(count))
+	q := sqlBuilder.Select("r.id,r.started_at AT TIME ZONE current_setting('TimeZone') AS started_at,r.finished_at AT TIME ZONE current_setting('TimeZone') AS finished_at,r.status,r.trigger,r.profile,r.cohort_version,s.snapshot_id,s.provenance_status,r.enqueued_at,r.execution_started_at,r.failure_reason_code," + runStateSQL).From("ml_run r").LeftJoin("ml_run_snapshot s ON s.run_id=r.id AND s.cohort_version=r.cohort_version").Where(sq.Eq{"r.profile": "cohort", "r.cohort_version": version}).OrderBy("r.id DESC").Limit(uint64(count))
 	return list[domain.MLRun](ctx, r.pool, q)
 }
 
 // guardManualCohortPublicationTx использует captured Metadata; current binding читается только из well.
 func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64, a domain.AuthorizationSnapshot, s domain.CohortSnapshot) error {
-	if s.RunID == nil || *s.RunID != runID || s.CohortVersion == "" || len(s.Outcomes) != 100 || s.OutcomeCompleteness != "complete" {
+	cohort, _, fundErr := readFundTx(ctx, tx, s.CohortVersion, true)
+	if fundErr != nil {
+		return fundErr
+	}
+	if s.RunID == nil || *s.RunID != runID || s.CohortVersion == "" || len(s.Outcomes) != cohort.ExpectedCount || s.OutcomeCompleteness != "complete" {
 		return domain.NewError(domain.Invalid, "invalid_cohort_authority")
 	}
 	accepted := map[int64]domain.FileJobWellAuthority{}
-	ids := make([]int64, 0, 100)
+	ids := make([]int64, 0, cohort.ExpectedCount)
 	for _, o := range s.Outcomes {
 		if o.AppWellID != o.Metadata.ID || accepted[o.AppWellID].WellID != 0 {
 			return domain.NewError(domain.Invalid, "invalid_cohort_authority")
@@ -207,7 +249,7 @@ func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64,
 	if e != nil {
 		return e
 	}
-	if len(members) != 100 {
+	if len(members) != cohort.ExpectedCount {
 		return domain.NewError(domain.Invalid, "invalid_cohort_authority")
 	}
 	for _, m := range members {
@@ -219,7 +261,7 @@ func guardManualCohortPublicationTx(ctx context.Context, tx pgx.Tx, runID int64,
 	if e != nil {
 		return e
 	}
-	if len(wells) != 100 {
+	if len(wells) != cohort.ExpectedCount {
 		return domain.NewError(domain.Forbidden, "access_revoked")
 	}
 	for _, w := range wells {

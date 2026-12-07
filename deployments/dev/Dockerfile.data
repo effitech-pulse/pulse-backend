@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+# Dependency-only base is checked against its immutable local ID by preflight.
+ARG DATA_BASE_IMAGE
+FROM ${DATA_BASE_IMAGE}
+USER root
+RUN pip install --no-deps setuptools==80.9.0 wheel==0.45.1
+RUN rm -rf /packages/model /packages/data
+COPY --from=model pyproject.toml /packages/model/pyproject.toml
+COPY --from=model esp /packages/model/esp
+COPY --from=model scripts /packages/model/scripts
+COPY pyproject.toml /packages/data/pyproject.toml
+COPY utils /packages/data/utils
+COPY scripts /packages/data/scripts
+COPY runtime-constraints.txt /packages/runtime-constraints.txt
+RUN pip install -c /packages/runtime-constraints.txt opentelemetry-exporter-otlp-proto-grpc==1.38.0 opentelemetry-exporter-otlp-proto-common==1.38.0 opentelemetry-proto==1.38.0 && \
+    pip uninstall -y effitech-esp-data effitech-esp-model && \
+    pip install --no-deps --no-build-isolation /packages/model /packages/data && pip check
+WORKDIR /app
+CMD ["python","-m","utils.telemetry_emulator.server","--dev-dataset","dev100-v1","--host","0.0.0.0","--port","8092"]

@@ -91,7 +91,7 @@ make build
 ./bin/api
 ```
 
-Миграции выполняются явно; текущая Go-схема имеет версию19 (персональные уведомления поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения19 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
+Миграции выполняются явно; текущая Go-схема имеет версию28 (UA28 и эксплуатационные интервалы27 поверх персональных сведений профиля26 поверх dev-only upstream schema25, persisted run admission24 и source tombstone23 поверх dev seed journal22 поверх schema21 места работы с НГДУ/ЦДНГ и schema20 работ поверх schema19 персональных уведомлений поверх schema18 паспорта оборудования поверх профилей сотрудников поверх additive RBAC и persisted worker authority поверх collection schema15, Q2-C1 schema14, Q1 schema13 и Q0 schema12). PostgreSQL server —16; версия схемы приложения27 — отдельный счётчик миграций. Source/test migration не активирует её на actual PREP. Старый Alembic baseline принимается с `0012_ml_run_drift`, существующие Go-версии обновляются аддитивно. Перед запуском cohort нужно выполнить backup, миграции, `bin/cohort -version presentation-v1` и bootstrap первого администратора через защищённый stdin. См. [изолированный PREP запуск](docs/readiness-runtime.md) и [миграции](docs/operations.md#миграции).
 
 Проверьте доступность:
 
@@ -106,6 +106,7 @@ curl http://127.0.0.1:8000/health
 
 | Раздел | Маршруты | Возможности |
 |---|---|---|
+| Эксплуатация | `/api/v1/operating-reports/*`, `/api/v1/wells/{id}/operating-states/*` | Ручные интервалы, current/period и XLSX; personal/enforce, separate grants; [контракт](docs/operating-reports.md) |
 | Оборудование | `/api/v1/wells/{id}/equipment-passport`, `/api/v1/equipment-passports/*` | Ручной ввод, private preview/commit, XLSX и история; local/enforce, explicit grant; [контракт и эксплуатация](docs/equipment-passports.md) |
 | Сотрудники | `/api/v1/people`, `/api/v1/people/{account_id}` | Безопасный справочник коллег для персональных сеансов; [профили](docs/rbac.md#профили-сотрудников) |
 | Доступ | `/api/v1/auth/*` | Сеансы, роли и область доступа; подготовлен адаптерный интерфейс SSO |
@@ -140,7 +141,7 @@ TEST_DATABASE_URL='postgres://postgres:pulse-test@localhost:55432/pulse_test?ssl
 make test-db-down
 ```
 
-Тесты создают и удаляют уникальные схемы. Используйте отдельную тестовую БД.
+Используйте отдельный тестовый PostgreSQL. Большинство тестов создают собственные схемы. Тесты подготовки стенда создают временные базы, а проверка прав приложения использует отдельную роль с входом по паролю. У тестового пользователя должны быть права на создание баз и ролей. Пользователь из конфигурации `make test-db-up` обладает нужными правами.
 
 ## Структура
 
@@ -219,3 +220,60 @@ real-file enable запрещён startup validation. Synthetic proof не яв�
 Персональные уведомления F4: [HTTP, права и эксплуатация](docs/notifications.md).
 Подготовленный source требует явную schema19; UI default-off, capture activation
 выполняется отдельно оператором. Рабочий PREP автоматически не переключается.
+
+Живой synthetic upstream и отдельные права producer/reader: [контракт и явная подготовка](docs/dev-live-ingress.md). ML refresh сохраняет queued попытку до ответа; подробности — [архитектура](docs/architecture.md#наблюдаемая-очередь-ручного-расчёта--schema24).
+
+Узкая локальная maintenance-фаза удаления «ДЕМО» из восьми названий справочников,
+без изменения публичного cohort API: [reference-names](docs/dev-reference-names.md).
+
+Ручные эксплуатационные интервалы, отчёты current/period и сверяемый XLSX требуют явной schema27 и отдельных grants: [Эксплуатация](docs/operating-reports.md). Автоматического определения по телеметрии и backfill из работ нет.
+
+## Лимиты приёма UA
+
+Collection остаётся выключенным до отдельного включения gates и утверждения policy.
+`POST /api/v1/ua/intents` принимает только закрытый `ua-catalog-v1`, до 20 событий
+и 16 KiB на запрос. Collection token связан с личной сессией и действует 15 минут.
+Необязательные `X-Pulse-UA-Intent`, `X-Pulse-UA-Token`, `X-Pulse-UA-Action`
+учитываются только явными адаптерами маршрутов; ошибка атрибуции не блокирует
+основное действие.
+
+Лимиты окружения можно только уменьшать: `UA_ACCOUNT_EVENTS_PER_DAY` (2000),
+`UA_APP_EVENTS_PER_DAY` (100000), `UA_ACCOUNT_POSTS_PER_MINUTE` (60),
+`UA_APP_POSTS_PER_MINUTE` (1000). Ноль, отрицательные значения и превышение
+максимума останавливают запуск. Дни и минуты квот считаются по UTC.
+Повтор принятого события не расходует дневную квоту, но проходит лимит POST.
+На один принятый intent сохраняются максимум две delivery identities.
+Отклонённые UUID не резервируются; клиент удаляет отказанный элемент очереди
+и не отправляет его автоматически с новым token. Token до полуночи сохраняет
+отказ по дневной квоте в течение своего TTL; новый token может впервые принять
+ранее отклонённый UUID в новом окне. Время и день принятия всегда серверные.
+
+Ключ collection token/cursor/open token сейчас создаётся на запуск процесса;
+после перезапуска клиент получает новые capabilities. Durable task/result IDs
+сохраняются. Runtime acceptance и эксплуатационная проверка TTL/erase/restore
+выполняются отдельно до включения collection.
+
+Durable UA outcomes, historical eligibility, coverage и source call inventory:
+[UA collection](docs/ua-collection.md). Summary API считает полные UTC days;
+read/export capture failure не превращается в подтверждённый outcome.
+
+Продуктовая UA аналитика: [пороговые daily7/28/90 и явный feedback](docs/ua-product.md).
+Внутренние contributor IDs не выходят в wire; сравнения публикаций разных дней
+не имеют математической privacy гарантии. Product/feedback gates остаются opt-in.
+
+UA retention/erasure/restore и отдельные trusted operator-команды описаны в
+[UA operations](docs/ua-operations.md). Normal production profile/SQL grants,
+readonly ledger mount, Linux `acl` packaging и backup≤35d требуют отдельных
+операторских свидетельств до включения; синтетическая проверка их не подменяет.
+
+UA: [готовность и проверки](docs/ua-runbook.md), [operator protocol](docs/ua-operations.md).
+
+UA task membership требует явную schema29: одна задача на0..100 скважин,
+scoped server search и legacy0/1 compatibility описаны в [UA](docs/ua.md#одно-задание-на-несколько-скважин--schema29).
+Новый backend не применяет миграции и gates автоматически; bounded maintenance,
+права новой relation и core-only fallback — в [UA operations](docs/ua-operations.md#schema29-membership-заданий).
+
+Автоматические модельные задачи: additive schema31, MODEL_ALERT_TASKS_ENABLED=false
+по умолчанию; [workflow, оператор и активация](docs/model-alert-tasks.md).
+
+Сравнение с историческими уставками, ручное назначение проверки и сохранение наблюдений описаны в [проверках отклонений](docs/deviation-checks.md).

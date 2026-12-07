@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -120,6 +121,10 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		return domain.Review{}, err
 	}
 	defer tx.Rollback(ctx)
+	modelTask, err := r.modelTaskForDirectReview(ctx, tx, target)
+	if err != nil {
+		return domain.Review{}, err
+	}
 	if target.Kind != "file_check" {
 		permission := domain.Permission("checks.review")
 		if target.Kind == "alert" {
@@ -137,6 +142,13 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 			return domain.Review{}, missingFileJob()
 		}
 		if _, err = r.privateReviewJobTx(ctx, tx, *target.WellID, target.ID, "filechecks.review"); err != nil {
+			return domain.Review{}, err
+		}
+	}
+	// Roll back the provisional case_review INSERT before committing error analytics.
+	terminalOrigin := uaOutcomeOrigin(ctx, uaReviewAction(target.Kind)) != nil
+	if terminalOrigin {
+		if _, err = tx.Exec(ctx, `SAVEPOINT ua_review_prework`); err != nil {
 			return domain.Review{}, err
 		}
 	}
@@ -168,6 +180,16 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 		return r.Review(ctx, target, 0)
 	}
 	if before.Revision != in.Revision {
+		if terminalOrigin {
+			if _, err = tx.Exec(ctx, `ROLLBACK TO SAVEPOINT ua_review_prework`); err != nil {
+				return domain.Review{}, err
+			}
+			if _, err = tx.Exec(ctx, `RELEASE SAVEPOINT ua_review_prework`); err != nil {
+				return domain.Review{}, err
+			}
+			r.uaCommitKnownConflictTx(ctx, tx, uaReviewAction(target.Kind))
+		}
+
 		return domain.Review{}, domain.NewError(domain.Duplicate, "Результат уже изменён другим пользователем. Обновите форму, сохранив свой комментарий.")
 	}
 	now := time.Now().UTC()
@@ -188,15 +210,27 @@ func (r *Repository) CommitReview(ctx context.Context, target domain.ReviewTarge
 	if err != nil {
 		return domain.Review{}, err
 	}
-	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw))
+	kind, sourceActor, recorded := uaSourceAttribution(ctx)
+	_, err = execute(ctx, tx, sqlBuilder.Insert("review_event").Columns("kind", "target_id", "revision", "request_id", "fingerprint", "created_at", "actor", "comment", "before_state", "after_state", "actor_kind", "actor_account_id", "source_recorded_at", "ua_origin").Values(target.Kind, target.ID, after.Revision, in.RequestID, fingerprint, now, actorRaw, in.Comment, beforeRaw, afterRaw, kind, sourceActor, recorded, uaOriginBytes(ctx, uaReviewAction(target.Kind))))
 	if err != nil {
 		return domain.Review{}, err
 	}
+	normal := after
+	normal.Revision = before.Revision
+	normal.UpdatedAt = before.UpdatedAt
+	outcome := domain.UACommitted
+	if in.Comment == "" && reflect.DeepEqual(before, normal) {
+		outcome = domain.UANoOp
+	}
+	_ = r.captureUAOutcomeTx(ctx, tx, domain.UASourceCapture{SourceKind: "review_event", SourceKey: target.Kind + ":" + target.ID, Revision: after.Revision, Action: uaReviewAction(target.Kind), Kind: outcome, RecordedAt: recorded, ActorKind: kind, ActorAccountID: sourceActor, Origin: uaOutcomeOrigin(ctx, uaReviewAction(target.Kind))})
 	if target.AlertID != nil {
 		_, err = execute(ctx, tx, sqlBuilder.Update("ml_alert").Set("status", legacyStatus).Set("updated_at", now).Where(sq.Eq{"id": *target.AlertID}))
 		if err != nil {
 			return domain.Review{}, err
 		}
+	}
+	if err = r.syncDirectReviewTaskTx(ctx, tx, modelTask, in, now); err != nil {
+		return domain.Review{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return domain.Review{}, err
@@ -222,4 +256,38 @@ func (r *Repository) privateReviewJobTx(ctx context.Context, tx pgx.Tx, well int
 		return row, missingFileJob()
 	}
 	return row, nil
+}
+
+// FileJobReviewEvent сохраняет owner/source guards и не читает current review state.
+func (r *Repository) FileJobReviewEvent(ctx context.Context, well int64, job string, revision int64) (domain.UAFileReviewEvent, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var out domain.UAFileReviewEvent
+	if revision <= 0 {
+		return out, missingFileJob()
+	}
+	tx, e := r.pool.Begin(ctx)
+	if e != nil {
+		return out, e
+	}
+	defer tx.Rollback(ctx)
+	if _, e = r.privateReviewJobTx(ctx, tx, well, job); e != nil {
+		return out, e
+	}
+	event, e := one[domain.ReviewEvent](ctx, tx, sqlBuilder.Select("revision", "created_at", "actor", "comment", "before_state AS before", "after_state AS after").From("review_event").Where(sq.Eq{"kind": "file_check", "target_id": job, "revision": revision}))
+	if e != nil {
+		return out, e
+	}
+	out = domain.UAFileReviewEvent{WellID: well, JobID: job, ReviewRevision: revision, Event: event}
+	return out, tx.Commit(ctx)
+}
+
+func uaReviewAction(kind string) domain.UAActionID {
+	switch kind {
+	case "alert":
+		return "reviews.save_alert"
+	case "file_check":
+		return "reviews.save_file"
+	}
+	return "reviews.save_check"
 }

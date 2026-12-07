@@ -78,10 +78,17 @@ func buildPermissionRegistry() []PermissionDefinition {
 	}
 	add("wells.read", "", "organization", "Скважины")
 	add("wells.create wells.update wells.import wells.export wells.archive wells.restore wells.delete wells.history.read", "wells.read", "organization", "Скважины")
+	add("operating_reports.read", "wells.read", "organization", "Эксплуатация")
+	add("operating_states.update operating_reports.export", "operating_reports.read", "organization", "Эксплуатация")
+	add("work_records.read", "wells.read", "organization", "Работы")
+	add("work_records.update work_records.history.read work_records.export", "work_records.read", "organization", "Работы")
+	add("work_records.import", "work_records.update", "organization", "Импорт работ")
 	add("equipment_passports.read", "wells.read", "organization", "Паспорт оборудования")
 	add("equipment_passports.update equipment_passports.history.read equipment_passports.export", "equipment_passports.read", "organization", "Паспорт оборудования")
 	add("equipment_passports.import", "equipment_passports.update", "organization", "Импорт паспорта оборудования")
 	add("telemetry.read", "wells.read", "organization", "Телеметрия")
+	add("telemetry.observations.read", "telemetry.read", "organization", "Наблюдения")
+	add("telemetry.observations.create telemetry.observations.export", "telemetry.observations.read", "organization", "Наблюдения")
 	add("telemetry.import telemetry.compat.read", "telemetry.read", "organization", "Телеметрия")
 	add("telemetry.compat.score", "telemetry.compat.read checks.run", "organization", "Проверка телеметрии по внешнему идентификатору")
 	add("risks.read", "wells.read", "organization", "Риски")
@@ -123,6 +130,10 @@ func buildPermissionRegistry() []PermissionDefinition {
 	add("roles.manage", "roles.read access.manage_global", "global", "Управление ролями")
 	add("groups.manage", "groups.read access.manage_global", "global", "Управление группами")
 	add("access.manage_global", "", "global", "Глобальное управление доступом")
+	add("ua.tasks.self ua.results.self.read ua.usage.self.read ua.feedback.submit", "", "self", "Моя работа")
+	add("ua.work.employee.read ua.usage.employee.read", "", "employee", "Работа сотрудников")
+	add("ua.tasks.employee.manage", "ua.work.employee.read", "employee", "Управление заданиями")
+	add("ua.product.read", "", "product", "Использование Pulse")
 	slices.SortFunc(out, func(a, b PermissionDefinition) int {
 		if c := strings.Compare(a.Resource, b.Resource); c != 0 {
 			return c

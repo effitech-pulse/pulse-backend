@@ -34,8 +34,8 @@ func TestDependencyDirection(t *testing.T) {
 			}
 			for _, imp := range f.Imports {
 				value, _ := strconv.Unquote(imp.Path.Value)
-				// O1: сервисы используют только безопасный общий observability, без транспортов/адаптеров.
-				if dir == "internal/service" && (value == "github.com/effitech-pulse/pulse-backend/internal/domain" || value == "github.com/effitech-pulse/pulse-backend/internal/observability") {
+				// Сервисы используют domain/observability и только декларативный registry экспорта; transport/SDK остаются в adapters.
+				if dir == "internal/service" && (value == "github.com/effitech-pulse/pulse-backend/internal/domain" || value == "github.com/effitech-pulse/pulse-backend/internal/observability" || value == "github.com/effitech-pulse/pulse-contracts/http/tableexports/v1") {
 					continue
 				}
 				for _, prefix := range forbidden {

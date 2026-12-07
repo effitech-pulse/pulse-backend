@@ -25,10 +25,17 @@ import (
 var openAPI = api.Specification
 
 type Server struct {
-	DailyFlow *service.DailyFlow
+	UAUsage      *service.UAUsage
+	UAResults    *service.UAResults
+	UATasks      *service.UATasks
+	UAAccess     *service.UAAccess
+	DailyFlow    *service.DailyFlow
+	TableExports *service.TableExports
 
 	Notifications      *service.Notifications
 	EquipmentPassports *service.EquipmentPassports
+	WorkRecords        *service.WorkRecords
+	OperatingReports   *service.OperatingReports
 	Events             *service.Events
 	CollectionJobs     *service.CollectionJobs
 	CohortJobs         *service.CohortJobs
@@ -61,6 +68,9 @@ func writeJSON(c *gin.Context, status int, value any) error {
 	if err != nil {
 		return fmt.Errorf("encode response: %w", err)
 	}
+	if status >= 200 && status < 300 {
+		uaRecordPrepared(c)
+	}
 	c.Data(status, "application/json", append(raw, '\n'))
 	return nil
 }
@@ -73,8 +83,30 @@ func respond[T any](c *gin.Context, status int, value T, err error) error {
 }
 
 func writeError(c *gin.Context, err error) {
+	if c.Request != nil && c.Request.URL != nil && operatingPath(c.Request.URL.Path) {
+		writeOperatingError(c, err)
+		return
+	}
+	if private, _ := c.Get("ua_private"); private == true {
+		uaWriteError(c, err)
+		return
+	}
 	if private, _ := c.Get("notification_private"); private == true {
 		err = notificationHTTPError(err)
+	}
+	if status := tableExportHTTPStatus(err); status != 0 {
+		_ = writeJSON(c, status, struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+			Detail  any    `json:"detail"`
+		}{Code: "table_export_limit_exceeded", Message: "table_export_limit_exceeded", Detail: func() string {
+			var limit *domain.ExportLimitError
+			if errors.As(err, &limit) {
+				return limit.Reason
+			}
+			return "rows"
+		}()})
+		return
 	}
 	var e *domain.Error
 	if !errors.As(err, &e) {
@@ -90,7 +122,7 @@ func writeError(c *gin.Context, err error) {
 	switch e.Kind {
 	case domain.Invalid:
 		status = 422
-		if e.Message == "invalid_table_query" || e.Message == "invalid_table_cursor" {
+		if e.Message == "invalid_table_query" || e.Message == "invalid_table_cursor" || e.Message == "invalid_table_export" {
 			status = 400
 		}
 	case domain.Missing:
@@ -105,6 +137,10 @@ func writeError(c *gin.Context, err error) {
 		status = 429
 	case domain.Unavailable:
 		status = 503
+	case "table_export_timeout":
+		status = 504
+	case "table_export_limit_exceeded":
+		status = 413
 	case "analytics_disabled":
 		status = 502
 	}

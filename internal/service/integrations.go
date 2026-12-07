@@ -289,6 +289,14 @@ func (s *Integrations) Check(ctx context.Context, in domain.SourceInput) ([]map[
 	if err := requireFullApplicationScope(ctx, permission); err != nil {
 		return nil, err
 	}
+	var existing *domain.TelemetrySource
+	if in.ID != "" {
+		source, err := s.store.Source(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		existing = &source
+	}
 	if err := validateSource(in.TelemetrySource); err != nil {
 		return nil, err
 	}
@@ -298,12 +306,9 @@ func (s *Integrations) Check(ctx context.Context, in domain.SourceInput) ([]map[
 	secret := ""
 	if in.Secret != nil {
 		secret = *in.Secret
-	} else if in.ID != "" {
-		old, err := s.store.Source(ctx, in.ID)
-		if err != nil {
-			return nil, err
-		}
-		secret, err = s.secrets.Open(old.EncryptedSecret)
+	} else if existing != nil {
+		var err error
+		secret, err = s.secrets.Open(existing.EncryptedSecret)
 		if err != nil {
 			return nil, err
 		}
@@ -440,16 +445,27 @@ func MapTelemetryAt(records []map[string]any, source domain.TelemetrySource, val
 			continue
 		}
 		values := make(map[string]*float64)
+		setpoints := make(map[string]*float64)
+		attributes := make(map[string]domain.SourceAttributeValue)
 		for _, m := range source.Mappings {
-			if !m.IsSet {
-				values[m.Parameter] = cleanValue(atPath(record, m.Field), m)
+			options := domain.SourceMappingOptions(m)
+			if options.Purpose == "attribute" {
+				if telemetryPathPresent(record, m.Field) {
+					attributes[m.Parameter] = mapSourceAttribute(atPath(record, m.Field), m)
+				}
+			} else if options.Purpose == "measurement" {
+				if telemetryPathPresent(record, m.Field) {
+					values[m.Parameter] = cleanValue(atPath(record, m.Field), m)
+				}
+			} else if telemetryPathPresent(record, m.Field) {
+				setpoints[m.Parameter] = cleanValue(atPath(record, m.Field), m)
 			}
 		}
-		if len(values) == 0 {
+		if len(values) == 0 && len(setpoints) == 0 && len(attributes) == 0 {
 			rejected++
 			continue
 		}
-		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values})
+		points = append(points, domain.Measurement{WellID: wellID, Timestamp: ts.UTC(), Values: values, Setpoints: setpoints, Attributes: attributes})
 	}
 	return points, rejected
 }
@@ -720,6 +736,7 @@ func (s *Integrations) resolveSourcePoints(ctx context.Context, source domain.Te
 		return nil, err
 	}
 	ids := map[string]int64{}
+	ambiguous := map[string]bool{}
 	for _, w := range wells {
 		if !domain.CanReadWell(ctx, w) {
 			continue
@@ -734,11 +751,18 @@ func (s *Integrations) resolveSourcePoints(ctx context.Context, source domain.Te
 			external = w.ArmitsID
 		}
 		if external != nil {
-			ids[strconv.FormatInt(*external, 10)] = w.ID
+			key := strconv.FormatInt(*external, 10)
+			if _, exists := ids[key]; exists {
+				ambiguous[key] = true
+			}
+			ids[key] = w.ID
 		}
 	}
 	out := make([]domain.Measurement, len(points))
 	for i, p := range points {
+		if ambiguous[p.WellID] {
+			return nil, domain.NewError(domain.Invalid, "ambiguous_well_mapping")
+		}
 		id, ok := ids[p.WellID]
 		if !ok {
 			return nil, domain.NewError(domain.Missing, "Скважина не найдена")
@@ -826,4 +850,40 @@ func (s *Integrations) requireSourceRecords(ctx context.Context, source domain.T
 	}
 	_, err := s.resolveSourcePoints(ctx, source, points)
 	return err
+}
+
+// Remove скрывает источник, сохраняя факты сбора, уведомления и аудит.
+func (s *Integrations) Remove(ctx context.Context, id string, expected int) error {
+	for _, permission := range []domain.Permission{"integrations.update", "integrations.status"} {
+		if err := requireFullApplicationScope(ctx, permission); err != nil {
+			return err
+		}
+	}
+	if id == "" || expected <= 0 {
+		return domain.NewError(domain.Invalid, "Нужна текущая версия источника")
+	}
+	store, ok := s.store.(interface {
+		RemoveSource(context.Context, string, int) error
+	})
+	if !ok {
+		return domain.NewError(domain.Unavailable, "Удаление источника недоступно")
+	}
+	return store.RemoveSource(ctx, id, expected)
+}
+
+// telemetryPathPresent различает отсутствующий deadband-канал и явный null.
+func telemetryPathPresent(record map[string]any, path string) bool {
+	var v any = record
+	for _, key := range strings.Split(path, ".") {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return false
+		}
+		var exists bool
+		v, exists = m[key]
+		if !exists {
+			return false
+		}
+	}
+	return true
 }

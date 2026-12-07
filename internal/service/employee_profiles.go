@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/effitech-pulse/pulse-backend/internal/domain"
@@ -33,6 +34,28 @@ func ValidateProfile(u *domain.UserAccessChange) error {
 			return bad()
 		}
 	}
+	for _, part := range []struct {
+		field domain.Field[string]
+		code  string
+	}{{p.FirstName, "profile_first_name_invalid"}, {p.LastName, "profile_last_name_invalid"}, {p.MiddleName, "profile_middle_name_invalid"}} {
+		v := part.field
+		if v.Present && !v.Null && (!utf8.ValidString(v.Value) || utf8.RuneCountInString(strings.TrimSpace(v.Value)) > 120) {
+			return domain.NewError(domain.Invalid, part.code)
+		}
+	}
+	if p.BirthDate.Present && !p.BirthDate.Null {
+		v := strings.TrimSpace(p.BirthDate.Value)
+		if v != "" {
+			d, err := time.Parse(time.DateOnly, v)
+			if err != nil || d.Year() < 1 || d.Format(time.DateOnly) != v || v > time.Now().UTC().Format(time.DateOnly) {
+				return domain.NewError(domain.Invalid, "profile_birth_date_invalid")
+			}
+		}
+	}
+	r := p.Workplace.Value.Reference
+	if r.Present && !r.Null && (!r.Value.NGDUID.Present || r.Value.NGDUID.Null || !r.Value.DepartmentID.Present) {
+		return bad()
+	}
 	if !p.ManagerID.Null && (p.ManagerID.Value < 1 || u.ID != nil && p.ManagerID.Value == *u.ID) {
 		return bad()
 	}
@@ -51,7 +74,15 @@ func NormalizeProfile(p domain.ProfileInput) domain.ManagedProfile {
 		v := p.ManagerID.Value
 		manager = &v
 	}
-	return domain.ManagedProfile{Revision: p.Revision.Value, JobTitle: text(p.JobTitle), Workplace: domain.Workplace{Organization: text(p.Workplace.Value.Organization), Division: text(p.Workplace.Value.Division), Department: text(p.Workplace.Value.Department)}, ManagerID: manager}
+	var ref *domain.WorkplaceReference
+	if r := p.Workplace.Value.Reference; r.Present && !r.Null {
+		ref = &domain.WorkplaceReference{NGDUID: r.Value.NGDUID.Value}
+		if !r.Value.DepartmentID.Null {
+			v := r.Value.DepartmentID.Value
+			ref.DepartmentID = &v
+		}
+	}
+	return domain.ManagedProfile{FirstName: text(p.FirstName), LastName: text(p.LastName), MiddleName: text(p.MiddleName), BirthDate: text(p.BirthDate), Revision: p.Revision.Value, JobTitle: text(p.JobTitle), Workplace: domain.Workplace{Reference: ref, Organization: text(p.Workplace.Value.Organization), Division: text(p.Workplace.Value.Division), Department: text(p.Workplace.Value.Department)}, ManagerID: manager}
 }
 func (a *Access) peopleStore(ctx context.Context) (EmployeeProfileStore, int64, error) {
 	p, ok := domain.CurrentPrincipal(ctx)
@@ -80,4 +111,18 @@ func (a *Access) EmployeeProfile(ctx context.Context, target int64) (domain.Empl
 		return domain.EmployeeProfile{}, e
 	}
 	return s.EmployeeProfile(ctx, id, target)
+}
+
+// ProfileDisplayName составляет отображаемое ФИО из непустых структурированных частей.
+func ProfileDisplayName(p domain.ManagedProfile, fallback string) string {
+	parts := []string{}
+	for _, v := range []*string{p.LastName, p.FirstName, p.MiddleName} {
+		if v != nil && *v != "" {
+			parts = append(parts, *v)
+		}
+	}
+	if len(parts) == 0 {
+		return fallback
+	}
+	return strings.Join(parts, " ")
 }
