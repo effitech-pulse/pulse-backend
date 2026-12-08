@@ -12,7 +12,8 @@ type UADeviationStore interface {
 	ApplyDeviationObservation(context.Context, domain.UAScope, int64, domain.DeviationObservationCommand) (domain.UATaskCommandResult, error)
 	DeviationTaskResults(context.Context, domain.UAScope, int64, string, string) (domain.DeviationTaskResults, error)
 	CreateTelemetryObservation(context.Context, domain.UAScope, domain.TelemetryObservationCreate) (domain.TelemetryObservation, error)
-	ReadTelemetryObservations(context.Context, domain.UAScope, int64, int64, string, bool) (domain.TelemetryObservationPage, error)
+	ReadTelemetryObservations(context.Context, domain.UAScope, int64, int64, string, bool, ...domain.ObservationPeriod) (domain.TelemetryObservationPage, error)
+	WithdrawTelemetryObservation(context.Context, domain.UAScope, int64) (domain.TelemetryObservation, error)
 }
 
 func (s *UATasks) deviationStore(ctx context.Context) (UADeviationStore, domain.UAScope, error) {
@@ -73,15 +74,25 @@ func (s *UATasks) CreateObservation(ctx context.Context, in domain.TelemetryObse
 	}
 	return store.CreateTelemetryObservation(ctx, scope, in)
 }
-func (s *UATasks) Observations(ctx context.Context, well, id int64, source string, export bool) (domain.TelemetryObservationPage, error) {
-	if well <= 0 && id <= 0 {
+func (s *UATasks) Observations(ctx context.Context, well, id int64, source string, export bool, period ...domain.ObservationPeriod) (domain.TelemetryObservationPage, error) {
+	if well <= 0 && id <= 0 || len(period) > 1 || len(period) == 1 && !period[0].To.After(period[0].From) {
 		return domain.TelemetryObservationPage{}, domain.UAErrorf(domain.Invalid, "invalid_request")
 	}
 	store, scope, e := s.deviationStore(ctx)
 	if e != nil {
 		return domain.TelemetryObservationPage{}, e
 	}
-	return store.ReadTelemetryObservations(ctx, scope, well, id, source, export)
+	return store.ReadTelemetryObservations(ctx, scope, well, id, source, export, period...)
+}
+func (s *UATasks) WithdrawObservation(ctx context.Context, id int64) (domain.TelemetryObservation, error) {
+	if id <= 0 {
+		return domain.TelemetryObservation{}, domain.UAErrorf(domain.Invalid, "invalid_request")
+	}
+	store, scope, e := s.deviationStore(ctx)
+	if e != nil {
+		return domain.TelemetryObservation{}, e
+	}
+	return store.WithdrawTelemetryObservation(ctx, scope, id)
 }
 
 // EnrichDeviationRows keeps filtering of the checks view before pagination.

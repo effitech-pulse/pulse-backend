@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -87,10 +88,24 @@ func observationAccessTx(ctx context.Context, tx pgx.Tx, s domain.UAScope, a dom
 	return nil
 }
 
-const observationColumns = "observation_id,well_id,source_id,channels,from_at,to_at,comment,author_id,recorded_at"
+// observationColumns требует alias o у telemetry_observation.
+const observationColumns = "observation_id,well_id,source_id,channels,from_at,to_at,comment,author_id,recorded_at," +
+	"COALESCE(label,''),COALESCE(confidence,''),COALESCE(supersedes_id,0)," +
+	"COALESCE((SELECT n.observation_id FROM telemetry_observation n WHERE n.supersedes_id=o.observation_id),0)," +
+	"(SELECT w.withdrawn_at FROM telemetry_observation_withdrawal w WHERE w.observation_id=o.observation_id)"
+
+// qualifiedObservationColumns нужен join, где well_id и комментарии есть у нескольких таблиц.
+var qualifiedObservationColumns = strings.NewReplacer(
+	"observation_id,well_id,source_id,channels,from_at,to_at,comment,author_id,recorded_at,",
+	"o.observation_id,o.well_id,o.source_id,o.channels,o.from_at,o.to_at,o.comment,o.author_id,o.recorded_at,",
+).Replace(observationColumns)
+
+func observationFields(o *domain.TelemetryObservation) []any {
+	return []any{&o.ID, &o.WellID, &o.SourceID, &o.Channels, &o.From, &o.To, &o.Comment, &o.AuthorID, &o.RecordedAt, &o.Label, &o.Confidence, &o.SupersedesID, &o.SupersededBy, &o.WithdrawnAt}
+}
 
 func scanObservation(row pgx.Row) (o domain.TelemetryObservation, e error) {
-	e = row.Scan(&o.ID, &o.WellID, &o.SourceID, &o.Channels, &o.From, &o.To, &o.Comment, &o.AuthorID, &o.RecordedAt)
+	e = row.Scan(observationFields(&o)...)
 	return o, e
 }
 func (r *Repository) CreateTelemetryObservation(ctx context.Context, s domain.UAScope, in domain.TelemetryObservationCreate) (out domain.TelemetryObservation, err error) {
@@ -106,7 +121,7 @@ func (r *Repository) CreateTelemetryObservation(ctx context.Context, s domain.UA
 	if e != nil {
 		return out, e
 	}
-	out = domain.TelemetryObservation{WellID: in.WellID, SourceID: in.SourceID, Channels: in.Channels, From: in.From, To: in.To, Comment: in.Comment, AuthorID: a.AccountID}
+	out = domain.TelemetryObservation{WellID: in.WellID, SourceID: in.SourceID, Channels: in.Channels, From: in.From, To: in.To, Comment: in.Comment, AuthorID: a.AccountID, Label: in.Label, Confidence: in.Confidence, SupersedesID: in.SupersedesID}
 	if e = observationAccessTx(ctx, tx, s, a, out, "telemetry.observations.create", true); e != nil {
 		return out, e
 	}
@@ -121,7 +136,7 @@ func (r *Repository) CreateTelemetryObservation(ctx context.Context, s domain.UA
 		if !bytes.Equal(saved, fp) {
 			return out, domain.UAErrorf(domain.Duplicate, "idempotency_conflict")
 		}
-		out, e = scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation WHERE observation_id=$1 AND app_scope=$2 AND cohort_version=$3`, id, s.AppScope, s.CohortVersion))
+		out, e = scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation o WHERE observation_id=$1 AND app_scope=$2 AND cohort_version=$3`, id, s.AppScope, s.CohortVersion))
 		if e != nil {
 			return out, e
 		}
@@ -136,13 +151,25 @@ func (r *Repository) CreateTelemetryObservation(ctx context.Context, s domain.UA
 	if e = observationNewSelectionTx(ctx, tx, out); e != nil {
 		return out, e
 	}
-	out, e = scanObservation(tx.QueryRow(ctx, `INSERT INTO telemetry_observation(app_scope,cohort_version,well_id,source_id,channels,from_at,to_at,comment,author_id,request_id,fingerprint)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11)RETURNING `+observationColumns, s.AppScope, s.CohortVersion, in.WellID, in.SourceID, in.Channels, in.From, in.To, in.Comment, a.AccountID, in.RequestID, fp))
+	if in.SupersedesID > 0 {
+		old, e := ownActiveObservationTx(ctx, tx, s, a.AccountID, in.SupersedesID)
+		if e != nil {
+			return out, e
+		}
+		if old.WellID != in.WellID || old.SourceID != in.SourceID {
+			return out, domain.UAErrorf(domain.Invalid, "invalid_request")
+		}
+		if old.WithdrawnAt != nil {
+			return out, domain.UAErrorf(domain.Duplicate, "invalid_transition")
+		}
+	}
+	out, e = scanObservation(tx.QueryRow(ctx, `INSERT INTO telemetry_observation AS o(app_scope,cohort_version,well_id,source_id,channels,from_at,to_at,comment,author_id,request_id,fingerprint,label,confidence,supersedes_id)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11,NULLIF($12,''),NULLIF($13,''),NULLIF($14,0))RETURNING `+observationColumns, s.AppScope, s.CohortVersion, in.WellID, in.SourceID, in.Channels, in.From, in.To, in.Comment, a.AccountID, in.RequestID, fp, in.Label, in.Confidence, in.SupersedesID))
 	if e != nil {
 		return out, e
 	}
 	return out, tx.Commit(ctx)
 }
-func (r *Repository) ReadTelemetryObservations(ctx context.Context, s domain.UAScope, well, id int64, source string, export bool) (out domain.TelemetryObservationPage, err error) {
+func (r *Repository) ReadTelemetryObservations(ctx context.Context, s domain.UAScope, well, id int64, source string, export bool, period ...domain.ObservationPeriod) (out domain.TelemetryObservationPage, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	defer func() { err = deviationStoreError(err) }()
@@ -159,7 +186,7 @@ func (r *Repository) ReadTelemetryObservations(ctx context.Context, s domain.UAS
 	if e != nil {
 		return out, e
 	}
-	q := sqlBuilder.Select(observationColumns).From("telemetry_observation").Where(sq.Eq{"app_scope": s.AppScope, "cohort_version": s.CohortVersion}).Where(sq.Expr("NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=telemetry_observation.author_id)")).OrderBy("observation_id DESC").Limit(1001)
+	q := sqlBuilder.Select(observationColumns).From("telemetry_observation o").Where(sq.Eq{"app_scope": s.AppScope, "cohort_version": s.CohortVersion}).Where(sq.Expr("NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=o.author_id)")).OrderBy("observation_id DESC").Limit(1001)
 	if well > 0 {
 		q = q.Where(sq.Eq{"well_id": well})
 	}
@@ -168,6 +195,9 @@ func (r *Repository) ReadTelemetryObservations(ctx context.Context, s domain.UAS
 	}
 	if source != "" {
 		q = q.Where(sq.Eq{"source_id": source})
+	}
+	for _, p := range period {
+		q = q.Where(sq.Lt{"from_at": p.To}).Where(sq.Gt{"to_at": p.From})
 	}
 	raw, args, e := build(q)
 	if e != nil {
@@ -195,6 +225,9 @@ func (r *Repository) ReadTelemetryObservations(ctx context.Context, s domain.UAS
 		return out, domain.UAErrorf(domain.Invalid, "observation_export_limit")
 	}
 	out.Items = []domain.TelemetryObservation{}
+	if export {
+		out.FormatVersion, out.Confirmation = 2, "unconfirmed"
+	}
 	for _, o := range values {
 		if e = observationAccessTx(ctx, tx, s, a, o, permission, false); e != nil {
 			return out, e
@@ -279,12 +312,15 @@ func (r *Repository) ApplyDeviationObservation(ctx context.Context, s domain.UAS
 	if actor != task.AssigneeID || v.Authorization.Require(domain.UATasksSelf) != nil {
 		return out, domain.UAErrorf(domain.Forbidden, "permission_required")
 	}
-	observation, e := scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation WHERE observation_id=$1 AND app_scope=$2 AND cohort_version=$3`, in.ObservationID, s.AppScope, s.CohortVersion))
+	observation, e := scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation o WHERE observation_id=$1 AND app_scope=$2 AND cohort_version=$3`, in.ObservationID, s.AppScope, s.CohortVersion))
 	if errors.Is(e, pgx.ErrNoRows) {
 		return out, domain.UAErrorf(domain.Missing, "resource_unavailable")
 	}
 	if e != nil {
 		return out, e
+	}
+	if in.Action == "link_observation" && (observation.SupersededBy != 0 || observation.WithdrawnAt != nil) {
+		return out, domain.UAErrorf(domain.Duplicate, "invalid_transition")
 	}
 	if observation.WellID != int64(task.DeviationContext.WellID) {
 		return out, domain.UAErrorf(domain.Invalid, "observation_well_mismatch")
@@ -380,4 +416,60 @@ func observationNewSelectionTx(ctx context.Context, tx pgx.Tx, o domain.Telemetr
 		return domain.UAErrorf(domain.Missing, "resource_unavailable")
 	}
 	return nil
+}
+
+// ownActiveObservationTx сериализует исправление и отзыв одной записи без
+// UPDATE-права на неизменяемую таблицу наблюдений.
+func ownActiveObservationTx(ctx context.Context, tx pgx.Tx, s domain.UAScope, actor, id int64) (domain.TelemetryObservation, error) {
+	var none domain.TelemetryObservation
+	if _, e := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('telemetry_observation:'||$1::text,0))`, strconv.FormatInt(id, 10)); e != nil {
+		return none, e
+	}
+	o, e := scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation o WHERE observation_id=$1 AND app_scope=$2 AND cohort_version=$3`, id, s.AppScope, s.CohortVersion))
+	if errors.Is(e, pgx.ErrNoRows) {
+		return none, domain.UAErrorf(domain.Missing, "resource_unavailable")
+	}
+	if e != nil {
+		return none, e
+	}
+	if o.AuthorID != actor {
+		return none, domain.UAErrorf(domain.Forbidden, "permission_required")
+	}
+	if o.SupersededBy != 0 {
+		return none, domain.UAErrorf(domain.Duplicate, "revision_conflict")
+	}
+	return o, nil
+}
+
+// WithdrawTelemetryObservation отзывает свою запись; повтор возвращает тот же отзыв.
+func (r *Repository) WithdrawTelemetryObservation(ctx context.Context, s domain.UAScope, id int64) (out domain.TelemetryObservation, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	defer func() { err = deviationStoreError(err) }()
+	tx, e := passportTx(ctx, r, false)
+	if e != nil {
+		return out, e
+	}
+	defer tx.Rollback(ctx)
+	a, _, e := operatingAuthority(ctx, tx, "telemetry.observations.create")
+	if e != nil {
+		return out, e
+	}
+	out, e = ownActiveObservationTx(ctx, tx, s, a.AccountID, id)
+	if e != nil {
+		return out, e
+	}
+	if e = observationAccessTx(ctx, tx, s, a, out, "telemetry.observations.create", true); e != nil {
+		return out, e
+	}
+	if out.WithdrawnAt == nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO telemetry_observation_withdrawal(observation_id)VALUES($1)`, id); e != nil {
+			return out, e
+		}
+		out, e = scanObservation(tx.QueryRow(ctx, `SELECT `+observationColumns+` FROM telemetry_observation o WHERE observation_id=$1`, id))
+		if e != nil {
+			return out, e
+		}
+	}
+	return out, tx.Commit(ctx)
 }

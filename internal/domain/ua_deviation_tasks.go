@@ -37,6 +37,11 @@ type TelemetryObservationCreate struct {
 	From      time.Time `json:"from"`
 	To        time.Time `json:"to"`
 	Comment   string    `json:"comment"`
+	// Метка — мнение технолога, а не подтверждённый отказ. omitempty сохраняет
+	// отпечатки повторов, записанные до появления меток.
+	Label        string `json:"label,omitempty"`
+	Confidence   string `json:"confidence,omitempty"`
+	SupersedesID int64  `json:"supersedes_id,string,omitempty"`
 }
 type TelemetryObservation struct {
 	ID         int64     `json:"observation_id,string"`
@@ -48,13 +53,35 @@ type TelemetryObservation struct {
 	Comment    string    `json:"comment"`
 	AuthorID   int64     `json:"author_id,string"`
 	RecordedAt time.Time `json:"recorded_at"`
+
+	Label        string     `json:"label,omitempty"`
+	Confidence   string     `json:"confidence,omitempty"`
+	SupersedesID int64      `json:"supersedes_id,string,omitempty"`
+	SupersededBy int64      `json:"superseded_by,string,omitempty"`
+	WithdrawnAt  *time.Time `json:"withdrawn_at,omitempty"`
 }
 type TelemetryObservationPage struct {
 	Items []TelemetryObservation `json:"items"`
+	// Заполняются только в выгрузке.
+	FormatVersion int    `json:"format_version,omitempty"`
+	Confirmation  string `json:"confirmation,omitempty"`
 }
 
+// ObservationPeriod отбирает записи, пересекающие полуинтервал [From, To).
+type ObservationPeriod struct{ From, To time.Time }
+
+// ObservationLabels — метки технолога; #2/#8/#9 объединены в deposits_clogging.
+var ObservationLabels = []string{"normal", "unknown_anomaly", "deposits_clogging", "failure_1", "failure_3", "failure_4", "failure_5", "failure_6", "failure_7", "failure_10", "failure_11", "failure_12", "failure_13"}
+
 func ValidateTelemetryObservation(in TelemetryObservationCreate) error {
-	if in.WellID <= 0 || !UATaskText(in.SourceID, 1, 160) || len(in.Channels) < 1 || len(in.Channels) > 50 || in.From.IsZero() || !in.To.After(in.From) || in.To.Sub(in.From) > 90*24*time.Hour || !UATaskText(strings.TrimSpace(in.Comment), 1, 2000) {
+	if in.WellID <= 0 || !UATaskText(in.SourceID, 1, 160) || len(in.Channels) < 1 || len(in.Channels) > 50 || in.From.IsZero() || !in.To.After(in.From) || in.To.Sub(in.From) > 90*24*time.Hour || !UATaskText(strings.TrimSpace(in.Comment), 0, 2000) || in.SupersedesID < 0 {
+		return UAErrorf(Invalid, "invalid_request")
+	}
+	if in.Label == "" {
+		if in.Confidence != "" || strings.TrimSpace(in.Comment) == "" {
+			return UAErrorf(Invalid, "invalid_request")
+		}
+	} else if !slices.Contains(ObservationLabels, in.Label) || (in.Confidence != "sure" && in.Confidence != "tentative") {
 		return UAErrorf(Invalid, "invalid_request")
 	}
 	seen := []string{}

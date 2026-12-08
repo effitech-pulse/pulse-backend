@@ -19068,6 +19068,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Задаются вместе; отбор пересечения с [from, to)"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Задаются вместе; отбор пересечения с [from, to)"
           }
         ],
         "responses": {
@@ -19141,6 +19161,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Задаются вместе; отбор пересечения с [from, to)"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Задаются вместе; отбор пересечения с [from, to)"
           }
         ],
         "responses": {
@@ -19156,6 +19196,18 @@
                       "items": {
                         "$ref": "#/components/schemas/TelemetryObservation"
                       }
+                    },
+                    "format_version": {
+                      "type": "integer",
+                      "enum": [
+                        2
+                      ]
+                    },
+                    "confirmation": {
+                      "type": "string",
+                      "enum": [
+                        "unconfirmed"
+                      ]
                     }
                   },
                   "required": [
@@ -20178,6 +20230,61 @@
         ],
         "description": "Current wells.read, telemetry.read, integrations.read and well/cohort scope. Includes archived sources and collision records; numeric measurement channels only. Bounds [from,to), to=max+1µs; current label/unit. No query parameters.",
         "operationId": "wellTelemetrySources"
+      }
+    },
+    "/api/v1/telemetry/observations/{observation_id}/withdraw": {
+      "post": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Отозвать своё наблюдение",
+        "operationId": "post_telemetry_observations_observation_id_withdraw",
+        "x-authorization-scope": "PRIVATE",
+        "x-authorization-permissions": [
+          "telemetry.observations.create",
+          "integrations.read"
+        ],
+        "parameters": [
+          {
+            "name": "observation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryObservation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется персональная сессия"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Объект недоступен"
+          },
+          "409": {
+            "description": "Конфликт с текущим состоянием"
+          },
+          "422": {
+            "description": "Ошибка параметров"
+          },
+          "503": {
+            "description": "Сервис недоступен"
+          }
+        }
       }
     }
   },
@@ -35986,6 +36093,44 @@
           "observation_id": {
             "type": "string",
             "pattern": "^[1-9][0-9]*$"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "unknown_anomaly",
+              "deposits_clogging",
+              "failure_1",
+              "failure_3",
+              "failure_4",
+              "failure_5",
+              "failure_6",
+              "failure_7",
+              "failure_10",
+              "failure_11",
+              "failure_12",
+              "failure_13"
+            ],
+            "description": "Мнение технолога, не подтверждённый отказ"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "sure",
+              "tentative"
+            ]
+          },
+          "supersedes_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "superseded_by": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "withdrawn_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -36294,10 +36439,42 @@
             "description": " RFC3339 with explicit offset; new commands require microsecond precision or coarser. Submicrosecond values are rejected, never rounded."
           },
           "comment": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Обязателен без label"
           },
           "request_id": {
             "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "unknown_anomaly",
+              "deposits_clogging",
+              "failure_1",
+              "failure_3",
+              "failure_4",
+              "failure_5",
+              "failure_6",
+              "failure_7",
+              "failure_10",
+              "failure_11",
+              "failure_12",
+              "failure_13"
+            ],
+            "description": "Мнение технолога, не подтверждённый отказ"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "sure",
+              "tentative"
+            ]
+          },
+          "supersedes_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
           }
         },
         "required": [
@@ -36306,7 +36483,6 @@
           "channels",
           "from",
           "to",
-          "comment",
           "request_id"
         ]
       },

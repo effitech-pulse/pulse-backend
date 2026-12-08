@@ -366,7 +366,7 @@ func (r *Repository) DeviationTaskResultsBatch(ctx context.Context, s domain.UAS
 			}
 		}
 		if len(taskIDs) > 0 {
-			rows, e = tx.Query(ctx, `SELECT l.task_id,o.observation_id,o.well_id,o.source_id,o.channels,o.from_at,o.to_at,o.comment,o.author_id,o.recorded_at
+			rows, e = tx.Query(ctx, `SELECT l.task_id,`+qualifiedObservationColumns+`
     FROM ua_deviation_observation l JOIN telemetry_observation o USING(observation_id)
     JOIN ua_deviation_task d ON d.task_id=l.task_id JOIN telemetry_source os ON os.id=o.source_id AND os.archived_at IS NULL
     WHERE l.task_id=ANY($1::bigint[]) AND l.removed_revision IS NULL AND NOT EXISTS(SELECT 1 FROM ua_subject_erasure e WHERE e.subject_id=o.author_id) AND o.well_id=d.well_id AND o.app_scope=d.app_scope AND o.cohort_version=d.cohort_version
@@ -378,7 +378,7 @@ func (r *Repository) DeviationTaskResultsBatch(ctx context.Context, s domain.UAS
 			for rows.Next() {
 				var taskID int64
 				var o domain.TelemetryObservation
-				if e = rows.Scan(&taskID, &o.ID, &o.WellID, &o.SourceID, &o.Channels, &o.From, &o.To, &o.Comment, &o.AuthorID, &o.RecordedAt); e != nil {
+				if e = rows.Scan(append([]any{&taskID}, observationFields(&o)...)...); e != nil {
 					rows.Close()
 					return out, e
 				}

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -19,7 +20,7 @@ func (*deviationCreateDTO) validateUA() error { return nil }
 type observationCreateDTO domain.TelemetryObservationCreate
 
 func (*observationCreateDTO) uaFields() []string {
-	return []string{"request_id", "well_id", "source_id", "channels", "from", "to", "comment"}
+	return []string{"request_id", "well_id", "source_id", "channels", "from", "to", "comment", "label", "confidence", "supersedes_id"}
 }
 func (*observationCreateDTO) validateUA() error { return nil }
 
@@ -112,7 +113,7 @@ func (s *Server) telemetryObservationRead(c *gin.Context, export bool) error {
 	if e := s.uaTasksReady(c); e != nil {
 		return e
 	}
-	q, e := uaTaskQuery(c, "well_id", "source_id")
+	q, e := uaTaskQuery(c, "well_id", "source_id", "from", "to")
 	if e != nil {
 		return e
 	}
@@ -120,10 +121,33 @@ func (s *Server) telemetryObservationRead(c *gin.Context, export bool) error {
 	if e != nil {
 		return e
 	}
-	out, e := s.UATasks.Observations(c.Request.Context(), well, 0, q.Get("source_id"), export)
+	period := []domain.ObservationPeriod{}
+	if q.Has("from") || q.Has("to") {
+		from, fromErr := time.Parse(time.RFC3339Nano, q.Get("from"))
+		to, toErr := time.Parse(time.RFC3339Nano, q.Get("to"))
+		if fromErr != nil || toErr != nil {
+			return domain.UAErrorf(domain.Invalid, "invalid_request")
+		}
+		period = append(period, domain.ObservationPeriod{From: from, To: to})
+	}
+	out, e := s.UATasks.Observations(c.Request.Context(), well, 0, q.Get("source_id"), export, period...)
 	if export {
 		c.Header("Content-Disposition", `attachment; filename="telemetry-observations.json"`)
 	}
+	return respond(c, 200, out, e)
+}
+func (s *Server) telemetryObservationWithdraw(c *gin.Context) error {
+	if e := s.uaTasksReady(c); e != nil {
+		return e
+	}
+	if e := uaReadRequest(c); e != nil {
+		return e
+	}
+	id, e := queryUAID(c.Param("observation_id"))
+	if e != nil {
+		return e
+	}
+	out, e := s.UATasks.WithdrawObservation(c.Request.Context(), id)
 	return respond(c, 200, out, e)
 }
 func (s *Server) telemetryObservationGet(c *gin.Context) error {
