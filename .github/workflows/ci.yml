@@ -7,7 +7,7 @@ concurrency:
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
     - uses: actions/checkout@v6
       with:
@@ -31,9 +31,15 @@ jobs:
     - name: Check code formatting
       run: test -z "$(gofmt -l cmd internal api test)"
     - name: Unit, race, architecture and vet checks
-      run: make check
+      # Unit packages must not share the integration DB: run in parallel, their DDL collides.
+      run: env -u TEST_DATABASE_URL make check
+    - name: Tune test PostgreSQL
+      env:
+        PGPASSWORD: pulse-ci-test
+      # With JIT the deviation race tests fail with ua_unavailable; fsync off only speeds the throwaway DB.
+      run: psql -h 127.0.0.1 -U postgres -d pulse_test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET jit = off" -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
     - name: PostgreSQL integration (required)
-      run: make integration
+      run: make integration INTEGRATION_TIMEOUT=55m
     - name: Build Linux binaries
       env:
         CGO_ENABLED: '0'
